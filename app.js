@@ -137,8 +137,29 @@ SD_AREAS.map(function(a){return['141.'+a[0],a[1]+': prepared or opened food has 
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1]]},
 {k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){return['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':'',1]})}];
 
-EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS};
-EVALS.pm={t:'SAFE Daily PM',short:'SAFE Daily PM',d:'Night shift: first thing, check behind day shift.',person:false,photo:1,pre:'pm',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS};
+/* Random spot checks: 3-4 extra items picked per eval from this pool. Item flags: [6]=spot, [7]=no photo needed, [8]=only this day part. */
+function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0]},T=function(id,t,m,dp){return[id,t,1,m,'',0,1,1,dp?1:0]};
+  var items=[F('S1','Hand sinks are stocked with soap and paper towels','Soap or paper towels missing'),
+    F('S2','Bulk dry items and drink dispensers have the common name on them','Common name missing'),
+    F('S3','Allergen display is posted and current','Allergen display missing or old'),
+    F('S4','Dumpster area is clean and the lids are closed','Dumpster area dirty or lid open'),
+    F('S5','Floors and drains are clean with no standing water','Dirty floor or standing water'),
+    F('S6','Food thermometers are clean and in the work area','Thermometer dirty or missing'),
+    T('S7','Sanitizer in the buckets reads in range on a test strip (write the reading in the notes)','Sanitizer out of range (note the reading)',0)];
+  if(p==='am')items=items.concat([T('A1','Liquid egg is 40°F or below (write the temp in the notes)','Liquid egg above 40°F (note the temp)',1),
+    T('A2','Raw breakfast chicken in the cooler is 40°F or below (write the temp in the notes)','Breakfast chicken above 40°F (note the temp)',1),
+    T('A3','Hot held breakfast chicken and eggs are at hot hold temp (write the temps in the notes)','Hot hold temp not met (note the temps)',1)]);
+  else items=items.concat([T('P1','Raw chicken in the walk-in is 40°F or below (write the temp in the notes)','Raw chicken above 40°F (note the temp)',1),
+    T('P2','Hot held chicken is at hot hold temp (write the temp in the notes)','Hot hold temp not met (note the temp)',1),
+    T('P3','Milkshake and ice cream mix is 40°F or below (write the temp in the notes)','Mix above 40°F (note the temp)',1),
+    T('P4','Sauces and dressings in the cooler are 40°F or below (write the temp in the notes)','Sauces above 40°F (note the temp)',1)]);
+  return{k:'spot',t:'Random spot checks today',items:items}}
+function pickSpot(type){var sec=EV(type).secs.filter(function(x){return x.k==='spot'})[0];if(!sec)return[];
+  var it=sec.items.slice().sort(function(){return Math.random()-.5}),dp=it.filter(function(x){return x[8]}),first=dp[0],n=3+(Math.random()<.5?1:0),out=[];
+  if(first)out.push(first);it.forEach(function(x){if(out.length<n&&out.indexOf(x)<0)out.push(x)});return out.map(function(x){return iid(type,x)})}
+function shownItem(s,it){return!it[6]||(s.x||[]).indexOf(iid(s.type,it))>=0}
+EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('am')])};
+EVALS.pm={t:'SAFE Daily PM',short:'SAFE Daily PM',d:'Night shift: first thing, check behind day shift.',person:false,photo:1,pre:'pm',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('pm')])};
 var ORDER=['ipos','co','boh','am','pm','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
 var MENUS={lead:{evals:['ipos','co','boh','am','pm'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
@@ -166,7 +187,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(A).forEach(function(k){if(A[k]==='y'||A[k]==='n'||A[k]==='na')a[k]=A[k]});
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
-  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
+  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000)r[k]=v});return r}
 function rvw(r){r=obj(r);return(r.st==='ok'||r.st==='no')?{st:r.st,at:+r.at||0,note:str(r.note,300)}:null}
@@ -238,7 +259,7 @@ $('recent').addEventListener('click',function(e){var b=e.target.closest('button[
 $('back').onclick=function(){go('home')};
 
 /* ===== Sheet view ===== */
-function blank(type){var last=mine().sort(function(a,b){return b.updated-a.updated})[0]||{};var t=Date.now();return{id:newId(),type:type,member:'',by:EV(type).anon?'Secret shopper':(last.by||''),rest:last.rest||'',date:today(),part:partNow(),gen:'',txn:'',inperson:0,a:{},n:{},fx:{},p:{},created:t,updated:t}}
+function blank(type){var last=mine().sort(function(a,b){return b.updated-a.updated})[0]||{};var t=Date.now();return{id:newId(),type:type,member:'',by:EV(type).anon?'Secret shopper':(last.by||''),rest:last.rest||'',date:today(),part:partNow(),gen:'',txn:'',inperson:0,a:{},n:{},fx:{},p:{},x:(type==='am'||type==='pm')?pickSpot(type):[],created:t,updated:t}}
 function lists(){var m={},e={};all().forEach(function(s){if(s.member)m[s.member.trim()]=1;if(s.by)e[s.by.trim()]=1});
   $('memberlist').innerHTML=Object.keys(m).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('');
   $('evallist').innerHTML=Object.keys(e).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('')}
@@ -248,14 +269,14 @@ function needName(){var e=EV(sh.type);$('f_member').classList.toggle('need',e.pe
   if(e.anon){$('barwho').textContent='Secret shopper · '+(sh.member.trim()?sh.member+' · ':'')+sh.part;return}
   $('barwho').textContent=e.person?(sh.member.trim()?sh.member+' · '+sh.part:'Enter the team member’s name'):(sh.by.trim()?e.short+' · '+sh.part:'Enter your name')}
 function renderItems(){var h='',T=sh.type;
-  EV(T).secs.forEach(function(sec,si){h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
+  EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">Missed on Smart Shop</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
-    sec.items.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
+    vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"><div class="q">'+esc(it[1])+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No'],['na','N/A']].map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
-      (EV(T).photo?'<div class="photo"'+(v==='n'?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
+      (EV(T).photo&&!it[7]?'<div class="photo"'+(v==='n'?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
       '<div class="note"'+(v==='n'||sh.n[id]?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
   $('sections').innerHTML=h;scores()}
 function photoHtml(id){var u=sh.p[id];
@@ -447,8 +468,8 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   var top=(e.person?[['Team member',s.member||'(no name)',170]]:[]).concat([['Evaluator',s.by||'-',130],['Date',dayName(s.date)+' '+fmtDate(s.date),150],['Day part',s.part,80]]);
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
-  var rows=[];e.secs.forEach(function(sec){if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
-    sec.items.forEach(function(it){var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(it[1])+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(s.p&&s.p[id]?'\nPhoto: see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):(s.n[id]?'Note: '+s.n[id]:''))])})});
+  var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
+    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(it[1])+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(s.p&&s.p[id]?'\nPhoto: see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):(s.n[id]?'Note: '+s.n[id]:''))])})});
   doc.autoTable({startY:y,head:[['ID','Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
     columnStyles:{0:{cellWidth:52},1:{cellWidth:240},2:{cellWidth:50,fontStyle:'bold',halign:'center'},3:{cellWidth:'auto'}},
     didParseCell:function(d){if(d.section==='body'&&d.column.index===2){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
@@ -467,7 +488,7 @@ function pdfSheet(s){var doc=newDoc();if(!doc)return;var e=EV(s.type);var y=pdfH
   deliver(doc.output('blob'),slug(e.short)+'_'+(e.person?slug(s.member)+'_':'')+(s.date||today())+'.pdf')}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
-  var open_=null,nophoto=null;allItems(sh.type).forEach(function(x){var v=sh.a[x.id];if(!v&&!open_)open_=x;if(v==='n'&&!(sh.p&&sh.p[x.id])&&!nophoto)nophoto=x});
+  var open_=null,nophoto=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if(v==='n'&&!x.it[7]&&!(sh.p&&sh.p[x.id])&&!nophoto)nophoto=x});
   if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+open_.it[0]}
   if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector('.pbtn');if(pb)pb.classList.add('need')}return'Take a photo for every No. Missing: '+nophoto.it[0]}
   return''}
