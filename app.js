@@ -77,6 +77,14 @@ co:{t:'Carry Out & Facilities',short:'Carry Out & Facilities',d:'Front counter, 
 ['2.08.20','National flag in good condition (no fading, wear, tears or frayed edges)',1,'Flag worn or damaged'],
 ['2.08.17','Back door kept closed (when not in use)',1,'Back door open']]}]},
 
+sc:{t:'Shift Start Check',short:'Shift Start Check',d:'First thing each shift: check behind the last shift. Day and night use the same list.',person:false,pre:'sc',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:[
+{k:'a',t:'Check behind the last shift',items:[
+['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026'],
+['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
+['141.3','Cheese and other prepared or opened food has a date label (walk-in, prep, cook line)',1,'Date label missing','Dec 2026'],
+['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026'],
+['217.15','Bulk dry items and drink dispensers have the common name on them',1,'Name label missing','Dec 2026'],
+['101','Cold food at the salad prep table and breading table is 40°F or below (cut romaine, cooked chicken, marinated grilled chicken). Record temps in the notes.',1,'Item above 40°F (note the item and temp)','Jun, Aug 2026']]}]},
 boh:{t:'Back of House',short:'Back of House',d:'Food quality and packaging checks.',person:false,pre:'boh',secs:[
 {k:'fry',t:'Waffle Potato Fries',items:[
 ['1.03.7','Fry package appears full (see Quality Photo)',1,'Visually not full / underfilled','Fri'],
@@ -125,9 +133,9 @@ boh:{t:'Back of House',short:'Back of House',d:'Food quality and packaging check
 ['1.02.4','Nuggets free of bare spots larger than a dime',1,'Bare spots too large']]}]}
 };
 EVALS.shop={t:'Secret Shopper (Drive-thru)',short:'Secret Shopper',d:'Thank you for helping make our team better!',person:true,anon:true,locked:true,pre:'ss',secs:EVALS.ipos.secs.map(function(sec){return{k:sec.k,t:sec.t,items:sec.items.map(function(it){return it.slice(0,4)})}})}; /* no Smart Shop miss tags for shoppers */
-var ORDER=['ipos','co','boh','shop'];
+var ORDER=['ipos','co','boh','sc','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
-var MENUS={lead:{evals:['ipos','co','boh'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
+var MENUS={lead:{evals:['ipos','co','boh','sc'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
@@ -233,7 +241,7 @@ function needName(){var e=EV(sh.type);$('f_member').classList.toggle('need',e.pe
   $('barwho').textContent=e.person?(sh.member.trim()?sh.member+' · '+sh.part:'Enter the team member’s name'):(sh.by.trim()?e.short+' · '+sh.part:'Enter your name')}
 function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
-    if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">Missed on Smart Shop</span> '+esc(SS_LEGEND)+'</p>';
+    if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">Missed on Smart Shop</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     sec.items.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"><div class="q">'+esc(it[1])+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No'],['na','N/A']].map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
@@ -477,7 +485,7 @@ function queueSync(){if(!syncOn())return;clearTimeout(stimer);stimer=setTimeout(
 function api(method,body){
   if(method==='GET')return fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'k='+encodeURIComponent(L.key)+(L.mpw?'&mp='+encodeURIComponent(L.mpw):'')+'&t='+Date.now(),{cache:'no-store',redirect:'follow'}).then(function(r){return r.json()});
   body.k=L.key;return fetch(SYNC_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json()})}
-var TABS={ipos:'IPOS',co:'Carry Out & Facilities',boh:'Back of House',shop:'Secret Shopper'};
+var TABS={ipos:'IPOS',co:'Carry Out & Facilities',boh:'Back of House',sc:'Shift Start Check',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
   var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
