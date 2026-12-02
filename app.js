@@ -132,7 +132,7 @@ var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','
 var SD_SECS=[
 {k:'lab',t:'Labels and dating',items:[
 ['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026']].concat(
-SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': prepared or opened food has a date label',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': check {item}. Prepared or opened food must have a date label.';r[10]=SD_OPT[r[0]]}return r}))},
+SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': comprehensive check. Every prepared or opened food item has a date label.',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': comprehensive check, starting with {item}. Every prepared or opened food item has a date label.';r[10]=SD_OPT[r[0]]}return r}))},
 {k:'clean',t:'Clean storage and floors',items:[
 ['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1]]},
