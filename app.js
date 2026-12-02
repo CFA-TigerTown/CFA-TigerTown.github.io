@@ -128,14 +128,15 @@ EVALS.shop={t:'Secret Shopper (Drive-thru)',short:'Secret Shopper',d:'Thank you 
 /* SAFE Daily AM (day shift checks behind night) and PM (night shift checks behind day). Same items, only ones missed on SAFE this year.
    Item flag [5]=1 shows an "I fixed this myself" box. Every "No" needs a photo. */
 var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and freezer'],['5','Produce / salad prep'],['7','Boards / cook line / warming units'],['9','Front counter / drive-thru']];
+var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'141.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
 var SD_SECS=[
 {k:'lab',t:'Labels and dating',items:[
 ['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026']].concat(
-SD_AREAS.map(function(a){return['141.'+a[0],a[1]+': prepared or opened food has a date label',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1]}))},
+SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': prepared or opened food has a date label',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': check {item}. Prepared or opened food must have a date label.';r[10]=SD_OPT[r[0]]}return r}))},
 {k:'clean',t:'Clean storage and floors',items:[
 ['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1]]},
-{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){var eg={'7':' (for example american cheese, colby jack cheese, pepperjack cheese, lettuce, tomatoes)','9':' (for example milk or a fruit cup from the lowboy)'};return['101.'+a[0],a[1]+': cold food is 40°F or below'+(eg[a[0]]||'')+'. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':'',1]})}];
+{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){var r=['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':'',1];if(SD_OPT[r[0]]){r[1]=a[1]+': check {item}. Cold food must be 40°F or below. Write the temp in the notes.';r[3]='Above 40°F (note the temp)';r[10]=SD_OPT[r[0]]}return r})}];
 
 /* Random spot checks: 3-4 extra items picked per eval from this pool. Item flags: [6]=spot, [7]=no photo needed, [8]=only this day part, [9]=photo needed for Yes too (facility and equipment). */
 function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=function(id,t,m,dp){return[id,t,1,m,'',0,1,1,dp?1:0]};
@@ -157,6 +158,9 @@ function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=func
 function pickSpot(type){var sec=EV(type).secs.filter(function(x){return x.k==='spot'})[0];if(!sec)return[];
   var it=sec.items.slice().sort(function(){return Math.random()-.5}),dp=it.filter(function(x){return x[8]}),first=dp[0],n=3+(Math.random()<.5?1:0),out=[];
   if(first)out.push(first);it.forEach(function(x){if(out.length<n&&out.indexOf(x)<0)out.push(x)});return out.map(function(x){return iid(type,x)})}
+function qt(s,it){var v=s&&s.rv&&s.rv[iid(s.type,it)];return String(it[1]).replace('{item}',v||'the item')}
+function qg(it){return String(it[1]).replace('{item}','the item')}
+function pickRv(type){var r={};EV(type).secs.forEach(function(sec){sec.items.forEach(function(it){if(it[10]&&it[10].length)r[iid(type,it)]=it[10][Math.floor(Math.random()*it[10].length)]})});return r}
 function needNote(it){return/in the notes/.test(it[1])}
 function shownItem(s,it){return!it[6]||(s.x||[]).indexOf(iid(s.type,it))>=0}
 EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('am')])};
@@ -188,7 +192,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(A).forEach(function(k){if(A[k]==='y'||A[k]==='n'||A[k]==='na')a[k]=A[k]});
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
-  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
+  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000)r[k]=v});return r}
 function rvw(r){r=obj(r);return(r.st==='ok'||r.st==='no')?{st:r.st,at:+r.at||0,note:str(r.note,300)}:null}
@@ -260,7 +264,7 @@ $('recent').addEventListener('click',function(e){var b=e.target.closest('button[
 $('back').onclick=function(){go('home')};
 
 /* ===== Sheet view ===== */
-function blank(type){var last=mine().sort(function(a,b){return b.updated-a.updated})[0]||{};var t=Date.now();return{id:newId(),type:type,member:'',by:EV(type).anon?'Secret shopper':(last.by||''),rest:last.rest||'',date:today(),part:partNow(),gen:'',txn:'',inperson:0,a:{},n:{},fx:{},p:{},x:(type==='am'||type==='pm')?pickSpot(type):[],created:t,updated:t}}
+function blank(type){var last=mine().sort(function(a,b){return b.updated-a.updated})[0]||{};var t=Date.now();return{id:newId(),type:type,member:'',by:EV(type).anon?'Secret shopper':(last.by||''),rest:last.rest||'',date:today(),part:partNow(),gen:'',txn:'',inperson:0,a:{},n:{},fx:{},p:{},x:(type==='am'||type==='pm')?pickSpot(type):[],rv:(type==='am'||type==='pm')?pickRv(type):{},created:t,updated:t}}
 function lists(){var m={},e={};all().forEach(function(s){if(s.member)m[s.member.trim()]=1;if(s.by)e[s.by.trim()]=1});
   $('memberlist').innerHTML=Object.keys(m).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('');
   $('evallist').innerHTML=Object.keys(e).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('')}
@@ -273,7 +277,7 @@ function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">Missed on Smart Shop</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
-      h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(it[1])+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
+      h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No'],['na','N/A']].map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
@@ -296,7 +300,7 @@ function pick(id){if(!L.sheets[id])return;if(L.sheets[id].type==='shop'&&!L.spw&
 function add(type){if(EV(type).locked&&!L.spw)return;var s=blank(type);L.sheets[s.id]=s;L.mine[s.id]=1;lsave();pick(s.id);go('sheet');(EV(type).person?$('f_member'):$('f_by')).focus();return s}
 function summary(s){var e=EV(s.type),r=score(s),t=e.t+' evaluation\n'+(e.person?'Team member: '+(s.member||'—')+'\n':'')+(e.anon?'Secret shopper evaluation':'Evaluator: '+(s.by||'—'))+'\n'+dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+'\n\n';
   e.secs.forEach(function(sec){var c=r.sec[sec.k];t+=sec.t+': '+c.y+' compliant, '+c.n+' non-compliant\n';
-    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+it[1]+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(s.p&&s.p[id]?' | Photo taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
+    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+qt(s,it)+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(s.p&&s.p[id]?' | Photo taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
   t+='\nOverall: '+(r.pct==null?'–':r.pct+'%')+' ('+r.Y+' of '+(r.Y+r.N)+' scored items compliant)\n';if(s.type==='shop')t+='\nReceipt transaction #: '+(s.txn||'(not given)')+'\nOrdered in person in the drive-thru and scanned app: '+(s.inperson?'Yes':'Not confirmed')+'\n';if(s.gen)t+='\nComments: '+s.gen+'\n';return t}
 
 var armed=false,dtm;
@@ -417,11 +421,11 @@ function renderMgr(){if($('v_mgr').hidden||!L.mpw)return;renderVer();
   $('kpis').innerHTML=k;
   if(e.person)$('bymember').innerHTML='<table><thead><tr><th>Team member</th><th class="num">Evals</th><th class="num">Avg score</th><th class="num">Latest</th><th class="num">Last eval</th></tr></thead><tbody>'+
     T.members.map(function(r){return'<tr><td>'+esc(r.m)+'</td><td class="num">'+r.o.n+'</td><td class="num"><b>'+pctTxt(r.o.Y,r.o.N)+'</b></td><td class="num">'+(r.o.lastPct==null?'–':r.o.lastPct+'%')+'</td><td class="num">'+esc(fmtDate(r.o.last))+'</td></tr>'}).join('')+'</tbody></table>';
-  $('missed').innerHTML=T.missed.length?T.missed.slice(0,10).map(function(m){var r=Math.round(m.n/m.d*100);return'<div class="miss"><div class="t">'+esc(m.it[1])+(m.it[2]?'':'<span class="tag">Unscored</span>')+ssTag(m.it)+'<br><small>'+esc(m.sec+' · '+m.it[0])+'</small></div><div class="c"><b>'+r+'%</b> missed<br>'+m.n+' of '+m.d+'</div><div class="track"><i style="width:'+r+'%"></i></div></div>'}).join(''):'<div class="empty">Nothing missed. Nice.</div>';
+  $('missed').innerHTML=T.missed.length?T.missed.slice(0,10).map(function(m){var r=Math.round(m.n/m.d*100);return'<div class="miss"><div class="t">'+esc(qg(m.it))+(m.it[2]?'':'<span class="tag">Unscored</span>')+ssTag(m.it)+'<br><small>'+esc(m.sec+' · '+m.it[0])+'</small></div><div class="c"><b>'+r+'%</b> missed<br>'+m.n+' of '+m.d+'</div><div class="track"><i style="width:'+r+'%"></i></div></div>'}).join(''):'<div class="empty">Nothing missed. Nice.</div>';
   var cols=e.person?5:4,h='<table><thead><tr><th>Date</th>'+(e.person?'<th>Team member</th>':'')+'<th>Day part</th><th class="num">Score</th><th>Evaluator</th></tr></thead><tbody>';
   E.forEach(function(s){var r=score(s);
     h+='<tr class="ev" data-id="'+esc(s.id)+'"><td>'+esc(fmtDate(s.date))+'</td>'+(e.person?'<td>'+esc(s.member||'(no name)')+'</td>':'')+'<td>'+esc(s.part)+'</td><td class="num"><b>'+(r.pct==null?'–':r.pct+'%')+'</b><br><small style="color:var(--muted)">'+r.N+' missed</small></td><td>'+esc(s.by||'—')+'</td></tr>';
-    if(open[s.id]){var f='';allItems(t).forEach(function(x){if(s.a[x.id]==='n')f+='<li><b>'+esc(x.sec.t)+':</b> '+esc(x.it[1])+(x.it[2]?'':' (unscored)')+' – '+esc(x.it[3])+(s.n[x.id]?'<br><i>Note: '+esc(s.n[x.id])+'</i>':'')+'</li>'});
+    if(open[s.id]){var f='';allItems(t).forEach(function(x){if(s.a[x.id]==='n')f+='<li><b>'+esc(x.sec.t)+':</b> '+esc(qt(s,x.it))+(x.it[2]?'':' (unscored)')+' – '+esc(x.it[3])+(s.n[x.id]?'<br><i>Note: '+esc(s.n[x.id])+'</i>':'')+'</li>'});
       h+='<tr class="det"><td colspan="'+cols+'">'+(f?'<b>Missed</b><ul>'+f+'</ul>':'No missed standards.')+(s.type==='shop'?'<p style="margin:8px 0 0"><b>Receipt transaction #:</b> '+esc(s.txn||'(not given)')+'</p>'+(revTxt(s)?'<p style="margin:8px 0 0"><b>Status:</b> '+revTxt(s)+'</p>':''):'')+(s.gen?'<p style="margin:8px 0 0"><b>Comments:</b> '+esc(s.gen)+'</p>':'')+'<div class="actions" style="margin-top:10px"><button data-open="'+esc(s.id)+'">Open sheet</button><button data-pdf="'+esc(s.id)+'">Export PDF</button></div></td></tr>'}});
   $('evtable').innerHTML=h+'</tbody></table>'}
 $('evtable').addEventListener('click',function(e){
@@ -446,7 +450,7 @@ function filterLabel(){var p=[];if(EV(mType()).person&&$('m_member').value)p.pus
 function csvCell(v){v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function ans(v){return v==='y'?'Yes':v==='n'?'No':v==='na'?'N/A':''}
 function rowHead(type){var e=EV(type),head=['Date','Day','Day part'].concat(e.person?['Team member']:[]).concat(['Evaluator','Score %','Compliant','Non-compliant']);
-  allItems(type).forEach(function(x){head.push((e.secs.length>1?x.sec.t+' - ':'')+x.it[0]+' '+x.it[1]+(x.it[2]?'':' (unscored)')+ssTxt(x.it));head.push(x.it[0]+' note')});head.push('Comments');if(type==='shop')head.push('Transaction #','In person');return head}
+  allItems(type).forEach(function(x){head.push((e.secs.length>1?x.sec.t+' - ':'')+x.it[0]+' '+qg(x.it)+(x.it[2]?'':' (unscored)')+ssTxt(x.it));head.push(x.it[0]+' note')});head.push('Comments');if(type==='shop')head.push('Transaction #','In person');return head}
 function rowOf(s){var e=EV(s.type),r=score(s),row=[s.date,dayName(s.date),s.part].concat(e.person?[s.member]:[]).concat([s.by,r.pct==null?'':r.pct,r.Y,r.N]);
   allItems(s.type).forEach(function(x){row.push(ans(s.a[x.id]));row.push((s.fx&&s.fx[x.id]?'[Fixed by evaluator] ':'')+(s.p&&s.p[x.id]?'[Photo attached] ':'')+(s.n[x.id]||''))});row.push(s.gen);if(s.type==='shop')row.push(s.txn||'',s.inperson?'Yes':'');return row}
 $('x_csv').onclick=function(){var E=filtered();if(!E.length)return;var t=mType();
@@ -470,7 +474,7 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
   var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
-    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(it[1])+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(s.p&&s.p[id]?'\nPhoto: see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
+    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(s.p&&s.p[id]?'\nPhoto: see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
   doc.autoTable({startY:y,head:[['ID','Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
     columnStyles:{0:{cellWidth:52},1:{cellWidth:240},2:{cellWidth:50,fontStyle:'bold',halign:'center'},3:{cellWidth:'auto'}},
     didParseCell:function(d){if(d.section==='body'&&d.column.index===2){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
@@ -479,7 +483,7 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
     if(ph.length){doc.addPage();y=50;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Photos',40,y);y+=18;
       ph.forEach(function(x){var pr;try{pr=doc.getImageProperties(x[1])}catch(er){return}var w=Math.min(300,W-80),h=Math.round(w*pr.height/pr.width);if(h>320){h=320;w=Math.round(h*pr.width/pr.height)}
         if(y+h+34>doc.internal.pageSize.getHeight()-40){doc.addPage();y=50}
-        doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(pdfText(x[0][0]+'  '+x[0][1]+'  ['+x[2]+']'),40,y,{maxWidth:W-80});y+=14;
+        doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(pdfText(x[0][0]+'  '+qt(s,x[0])+'  ['+x[2]+']'),40,y,{maxWidth:W-80});y+=14;
         try{doc.addImage(x[1],'JPEG',40,y,w,h)}catch(er){}y+=h+16});
       y=doc.internal.pageSize.getHeight()-60}}
   if(s.gen){if(y>doc.internal.pageSize.getHeight()-100){doc.addPage();y=50}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Overall comments',40,y);doc.setFont('helvetica','normal');doc.setFontSize(10);
@@ -511,12 +515,12 @@ $('x_pdf').onclick=function(){var E=filtered();if(!E.length)return;var doc=newDo
   y=doc.lastAutoTable.finalY+24}
   if(y>H-120){doc.addPage();y=50}
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Most missed standards',40,y);
-  doc.autoTable({startY:y+8,head:[['ID','Standard','Missed','Rate']],body:T.missed.length?T.missed.map(function(m){return[m.it[0],pdfText((e.secs.length>1?m.sec+': ':'')+m.it[1])+(m.it[2]?'':' (unscored)')+(m.it[4]?' [Missed on Smart Shop: '+m.it[4]+']':''),m.n+' of '+m.d,Math.round(m.n/m.d*100)+'%']}):[['','Nothing missed','','']],
+  doc.autoTable({startY:y+8,head:[['ID','Standard','Missed','Rate']],body:T.missed.length?T.missed.map(function(m){return[m.it[0],pdfText((e.secs.length>1?m.sec+': ':'')+qg(m.it))+(m.it[2]?'':' (unscored)')+(m.it[4]?' [Missed on Smart Shop: '+m.it[4]+']':''),m.n+' of '+m.d,Math.round(m.n/m.d*100)+'%']}):[['','Nothing missed','','']],
     margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5},headStyles:{fillColor:C.accent},columnStyles:{0:{cellWidth:52},2:{halign:'right',cellWidth:60},3:{halign:'right',cellWidth:50,fontStyle:'bold'}},didParseCell:function(d){if(d.section==='head'&&d.column.index>1)d.cell.styles.halign='right'}});
   y=doc.lastAutoTable.finalY+24;if(y>H-120){doc.addPage();y=50}
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Evaluations',40,y);
   var hd=['Date'].concat(e.person?['Team member']:[]).concat(['Day part','Score','Missed','Evaluator']);
-  doc.autoTable({startY:y+8,head:[hd],body:E.map(function(s){var r=score(s),m=[];allItems(t).forEach(function(x){if(s.a[x.id]==='n')m.push(pdfText(x.it[1])+(s.n[x.id]?' (Note: '+pdfText(s.n[x.id])+')':''))});
+  doc.autoTable({startY:y+8,head:[hd],body:E.map(function(s){var r=score(s),m=[];allItems(t).forEach(function(x){if(s.a[x.id]==='n')m.push(pdfText(qt(s,x.it))+(s.n[x.id]?' (Note: '+pdfText(s.n[x.id])+')':''))});
       return[fmtDate(s.date)].concat(e.person?[pdfText(s.member||'(no name)')]:[]).concat([s.part,r.pct==null?'-':r.pct+'%',m.length?m.join('\n'):'-',pdfText(s.by||'-')])}),
     margin:{left:40,right:40},styles:{fontSize:8.5,cellPadding:4,valign:'top'},headStyles:{fillColor:C.accent}});
   E.forEach(function(s){doc.addPage();var yy=pdfHeader(doc,e.t+' Evaluation',fmtDate(s.date)+' - '+s.part);sheetBody(doc,s,yy)});
