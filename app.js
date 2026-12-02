@@ -140,7 +140,7 @@ SD_AREAS.map(function(a){return['141.'+a[0],a[1]+': prepared or opened food has 
 /* Random spot checks: 3-4 extra items picked per eval from this pool. Item flags: [6]=spot, [7]=no photo needed, [8]=only this day part, [9]=photo needed for Yes too (facility and equipment). */
 function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=function(id,t,m,dp){return[id,t,1,m,'',0,1,1,dp?1:0]};
   var items=[F('S1','Hand sinks are stocked with soap and paper towels','Soap or paper towels missing'),
-    F('S2','Bulk dry items and drink dispensers have the common name on them','Common name missing'),
+    F('S2','Bulk dry items and drink dispensers have the common name on them (for example lemonade, iced coffee, cookie crumbs, peppermint)','Common name missing (note which item)'),
     F('S3','Allergen display is posted and current','Allergen display missing or old'),
     F('S4','Dumpster area is clean and the lids are closed','Dumpster area dirty or lid open'),
     F('S5','Floors and drains are clean with no standing water','Dirty floor or standing water'),
