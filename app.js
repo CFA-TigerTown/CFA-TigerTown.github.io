@@ -77,14 +77,6 @@ co:{t:'Carry Out & Facilities',short:'Carry Out & Facilities',d:'Front counter, 
 ['2.08.20','National flag in good condition (no fading, wear, tears or frayed edges)',1,'Flag worn or damaged'],
 ['2.08.17','Back door kept closed (when not in use)',1,'Back door open']]}]},
 
-sc:{t:'Shift Start Check',short:'Shift Start Check',d:'First thing each shift: check behind the last shift. Day and night use the same list.',person:false,pre:'sc',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:[
-{k:'a',t:'Check behind the last shift',items:[
-['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026'],
-['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
-['141.3','Cheese and other prepared or opened food has a date label (walk-in, prep, cook line)',1,'Date label missing','Dec 2026'],
-['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026'],
-['217.15','Bulk dry items and drink dispensers have the common name on them',1,'Name label missing','Dec 2026'],
-['101','Cold food at the salad prep table and breading table is 40°F or below (cut romaine, cooked chicken, marinated grilled chicken). Record temps in the notes.',1,'Item above 40°F (note the item and temp)','Jun, Aug 2026']]}]},
 boh:{t:'Back of House',short:'Back of House',d:'Food quality and packaging checks.',person:false,pre:'boh',secs:[
 {k:'fry',t:'Waffle Potato Fries',items:[
 ['1.03.7','Fry package appears full (see Quality Photo)',1,'Visually not full / underfilled','Fri'],
@@ -133,9 +125,23 @@ boh:{t:'Back of House',short:'Back of House',d:'Food quality and packaging check
 ['1.02.4','Nuggets free of bare spots larger than a dime',1,'Bare spots too large']]}]}
 };
 EVALS.shop={t:'Secret Shopper (Drive-thru)',short:'Secret Shopper',d:'Thank you for helping make our team better!',person:true,anon:true,locked:true,pre:'ss',secs:EVALS.ipos.secs.map(function(sec){return{k:sec.k,t:sec.t,items:sec.items.map(function(it){return it.slice(0,4)})}})}; /* no Smart Shop miss tags for shoppers */
-var ORDER=['ipos','co','boh','sc','shop'];
+/* SAFE Daily AM (day shift checks behind night) and PM (night shift checks behind day). Same items, only ones missed on SAFE this year.
+   Item flag [5]=1 shows an "I fixed this myself" box. Every "No" needs a photo. */
+var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and freezer'],['5','Produce / salad prep'],['7','Boards / cook line / warming units'],['9','Front counter / drive-thru']];
+var SD_SECS=[
+{k:'lab',t:'Labels and dating',items:[
+['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026']].concat(
+SD_AREAS.map(function(a){return['141.'+a[0],a[1]+': prepared or opened food has a date label',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1]}))},
+{k:'clean',t:'Clean storage and floors',items:[
+['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
+['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1]]},
+{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){return['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':'',1]})}];
+
+EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS};
+EVALS.pm={t:'SAFE Daily PM',short:'SAFE Daily PM',d:'Night shift: first thing, check behind day shift.',person:false,photo:1,pre:'pm',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS};
+var ORDER=['ipos','co','boh','am','pm','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
-var MENUS={lead:{evals:['ipos','co','boh','sc'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
+var MENUS={lead:{evals:['ipos','co','boh','am','pm'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
@@ -160,7 +166,9 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(A).forEach(function(k){if(A[k]==='y'||A[k]==='n'||A[k]==='na')a[k]=A[k]});
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
-  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
+  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
+function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
+function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000)r[k]=v});return r}
 function rvw(r){r=obj(r);return(r.st==='ok'||r.st==='no')?{st:r.st,at:+r.at||0,note:str(r.note,300)}:null}
 function score(s){var r={Y:0,N:0,sec:{}};EV(s.type).secs.forEach(function(sec){var y=0,n=0;sec.items.forEach(function(it){if(!it[2])return;var v=s.a[iid(s.type,it)];if(v==='y')y++;else if(v==='n')n++});r.sec[sec.k]={y:y,n:n};r.Y+=y;r.N+=n});r.pct=r.Y+r.N?Math.round(r.Y/(r.Y+r.N)*100):null;return r}
 function answered(s){return Object.keys(s.a).length>0}
@@ -230,7 +238,7 @@ $('recent').addEventListener('click',function(e){var b=e.target.closest('button[
 $('back').onclick=function(){go('home')};
 
 /* ===== Sheet view ===== */
-function blank(type){var last=mine().sort(function(a,b){return b.updated-a.updated})[0]||{};var t=Date.now();return{id:newId(),type:type,member:'',by:EV(type).anon?'Secret shopper':(last.by||''),rest:last.rest||'',date:today(),part:partNow(),gen:'',txn:'',inperson:0,a:{},n:{},created:t,updated:t}}
+function blank(type){var last=mine().sort(function(a,b){return b.updated-a.updated})[0]||{};var t=Date.now();return{id:newId(),type:type,member:'',by:EV(type).anon?'Secret shopper':(last.by||''),rest:last.rest||'',date:today(),part:partNow(),gen:'',txn:'',inperson:0,a:{},n:{},fx:{},p:{},created:t,updated:t}}
 function lists(){var m={},e={};all().forEach(function(s){if(s.member)m[s.member.trim()]=1;if(s.by)e[s.by.trim()]=1});
   $('memberlist').innerHTML=Object.keys(m).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('');
   $('evallist').innerHTML=Object.keys(e).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('')}
@@ -246,8 +254,17 @@ function renderItems(){var h='',T=sh.type;
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"><div class="q">'+esc(it[1])+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No'],['na','N/A']].map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
+      (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
+      (EV(T).photo?'<div class="photo"'+(v==='n'?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
       '<div class="note"'+(v==='n'||sh.n[id]?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
   $('sections').innerHTML=h;scores()}
+function photoHtml(id){var u=sh.p[id];
+  if(u)return'<img src="'+u+'" alt="Photo"><label class="pbtn have">Retake photo<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden></label> <button class="plain" data-pdel="'+esc(id)+'">Remove</button>';
+  return'<label class="pbtn">📷 Add photo (required)<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden></label>'}
+function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
+  img.onload=function(){var m=960,w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,m/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);cb(c.toDataURL('image/jpeg',0.6))};
+  img.onerror=function(){URL.revokeObjectURL(url);cb('')};img.src=url}
 function scores(){var r=score(sh),tot=0,ans=0;
   EV(sh.type).secs.forEach(function(sec){var c=r.sec[sec.k];$('sc_'+sec.k).textContent=c.y+' compliant · '+c.n+' non-compliant';sec.items.forEach(function(it){if(it[2]){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   $('pct').textContent=r.pct==null?'–':r.pct+'%';
@@ -257,7 +274,7 @@ function pick(id){if(!L.sheets[id])return;if(L.sheets[id].type==='shop'&&!L.spw&
 function add(type){if(EV(type).locked&&!L.spw)return;var s=blank(type);L.sheets[s.id]=s;L.mine[s.id]=1;lsave();pick(s.id);go('sheet');(EV(type).person?$('f_member'):$('f_by')).focus();return s}
 function summary(s){var e=EV(s.type),r=score(s),t=e.t+' evaluation\n'+(e.person?'Team member: '+(s.member||'—')+'\n':'')+(e.anon?'Secret shopper evaluation':'Evaluator: '+(s.by||'—'))+'\n'+dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+'\n\n';
   e.secs.forEach(function(sec){var c=r.sec[sec.k];t+=sec.t+': '+c.y+' compliant, '+c.n+' non-compliant\n';
-    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+it[1]+(it[2]?'':' (unscored)')+' – '+it[3]+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
+    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+it[1]+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(s.p&&s.p[id]?' | Photo taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
   t+='\nOverall: '+(r.pct==null?'–':r.pct+'%')+' ('+r.Y+' of '+(r.Y+r.N)+' scored items compliant)\n';if(s.type==='shop')t+='\nReceipt transaction #: '+(s.txn||'(not given)')+'\nOrdered in person in the drive-thru and scanned app: '+(s.inperson?'Yes':'Not confirmed')+'\n';if(s.gen)t+='\nComments: '+s.gen+'\n';return t}
 
 var armed=false,dtm;
@@ -271,13 +288,18 @@ $('sections').addEventListener('click',function(e){var b=e.target.closest('butto
   var row=b.closest('.item'),id=row.dataset.id,v=b.dataset.v;if(sh.a[id]===v)v='';
   if(v)sh.a[id]=v;else delete sh.a[id];touch();
   row.className='item '+v;row.querySelectorAll('.opts button').forEach(function(x){x.classList.toggle('on',x.dataset.v===v)});
-  row.querySelector('.hint').hidden=v!=='n';row.querySelector('.note').hidden=!(v==='n'||sh.n[id]);scores()});
+  row.querySelector('.hint').hidden=v!=='n';var ph=row.querySelector('.photo'),fl=row.querySelector('.fx');if(ph)ph.hidden=v!=='n';if(fl)fl.hidden=v!=='n';row.querySelector('.note').hidden=!(v==='n'||sh.n[id]);scores()});
 $('sections').addEventListener('input',function(e){var id=e.target.dataset.note;if(!id)return;if(e.target.value)sh.n[id]=e.target.value;else delete sh.n[id];touch()});
+$('sections').addEventListener('change',function(e){var t=e.target;
+  if(t.dataset.fx){if(sh.submitted){t.checked=!!sh.fx[t.dataset.fx];touch();return}if(t.checked)sh.fx[t.dataset.fx]=1;else delete sh.fx[t.dataset.fx];touch();return}
+  if(t.dataset.photo&&t.files&&t.files[0]){if(sh.submitted){touch();return}var id=t.dataset.photo;toast('Saving photo…');
+    shrink(t.files[0],function(u){if(!u){toast('Could not read that photo. Try again.');return}sh.p[id]=u;touch();var box=document.querySelector('.photo[data-pid="'+id.replace(/"/g,'')+'"]');if(box)box.innerHTML=photoHtml(id);toast('Photo saved.')})}});
+$('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-pdel]');if(!b||sh.submitted)return;var id=b.dataset.pdel;delete sh.p[id];touch();var box=b.closest('.photo');if(box)box.innerHTML=photoHtml(id)});
 $('sum').onclick=function(){var o=$('out'),t=summary(sh),b=this;o.value=t;o.hidden=false;
   try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓';setTimeout(function(){b.textContent='Copy summary'},2000)},function(){o.focus();o.select()})}catch(e){o.focus();o.select()}};
 var clr=false;
 $('reset').onclick=function(){var b=this;if(!clr){clr=true;b.textContent='Tap again to clear';setTimeout(function(){clr=false;b.textContent='Clear answers'},3000);return}
-  clr=false;b.textContent='Clear answers';sh.a={};sh.n={};touch();renderItems()};
+  clr=false;b.textContent='Clear answers';sh.a={};sh.n={};sh.fx={};sh.p={};touch();renderItems()};
 
 /* ===== Secret Shopper submit ===== */
 function renderSubmit(){var shop=sh.type==='shop',done=!!sh.submitted;
@@ -404,7 +426,7 @@ function ans(v){return v==='y'?'Yes':v==='n'?'No':v==='na'?'N/A':''}
 function rowHead(type){var e=EV(type),head=['Date','Day','Day part'].concat(e.person?['Team member']:[]).concat(['Evaluator','Score %','Compliant','Non-compliant']);
   allItems(type).forEach(function(x){head.push((e.secs.length>1?x.sec.t+' - ':'')+x.it[0]+' '+x.it[1]+(x.it[2]?'':' (unscored)')+ssTxt(x.it));head.push(x.it[0]+' note')});head.push('Comments');if(type==='shop')head.push('Transaction #','In person');return head}
 function rowOf(s){var e=EV(s.type),r=score(s),row=[s.date,dayName(s.date),s.part].concat(e.person?[s.member]:[]).concat([s.by,r.pct==null?'':r.pct,r.Y,r.N]);
-  allItems(s.type).forEach(function(x){row.push(ans(s.a[x.id]));row.push(s.n[x.id]||'')});row.push(s.gen);if(s.type==='shop')row.push(s.txn||'',s.inperson?'Yes':'');return row}
+  allItems(s.type).forEach(function(x){row.push(ans(s.a[x.id]));row.push((s.fx&&s.fx[x.id]?'[Fixed by evaluator] ':'')+(s.p&&s.p[x.id]?'[Photo attached] ':'')+(s.n[x.id]||''))});row.push(s.gen);if(s.type==='shop')row.push(s.txn||'',s.inperson?'Yes':'');return row}
 $('x_csv').onclick=function(){var E=filtered();if(!E.length)return;var t=mType();
   var rows=[rowHead(t)];E.slice().reverse().forEach(function(s){rows.push(rowOf(s))});
   var txt='﻿'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n');
@@ -426,18 +448,32 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
   var rows=[];e.secs.forEach(function(sec){if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
-    sec.items.forEach(function(it){var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(it[1])+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.n[id]?'\nNote: '+s.n[id]:''):(s.n[id]?'Note: '+s.n[id]:''))])})});
+    sec.items.forEach(function(it){var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(it[1])+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(s.p&&s.p[id]?'\nPhoto: see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):(s.n[id]?'Note: '+s.n[id]:''))])})});
   doc.autoTable({startY:y,head:[['ID','Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
     columnStyles:{0:{cellWidth:52},1:{cellWidth:240},2:{cellWidth:50,fontStyle:'bold',halign:'center'},3:{cellWidth:'auto'}},
     didParseCell:function(d){if(d.section==='body'&&d.column.index===2){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
   y=doc.lastAutoTable.finalY+18;
+  if(e.photo){var ph=[];e.secs.forEach(function(sec){sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n'&&s.p&&s.p[id])ph.push([it,s.p[id]])})});
+    if(ph.length){doc.addPage();y=50;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Photos for items marked No',40,y);y+=18;
+      ph.forEach(function(x){var pr;try{pr=doc.getImageProperties(x[1])}catch(er){return}var w=Math.min(300,W-80),h=Math.round(w*pr.height/pr.width);if(h>320){h=320;w=Math.round(h*pr.width/pr.height)}
+        if(y+h+34>doc.internal.pageSize.getHeight()-40){doc.addPage();y=50}
+        doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(pdfText(x[0][0]+'  '+x[0][1]),40,y,{maxWidth:W-80});y+=14;
+        try{doc.addImage(x[1],'JPEG',40,y,w,h)}catch(er){}y+=h+16});
+      y=doc.internal.pageSize.getHeight()-60}}
   if(s.gen){if(y>doc.internal.pageSize.getHeight()-100){doc.addPage();y=50}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Overall comments',40,y);doc.setFont('helvetica','normal');doc.setFontSize(10);
     var lines=doc.splitTextToSize(pdfText(s.gen),W-80);doc.text(lines,40,y+16);y+=16+lines.length*12}
   return y}
 function pdfSheet(s){var doc=newDoc();if(!doc)return;var e=EV(s.type);var y=pdfHeader(doc,e.t+' Evaluation',fmtDate(s.date)+' - '+s.part);sheetBody(doc,s,y);pdfFooter(doc);
   deliver(doc.output('blob'),slug(e.short)+'_'+(e.person?slug(s.member)+'_':'')+(s.date||today())+'.pdf')}
+function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
+  if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
+  var open_=null,nophoto=null;allItems(sh.type).forEach(function(x){var v=sh.a[x.id];if(!v&&!open_)open_=x;if(v==='n'&&!(sh.p&&sh.p[x.id])&&!nophoto)nophoto=x});
+  if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+open_.it[0]}
+  if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector('.pbtn');if(pb)pb.classList.add('need')}return'Take a photo for every No. Missing: '+nophoto.it[0]}
+  return''}
 $('pdf1').onclick=function(){var b=this;if(!answered(sh)){toast('Answer at least one item first.');return}
   if(sh.type==='shop'||sh.submitted){pdfSheet(sh);return}
+  var dp=dailyProblem();if(dp){toast(dp);return}
   var tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   if(!subArmed){subArmed=true;b.textContent=(ans<tot?ans+' of '+tot+' answered. ':'')+'Tap again to submit';setTimeout(function(){if(subArmed&&!sh.submitted){subArmed=false;b.textContent='Submit'}},4000);return}
   subArmed=false;sh.submitted=Date.now();sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();
@@ -485,10 +521,10 @@ function queueSync(){if(!syncOn())return;clearTimeout(stimer);stimer=setTimeout(
 function api(method,body){
   if(method==='GET')return fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'k='+encodeURIComponent(L.key)+(L.mpw?'&mp='+encodeURIComponent(L.mpw):'')+'&t='+Date.now(),{cache:'no-store',redirect:'follow'}).then(function(r){return r.json()});
   body.k=L.key;return fetch(SYNC_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json()})}
-var TABS={ipos:'IPOS',co:'Carry Out & Facilities',boh:'Back of House',sc:'Shift Start Check',shop:'Secret Shopper'};
+var TABS={ipos:'IPOS',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
-  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
+  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd;o.photos=s.p}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
   ids.forEach(function(k){if(!keep(L.sheets[k]))delete L.dirty[k]});
   if(!put.length&&!dels.length){lsave();setStatus();return}
   var sent={};put.forEach(function(x){sent[x.id]=x.updated});
@@ -511,10 +547,10 @@ function pull(){if(!syncOn()||pulling)return;pulling=true;
     Object.keys(gone).forEach(function(k){if(L.sheets[k]&&k!==L.cur){delete L.sheets[k];delete L.mine[k];delete L.dirty[k]}});
     var curChanged=false;
     (r.items||[]).forEach(function(it){if(gone[it.id])return;var loc=L.sheets[it.id];if(loc&&it.data&&it.data.mailed&&!loc.mailed){loc.mailed=1}
-      if(!loc||(+it.updated>loc.updated&&!L.dirty[it.id])){L.sheets[it.id]=norm(it.id,it.data);L.sheets[it.id].updated=+it.updated||L.sheets[it.id].updated;if(it.id===L.cur)curChanged=true}});
+      if(!loc||(+it.updated>loc.updated&&!L.dirty[it.id])){var np=norm(it.id,it.data);if(loc&&loc.p&&!Object.keys(np.p).length){np.p=loc.p;np.fx=Object.keys(np.fx).length?np.fx:(loc.fx||{})}L.sheets[it.id]=np;L.sheets[it.id].updated=+it.updated||L.sheets[it.id].updated;if(it.id===L.cur)curChanged=true}});
     L.lastSync=Date.now();lsave();
     if(curChanged&&view==='sheet'){var ae=document.activeElement;sh=L.sheets[L.cur];if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))){renderFields();renderItems()}}
-    if(view==='home')renderHome();renderMgr();setStatus();push()},
+    if(view==='home')renderHome();renderMgr();setStatus();push();deepLinks()},
   function(){pulling=false;syncErr='offline';setStatus()})}
 $('k_go').onclick=function(){var v=$('k_in').value,k=readKey(v),d=readSid(v);if(d)L.sid=d;if(!k){toast('That doesn’t look like the pinned link.');return}L.key=k;syncErr='';lsave();
   Object.keys(L.sheets).forEach(function(id){if(answered(L.sheets[id]))L.dirty[id]=1});lsave();$('keycard').hidden=true;pull();setStatus()};
@@ -542,5 +578,9 @@ lload();takeKeyFromUrl();
 /* drop empty sheets left over from older versions */
 Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!keep(s)&&k!==L.cur){delete L.sheets[k];delete L.mine[k];delete L.dirty[k]}});lsave();
 go(location.hash==='#manager'?'manager':'home');
+var PEND_OPEN='',PEND_NEW='';(function(){try{var q=new URLSearchParams(location.search);PEND_OPEN=(q.get('open')||'').slice(0,60);PEND_NEW=q.get('new')||'';if(PEND_OPEN||PEND_NEW){q.delete('open');q.delete('new');var qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash)}}catch(e){}})();
+function deepLinks(){if(PEND_OPEN&&L.sheets[PEND_OPEN]){var id=PEND_OPEN;PEND_OPEN='';if(pick(id)!==false)go('sheet')}
+  if(PEND_NEW&&EVALS[PEND_NEW]&&MENU()&&MENU().evals.indexOf(PEND_NEW)>=0){var t=PEND_NEW;PEND_NEW='';add(t)}}
+deepLinks();
 setStatus();pull();push();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
