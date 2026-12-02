@@ -135,7 +135,7 @@ SD_AREAS.map(function(a){return['141.'+a[0],a[1]+': prepared or opened food has 
 {k:'clean',t:'Clean storage and floors',items:[
 ['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1]]},
-{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){return['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':'',1]})}];
+{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){var eg={'7':' (for example american cheese, colby jack cheese, pepperjack cheese, lettuce, tomatoes)','9':' (for example milk or a fruit cup from the lowboy)'};return['101.'+a[0],a[1]+': cold food is 40°F or below'+(eg[a[0]]||'')+'. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':'',1]})}];
 
 /* Random spot checks: 3-4 extra items picked per eval from this pool. Item flags: [6]=spot, [7]=no photo needed, [8]=only this day part, [9]=photo needed for Yes too (facility and equipment). */
 function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=function(id,t,m,dp){return[id,t,1,m,'',0,1,1,dp?1:0]};
