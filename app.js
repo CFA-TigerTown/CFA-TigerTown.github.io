@@ -157,6 +157,7 @@ function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=func
 function pickSpot(type){var sec=EV(type).secs.filter(function(x){return x.k==='spot'})[0];if(!sec)return[];
   var it=sec.items.slice().sort(function(){return Math.random()-.5}),dp=it.filter(function(x){return x[8]}),first=dp[0],n=3+(Math.random()<.5?1:0),out=[];
   if(first)out.push(first);it.forEach(function(x){if(out.length<n&&out.indexOf(x)<0)out.push(x)});return out.map(function(x){return iid(type,x)})}
+function needNote(it){return/in the notes/.test(it[1])}
 function shownItem(s,it){return!it[6]||(s.x||[]).indexOf(iid(s.type,it))>=0}
 EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('am')])};
 EVALS.pm={t:'SAFE Daily PM',short:'SAFE Daily PM',d:'Night shift: first thing, check behind day shift.',person:false,photo:1,pre:'pm',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('pm')])};
@@ -272,12 +273,12 @@ function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">Missed on Smart Shop</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
-      h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+'><div class="q">'+esc(it[1])+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
+      h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(it[1])+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No'],['na','N/A']].map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
       (EV(T).photo&&!it[7]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
-      '<div class="note"'+(v==='n'||sh.n[id]?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
+      '<div class="note"'+(v==='n'||sh.n[id]||needNote(it)?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':needNote(it)?'Write it here (item and temp or reading)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
   $('sections').innerHTML=h;scores()}
 function photoHtml(id){var u=sh.p[id];
   if(u)return'<img src="'+u+'" alt="Photo"><label class="pbtn have">Retake photo<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden></label> <button class="plain" data-pdel="'+esc(id)+'">Remove</button>';
@@ -309,7 +310,7 @@ $('sections').addEventListener('click',function(e){var b=e.target.closest('butto
   var row=b.closest('.item'),id=row.dataset.id,v=b.dataset.v;if(sh.a[id]===v)v='';
   if(v)sh.a[id]=v;else delete sh.a[id];touch();
   row.className='item '+v;row.querySelectorAll('.opts button').forEach(function(x){x.classList.toggle('on',x.dataset.v===v)});
-  row.querySelector('.hint').hidden=v!=='n';var ph=row.querySelector('.photo'),fl=row.querySelector('.fx');if(ph)ph.hidden=!(v==='n'||(v==='y'&&row.dataset.ap));if(fl)fl.hidden=v!=='n';row.querySelector('.note').hidden=!(v==='n'||sh.n[id]);scores()});
+  row.querySelector('.hint').hidden=v!=='n';var ph=row.querySelector('.photo'),fl=row.querySelector('.fx');if(ph)ph.hidden=!(v==='n'||(v==='y'&&row.dataset.ap));if(fl)fl.hidden=v!=='n';row.querySelector('.note').hidden=!(v==='n'||sh.n[id]||row.dataset.nt);scores()});
 $('sections').addEventListener('input',function(e){var id=e.target.dataset.note;if(!id)return;if(e.target.value)sh.n[id]=e.target.value;else delete sh.n[id];touch()});
 $('sections').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.fx){if(sh.submitted){t.checked=!!sh.fx[t.dataset.fx];touch();return}if(t.checked)sh.fx[t.dataset.fx]=1;else delete sh.fx[t.dataset.fx];touch();return}
