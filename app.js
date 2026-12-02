@@ -128,7 +128,7 @@ EVALS.shop={t:'Secret Shopper (Drive-thru)',short:'Secret Shopper',d:'Thank you 
 /* SAFE Daily AM (day shift checks behind night) and PM (night shift checks behind day). Same items, only ones missed on SAFE this year.
    Item flag [5]=1 shows an "I fixed this myself" box. Every "No" needs a photo. */
 var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and freezer'],['5','Produce / salad prep'],['7','Boards / cook line / warming units'],['9','Front counter / drive-thru']];
-var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'141.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
+var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'101.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
 var SD_SECS=[
 {k:'lab',t:'Labels and dating',items:[
 ['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026']].concat(
