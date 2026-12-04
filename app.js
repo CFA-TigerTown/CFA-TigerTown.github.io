@@ -295,7 +295,7 @@ function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">'+(EV(T).ml||'Missed on Smart Shop')+'</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
-      h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
+      h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No']].concat((NO_NA[T]||[]).indexOf(it[0])>-1&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
@@ -319,7 +319,7 @@ function pick(id){if(!L.sheets[id])return;if(L.sheets[id].type==='shop'&&!L.spw&
 function add(type){if(EV(type).locked&&!L.spw)return;var s=blank(type);L.sheets[s.id]=s;L.mine[s.id]=1;lsave();pick(s.id);go('sheet');(EV(type).person?$('f_member'):$('f_by')).focus();return s}
 function summary(s){var e=EV(s.type),r=score(s),t=e.t+' evaluation\n'+(e.person?'Team member: '+(s.member||'—')+'\n':'')+(e.anon?'Secret shopper evaluation':'Evaluator: '+(s.by||'—'))+'\n'+dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+'\n\n';
   e.secs.forEach(function(sec){var c=r.sec[sec.k];t+=sec.t+': '+c.y+' compliant, '+c.n+' non-compliant\n';
-    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+qt(s,it)+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(pics(s,id).length?' | '+pics(s,id).length+' photo'+(pics(s,id).length>1?'s':'')+' taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
+    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+qt(s,it)+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(pics(s,id).length?' | '+pics(s,id).length+' photo'+(pics(s,id).length>1?'s':'')+' taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
   t+='\nOverall: '+(r.pct==null?'–':r.pct+'%')+' ('+r.Y+' of '+(r.Y+r.N)+' scored items compliant)\n';if(s.type==='shop')t+='\nReceipt transaction #: '+(s.txn||'(not given)')+'\nOrdered in person in the drive-thru and scanned app: '+(s.inperson?'Yes':'Not confirmed')+'\n';if(s.gen)t+='\nComments: '+s.gen+'\n';return t}
 
 var armed=false,dtm;
@@ -372,9 +372,9 @@ function shopHtml(s){var e=EV(s.type),r=score(s),H=function(x){return esc(String
   'table{border-collapse:collapse;width:100%;font-size:11px}td,th{border:1px solid #ccd;padding:5px;vertical-align:top;text-align:left}th{background:#1e4e8c;color:#fff}.y{color:#1f7a4d;background:#dff3e7;font-weight:bold;text-align:center}.n{color:#b3203a;background:#fbe3e8;font-weight:bold;text-align:center}.c{text-align:center}.sec td{background:#e5e9ee;font-weight:bold}.kv td{border:none;padding:2px 14px 6px 0}.kv b{font-size:13px}</style></head><body>';
   h+='<h1>'+H(e.t)+' Evaluation</h1><table class="kv"><tr><td>Team member<br><b>'+H(s.member||'(not given)')+'</b></td><td>Date<br><b>'+H(dayName(s.date)+' '+fmtDate(s.date))+'</b></td><td>Day part<br><b>'+H(s.part)+'</b></td><td>Receipt transaction #<br><b>'+H(s.txn||'(not given)')+'</b></td></tr>'+
   '<tr><td>Score<br><b>'+(r.pct==null?'-':r.pct+'%')+'</b></td><td>Compliant<br><b>'+r.Y+'</b></td><td>Non-compliant<br><b>'+r.N+'</b></td><td>Ordered in person<br><b>'+(s.inperson?'Yes':'Not confirmed')+'</b></td></tr></table><br>';
-  h+='<table><tr><th style="width:60px">ID</th><th>Standard</th><th style="width:50px">Result</th><th>Details</th></tr>';
-  e.secs.forEach(function(sec){if(e.secs.length>1)h+='<tr class="sec"><td colspan="4">'+H(sec.t)+'</td></tr>';
-    sec.items.forEach(function(it){var id=iid(s.type,it),v=s.a[id],a=ans(v)||'-';h+='<tr><td>'+H(it[0])+'</td><td>'+H(it[1])+(it[2]?'':' (unscored)')+'</td><td class="'+(v==='y'?'y':v==='n'?'n':'c')+'">'+a+'</td><td>'+(v==='n'?H(it[3])+(s.n[id]?'<br>':''):'')+(s.n[id]?'Note: '+H(s.n[id]):'')+'</td></tr>'})});
+  h+='<table><tr><th>Standard</th><th style="width:50px">Result</th><th>Details</th></tr>';
+  e.secs.forEach(function(sec){if(e.secs.length>1)h+='<tr class="sec"><td colspan="3">'+H(sec.t)+'</td></tr>';
+    sec.items.forEach(function(it){var id=iid(s.type,it),v=s.a[id],a=ans(v)||'-';h+='<tr><td>'+H(it[1])+(it[2]?'':' (unscored)')+'</td><td class="'+(v==='y'?'y':v==='n'?'n':'c')+'">'+a+'</td><td>'+(v==='n'?H(it[3])+(s.n[id]?'<br>':''):'')+(s.n[id]?'Note: '+H(s.n[id]):'')+'</td></tr>'})});
   h+='</table>'+(s.gen?'<p><b>Overall comments</b><br>'+H(s.gen).replace(/\n/g,'<br>')+'</p>':'')+'</body></html>';return h}
 function shopMail(s){var e=EV(s.type),out={subject:'Secret Shopper - '+fmtDate(s.date)+' '+s.part+(s.member?' - '+s.member:'')+' - '+(score(s).pct==null?'':score(s).pct+'%'),text:summary(s)};
   try{var doc=newDoc();if(doc){var y=pdfHeader(doc,e.t+' Evaluation',fmtDate(s.date)+' - '+s.part);sheetBody(doc,s,y);pdfFooter(doc);out.pdf=doc.output('datauristring').split(',')[1];out.pdfName='Secret-Shopper_'+(s.date||today())+'.pdf'}}catch(err){}
@@ -470,7 +470,7 @@ function renderMgr(){if($('v_mgr').hidden||!L.mpw)return;renderVer();renderReps(
   $('kpis').innerHTML=k;
   if(e.person)$('bymember').innerHTML='<table><thead><tr><th>Team member</th><th class="num">Evals</th><th class="num">Avg score</th><th class="num">Latest</th><th class="num">Last eval</th></tr></thead><tbody>'+
     T.members.map(function(r){return'<tr><td>'+esc(r.m)+'</td><td class="num">'+r.o.n+'</td><td class="num"><b>'+pctTxt(r.o.Y,r.o.N)+'</b></td><td class="num">'+(r.o.lastPct==null?'–':r.o.lastPct+'%')+'</td><td class="num">'+esc(fmtDate(r.o.last))+'</td></tr>'}).join('')+'</tbody></table>';
-  $('missed').innerHTML=T.missed.length?T.missed.slice(0,10).map(function(m){var r=Math.round(m.n/m.d*100);return'<div class="miss"><div class="t">'+esc(qg(m.it))+(m.it[2]?'':'<span class="tag">Unscored</span>')+ssTag(m.it)+'<br><small>'+esc(m.sec+' · '+m.it[0])+'</small></div><div class="c"><b>'+r+'%</b> missed<br>'+m.n+' of '+m.d+'</div><div class="track"><i style="width:'+r+'%"></i></div></div>'}).join(''):'<div class="empty">Nothing missed. Nice.</div>';
+  $('missed').innerHTML=T.missed.length?T.missed.slice(0,10).map(function(m){var r=Math.round(m.n/m.d*100);return'<div class="miss"><div class="t">'+esc(qg(m.it))+(m.it[2]?'':'<span class="tag">Unscored</span>')+ssTag(m.it)+'<br><small>'+esc(m.sec)+'</small></div><div class="c"><b>'+r+'%</b> missed<br>'+m.n+' of '+m.d+'</div><div class="track"><i style="width:'+r+'%"></i></div></div>'}).join(''):'<div class="empty">Nothing missed. Nice.</div>';
   var cols=e.person?5:4,h='<table><thead><tr><th>Date</th>'+(e.person?'<th>Team member</th>':'')+'<th>Day part</th><th class="num">Score</th><th>Evaluator</th></tr></thead><tbody>';
   E.forEach(function(s){var r=score(s);
     h+='<tr class="ev" data-id="'+esc(s.id)+'"><td>'+esc(fmtDate(s.date))+'</td>'+(e.person?'<td>'+esc(s.member||'(no name)')+'</td>':'')+'<td>'+esc(s.part)+'</td><td class="num"><b>'+(r.pct==null?'–':r.pct+'%')+'</b><br><small style="color:var(--muted)">'+r.N+' missed</small></td><td>'+esc(s.by||'—')+'</td></tr>';
@@ -522,11 +522,11 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   var top=(e.person?[['Team member',s.member||'(no name)',170]]:[]).concat([['Evaluator',s.by||'-',130],['Date',dayName(s.date)+' '+fmtDate(s.date),150],['Day part',s.part,80]]);
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
-  var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
-    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n['+ML(it)+': '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(pics(s,id).length?'\n'+(pics(s,id).length>1?pics(s,id).length+' photos':'Photo')+': see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
-  doc.autoTable({startY:y,head:[['ID','Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
-    columnStyles:{0:{cellWidth:52},1:{cellWidth:240},2:{cellWidth:50,fontStyle:'bold',halign:'center'},3:{cellWidth:'auto'}},
-    didParseCell:function(d){if(d.section==='body'&&d.column.index===2){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
+  var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:3,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
+    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n['+ML(it)+': '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(pics(s,id).length?'\n'+(pics(s,id).length>1?pics(s,id).length+' photos':'Photo')+': see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
+  doc.autoTable({startY:y,head:[['Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
+    columnStyles:{0:{cellWidth:280},1:{cellWidth:50,fontStyle:'bold',halign:'center'},2:{cellWidth:'auto'}},
+    didParseCell:function(d){if(d.section==='body'&&d.column.index===1){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
   y=doc.lastAutoTable.finalY+18;
   if(e.photo){var ph=[];e.secs.forEach(function(sec){sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n'||(s.a[id]==='y'&&it[9])){var pa=pics(s,id);pa.forEach(function(u,i){ph.push([it,u,(s.a[id]==='n'?'No':'Yes')+(pa.length>1?' · photo '+(i+1)+' of '+pa.length:'')])})}})});
     if(ph.length){doc.addPage();y=50;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Photos',40,y);y+=18;
@@ -534,7 +534,7 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
       var PH=doc.internal.pageSize.getHeight(),cw=Math.floor((W-80-16)/2),cells=[];
       ph.forEach(function(x){var pr;try{pr=doc.getImageProperties(x[1])}catch(er){return}var w=cw,h=Math.round(w*pr.height/pr.width);if(h>250){h=250;w=Math.round(h*pr.width/pr.height)}
         var id=iid(s.type,x[0]);doc.setFontSize(9);doc.setFont('helvetica','bold');
-        var cap=doc.splitTextToSize(pdfText(x[0][0]+'  '+qt(s,x[0])+'  ['+x[2]+']'),cw);
+        var cap=doc.splitTextToSize(pdfText(qt(s,x[0])+'  ['+x[2]+']'),cw);
         var nt=(s.n&&s.n[id]?'Notes: '+s.n[id]:'')+(s.fx&&s.fx[id]?(s.n&&s.n[id]?' · ':'')+'Fixed by the evaluator':'');
         doc.setFont('helvetica','normal');var nl=nt?doc.splitTextToSize(pdfText(nt),cw):[];
         cells.push({x:x,w:w,h:h,cap:cap,nl:nl,hh:cap.length*11+4+h+(nl.length?6+nl.length*11:0)})});
@@ -574,8 +574,8 @@ $('x_pdf').onclick=function(){var E=filtered();if(!E.length)return;var doc=newDo
   y=doc.lastAutoTable.finalY+24}
   if(y>H-120){doc.addPage();y=50}
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Most missed standards',40,y);
-  doc.autoTable({startY:y+8,head:[['ID','Standard','Missed','Rate']],body:T.missed.length?T.missed.map(function(m){return[m.it[0],pdfText((e.secs.length>1?m.sec+': ':'')+qg(m.it))+(m.it[2]?'':' (unscored)')+(m.it[4]?' ['+ML(m.it)+': '+m.it[4]+']':''),m.n+' of '+m.d,Math.round(m.n/m.d*100)+'%']}):[['','Nothing missed','','']],
-    margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5},headStyles:{fillColor:C.accent},columnStyles:{0:{cellWidth:52},2:{halign:'right',cellWidth:60},3:{halign:'right',cellWidth:50,fontStyle:'bold'}},didParseCell:function(d){if(d.section==='head'&&d.column.index>1)d.cell.styles.halign='right'}});
+  doc.autoTable({startY:y+8,head:[['Standard','Missed','Rate']],body:T.missed.length?T.missed.map(function(m){return[pdfText((e.secs.length>1?m.sec+': ':'')+qg(m.it))+(m.it[2]?'':' (unscored)')+(m.it[4]?' ['+ML(m.it)+': '+m.it[4]+']':''),m.n+' of '+m.d,Math.round(m.n/m.d*100)+'%']}):[['Nothing missed','','']],
+    margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5},headStyles:{fillColor:C.accent},columnStyles:{1:{halign:'right',cellWidth:60},2:{halign:'right',cellWidth:50,fontStyle:'bold'}},didParseCell:function(d){if(d.section==='head'&&d.column.index>0)d.cell.styles.halign='right'}});
   y=doc.lastAutoTable.finalY+24;if(y>H-120){doc.addPage();y=50}
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Evaluations',40,y);
   var hd=['Date'].concat(e.person?['Team member']:[]).concat(['Day part','Score','Missed','Evaluator']);
