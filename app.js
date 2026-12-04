@@ -198,7 +198,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(A).forEach(function(k){if(A[k]==='y'||A[k]==='n'||A[k]==='na')a[k]=A[k]});
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
-  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,created:+d.created||0,updated:+d.updated||0}}
+  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),vt:str(d.vt,20),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,created:+d.created||0,updated:+d.updated||0}}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 var MAXPH=6;
 function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var a=(Array.isArray(o[k])?o[k]:[o[k]]).filter(function(v){return typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000}).slice(0,MAXPH);if(a.length)r[k]=a});return r}
@@ -285,7 +285,7 @@ function lists(){var m={},e={};all().forEach(function(s){if(s.member)m[s.member.
   $('memberlist').innerHTML=Object.keys(m).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('');
   $('evallist').innerHTML=Object.keys(e).sort().map(function(x){return'<option value="'+esc(x)+'">'}).join('')}
 function renderFields(){var e=EV(sh.type);renderSubmit();$('evtitle').textContent=e.t;$('memberrow').hidden=!e.person;$('byrow').hidden=!!e.anon;$('memberlbl').firstChild.textContent=e.anon?'Team member (from name tag, required)':'Team member being evaluated';
-  $('f_member').value=sh.member;$('f_by').value=sh.by;$('f_date').value=sh.date;$('f_part').value=sh.part;$('f_gen').value=sh.gen;$('f_txn').value=sh.txn||'';$('txnrow').hidden=sh.type!=='shop';$('inprow').hidden=sh.type!=='shop';$('f_inperson').checked=!!sh.inperson;$('inprow').classList.remove('need');$('out').hidden=true;needName();lists()}
+  $('f_member').value=sh.member;$('f_by').value=sh.by;$('f_date').value=sh.date;$('f_part').value=sh.part;$('f_gen').value=sh.gen;$('f_txn').value=sh.txn||'';$('txnrow').hidden=sh.type!=='shop';$('f_vt').value=sh.vt||'';$('vtrow').hidden=$('vtnote').hidden=sh.type!=='shop';$('inprow').hidden=sh.type!=='shop';$('f_inperson').checked=!!sh.inperson;$('inprow').classList.remove('need');$('out').hidden=true;needName();lists()}
 function needName(){var e=EV(sh.type);$('f_member').classList.toggle('need',e.person&&!e.anon&&!sh.member.trim());$('f_by').classList.toggle('need',!e.anon&&!sh.by.trim());
   if(e.anon){$('barwho').textContent='Secret shopper · '+(sh.member.trim()?sh.member+' · ':'')+sh.part;return}
   $('barwho').textContent=e.person?(sh.member.trim()?sh.member+' · '+sh.part:'Enter the team member’s name'):(sh.by.trim()?e.short+' · '+sh.part:'Enter your name')}
@@ -320,7 +320,7 @@ function add(type){if(EV(type).locked&&!L.spw)return;var s=blank(type);L.sheets[
 function summary(s){var e=EV(s.type),r=score(s),t=e.t+' evaluation\n'+(e.person?'Team member: '+(s.member||'—')+'\n':'')+(e.anon?'Secret shopper evaluation':'Evaluator: '+(s.by||'—'))+'\n'+dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+'\n\n';
   e.secs.forEach(function(sec){var c=r.sec[sec.k];t+=sec.t+': '+c.y+' compliant, '+c.n+' non-compliant\n';
     sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+qt(s,it)+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(pics(s,id).length?' | '+pics(s,id).length+' photo'+(pics(s,id).length>1?'s':'')+' taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
-  t+='\nOverall: '+(r.pct==null?'–':r.pct+'%')+' ('+r.Y+' of '+(r.Y+r.N)+' scored items compliant)\n';if(s.type==='shop')t+='\nReceipt transaction #: '+(s.txn||'(not given)')+'\nOrdered in person in the drive-thru and scanned app: '+(s.inperson?'Yes':'Not confirmed')+'\n';if(s.gen)t+='\nComments: '+s.gen+'\n';return t}
+  t+='\nOverall: '+(r.pct==null?'–':r.pct+'%')+' ('+r.Y+' of '+(r.Y+r.N)+' scored items compliant)\n';if(s.type==='shop')t+='\nTime of visit: '+(s.vt||'(not given)')+'\nReceipt transaction #: '+(s.txn||'(not given)')+'\nOrdered in person in the drive-thru and scanned app: '+(s.inperson?'Yes':'Not confirmed')+'\n';if(s.gen)t+='\nComments: '+s.gen+'\n';return t}
 
 var armed=false,dtm;
 function rst(){armed=false;clearTimeout(dtm);$('del').classList.remove('armed');$('del').textContent='Delete sheet'}
@@ -328,6 +328,9 @@ $('del').onclick=function(){if(sh&&sh.submitted){toast('Submitted sheets can’t
   rst();var did=sh.id;delete L.sheets[did];delete L.mine[did];delete L.dirty[did];if(syncOn())L.dels[did]=1;L.cur=null;sh=null;lsave();queueSync();setStatus();go('home');toast('Sheet deleted.')};
 [['f_member','member'],['f_by','by'],['f_date','date'],['f_part','part'],['f_gen','gen'],['f_txn','txn']].forEach(function(p){
   $(p[0]).addEventListener(p[0]==='f_part'?'change':'input',function(){if(sh.submitted){this.value=sh[p[1]]||'';touch();return}sh[p[1]]=this.value;touch();if(p[1]==='txn')this.classList.remove('need');else if(p[1]!=='gen')needName()})});
+$('f_vt').addEventListener('change',function(){if(sh.submitted){this.value=sh.vt||'';return}sh.vt=this.value;this.classList.remove('need');
+  var h=5+this.selectedIndex;
+  touch();if(this.value){$('f_part').value=h<10?'Breakfast':h<14?'Lunch':h<17?'Afternoon':'Dinner';$('f_part').dispatchEvent(new Event('change'));$('f_part').dispatchEvent(new Event('input'))}});
 $('f_inperson').addEventListener('change',function(){if(sh.submitted){this.checked=!!sh.inperson;touch();return}sh.inperson=this.checked?1:0;$('inprow').classList.remove('need');touch()});
 $('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b||sh.submitted)return;
   var row=b.closest('.item'),id=row.dataset.id,v=b.dataset.v;if(sh.a[id]===v)v='';
@@ -353,7 +356,7 @@ function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">⚠️ Not 
   return'<b style="color:var(--ok)">✅ Sent to the team.</b>'}
 function renderSubmit(){var shop=sh.type==='shop',done=!!sh.submitted;
   $('submit').hidden=!shop||done;subArmed=false;$('pdf1').textContent=(shop||done)?'Save PDF copy':'Submit';$('subcard').hidden=!shop&&!done;$('v_sheet').classList.toggle('locked',done);
-  $('del').hidden=done;$('reset').hidden=done;['f_member','f_by','f_date','f_part','f_gen','f_txn','f_inperson'].forEach(function(k){$(k).disabled=done});
+  $('del').hidden=done;$('reset').hidden=done;['f_member','f_by','f_date','f_part','f_gen','f_txn','f_inperson','f_vt'].forEach(function(k){$(k).disabled=done});
   if(!shop&&done)$('substate').innerHTML='<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> This sheet is final.<br>'+sentNote(sh);
   var tipsHtml=shop&&!done?'<details class="tips"><summary>Secret shopper tips</summary><ol class="guide">'+$('guidelist').innerHTML+'</ol></details>':'';
   if(shop)$('substate').innerHTML=done&&sh.late?'<b style="color:var(--bad)">❌ Not accepted.</b> Secret shopper visits must be dated today and submitted the same day.':done?'<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> Thank you! This sheet is final.':'When you finish, tap <b>Submit to store</b> at the bottom. The sheet is then final.'+tipsHtml}
@@ -363,6 +366,7 @@ $('submit').onclick=function(){var b=this;
   if(!sh.member.trim()){var fm=$('f_member');fm.classList.add('need');fm.scrollIntoView({block:'center'});fm.focus();toast('Enter the team member’s name first. Look at their name tag.');return}
   if(!sh.inperson){var ip=$('inprow');ip.classList.add('need');ip.scrollIntoView({block:'center'});toast('Check the box at the top to confirm you ordered in person in the drive-thru and scanned your app.');return}
   if(!sh.date||sh.date!==today()){var fd=$('f_date');fd.classList.add('need');fd.scrollIntoView({block:'center'});fd.focus();toast(sh.date?'The date must be today. Secret shopper visits must be submitted the same day.':'Enter today’s date first.');return}
+  if(!sh.vt){var fv=$('f_vt');fv.classList.add('need');fv.scrollIntoView({block:'center'});fv.focus();toast('Pick about what time you were here.');return}
   if(!syncOn()||!L.spw){toast('Connect and unlock Secret Shopper first.');return}
   var r=score(sh),tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   if(!subArmed){subArmed=true;b.textContent=(ans<tot?ans+' of '+tot+' answered. ':'')+(sh.txn.trim()?'':'No transaction #. ')+'Tap again to submit';if(!sh.txn.trim())$('f_txn').classList.add('need');setTimeout(function(){subArmed=false;b.textContent='Submit to store'},4000);return}
@@ -371,7 +375,7 @@ $('submit').onclick=function(){var b=this;
 function shopHtml(s){var e=EV(s.type),r=score(s),H=function(x){return esc(String(x==null?'':x))};
   var h='<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:24px}h1{background:#1e4e8c;color:#fff;font-size:18px;padding:12px 14px;margin:0 0 14px}'+
   'table{border-collapse:collapse;width:100%;font-size:11px}td,th{border:1px solid #ccd;padding:5px;vertical-align:top;text-align:left}th{background:#1e4e8c;color:#fff}.y{color:#1f7a4d;background:#dff3e7;font-weight:bold;text-align:center}.n{color:#b3203a;background:#fbe3e8;font-weight:bold;text-align:center}.c{text-align:center}.sec td{background:#e5e9ee;font-weight:bold}.kv td{border:none;padding:2px 14px 6px 0}.kv b{font-size:13px}</style></head><body>';
-  h+='<h1>'+H(e.t)+' Evaluation</h1><table class="kv"><tr><td>Team member<br><b>'+H(s.member||'(not given)')+'</b></td><td>Date<br><b>'+H(dayName(s.date)+' '+fmtDate(s.date))+'</b></td><td>Day part<br><b>'+H(s.part)+'</b></td><td>Receipt transaction #<br><b>'+H(s.txn||'(not given)')+'</b></td></tr>'+
+  h+='<h1>'+H(e.t)+' Evaluation</h1><table class="kv"><tr><td>Team member<br><b>'+H(s.member||'(not given)')+'</b></td><td>Date<br><b>'+H(dayName(s.date)+' '+fmtDate(s.date))+'</b></td><td>Day part / time<br><b>'+H(s.part+(s.vt?' ('+s.vt+')':''))+'</b></td><td>Receipt transaction #<br><b>'+H(s.txn||'(not given)')+'</b></td></tr>'+
   '<tr><td>Score<br><b>'+(r.pct==null?'-':r.pct+'%')+'</b></td><td>Compliant<br><b>'+r.Y+'</b></td><td>Non-compliant<br><b>'+r.N+'</b></td><td>Ordered in person<br><b>'+(s.inperson?'Yes':'Not confirmed')+'</b></td></tr></table><br>';
   h+='<table><tr><th>Standard</th><th style="width:50px">Result</th><th>Details</th></tr>';
   e.secs.forEach(function(sec){if(e.secs.length>1)h+='<tr class="sec"><td colspan="3">'+H(sec.t)+'</td></tr>';
@@ -414,7 +418,7 @@ function renderVer(){var P=all().filter(needsRev).sort(function(a,b){return a.su
   $('vercount').textContent='· '+P.length+' waiting';
   $('verlist').innerHTML=P.map(function(s){var r=score(s),a=revArm[s.id]||'';
     return'<div class="vitem"><div><b>'+esc(dayName(s.date)+' '+fmtDate(s.date))+' · '+esc(s.part)+'</b> · '+esc(s.member||'(no name)')+' · <b>'+(r.pct==null?'–':r.pct+'%')+'</b></div>'+
-    '<div class="small" style="margin:4px 0 0">Receipt transaction #: <b>'+esc(s.txn||'(not given)')+'</b> · In person in drive-thru and app scanned: <b>'+(s.inperson?'Yes':'Not confirmed')+'</b> · Submitted '+esc(new Date(s.submitted).toLocaleString('en-US'))+'</div>'+
+    '<div class="small" style="margin:4px 0 0">Time of visit: <b>'+esc(s.vt||'(not given)')+'</b> · Receipt transaction #: <b>'+esc(s.txn||'(not given)')+'</b> · In person in drive-thru and app scanned: <b>'+(s.inperson?'Yes':'Not confirmed')+'</b> · Submitted '+esc(new Date(s.submitted).toLocaleString('en-US'))+'</div>'+
     (a==='no'?'<label style="margin-top:8px">Why not verified? (only you see this)<input data-note="'+esc(s.id)+'" placeholder="Example: not found in POS, ordered in the app"></label>':'')+
     '<div class="actions" style="margin-top:10px"><button class="primary" data-vok="'+esc(s.id)+'">'+(a==='ok'?'Tap again to send to the store':'Verify and send')+'</button><button data-vno="'+esc(s.id)+'">'+(a==='no'?'Tap again: not verified':'Not verified')+'</button><button data-open="'+esc(s.id)+'">Open sheet</button></div></div>'}).join('')}
 function review(id,ok,note){var s=L.sheets[id];if(!s||!syncOn()||!L.mpw){toast('Connect and unlock Manager view first.');return}
@@ -476,7 +480,7 @@ function renderMgr(){if($('v_mgr').hidden||!L.mpw)return;renderVer();renderReps(
   E.forEach(function(s){var r=score(s);
     h+='<tr class="ev" data-id="'+esc(s.id)+'"><td>'+esc(fmtDate(s.date))+'</td>'+(e.person?'<td>'+esc(s.member||'(no name)')+'</td>':'')+'<td>'+esc(s.part)+'</td><td class="num"><b>'+(r.pct==null?'–':r.pct+'%')+'</b><br><small style="color:var(--muted)">'+r.N+' missed</small></td><td>'+esc(s.by||'—')+'</td></tr>';
     if(open[s.id]){var f='';allItems(t).forEach(function(x){if(s.a[x.id]==='n')f+='<li><b>'+esc(x.sec.t)+':</b> '+esc(qt(s,x.it))+(x.it[2]?'':' (unscored)')+' – '+esc(x.it[3])+(s.n[x.id]?'<br><i>Note: '+esc(s.n[x.id])+'</i>':'')+'</li>'});
-      h+='<tr class="det"><td colspan="'+cols+'">'+(f?'<b>Missed</b><ul>'+f+'</ul>':'No missed standards.')+(s.type==='shop'?'<p style="margin:8px 0 0"><b>Receipt transaction #:</b> '+esc(s.txn||'(not given)')+'</p>'+(revTxt(s)?'<p style="margin:8px 0 0"><b>Status:</b> '+revTxt(s)+'</p>':''):'')+(s.gen?'<p style="margin:8px 0 0"><b>Comments:</b> '+esc(s.gen)+'</p>':'')+'<div class="actions" style="margin-top:10px"><button data-open="'+esc(s.id)+'">Open sheet</button><button data-pdf="'+esc(s.id)+'">Export PDF</button></div></td></tr>'}});
+      h+='<tr class="det"><td colspan="'+cols+'">'+(f?'<b>Missed</b><ul>'+f+'</ul>':'No missed standards.')+(s.type==='shop'?'<p style="margin:8px 0 0"><b>Time of visit:</b> '+esc(s.vt||'(not given)')+'</p><p style="margin:8px 0 0"><b>Receipt transaction #:</b> '+esc(s.txn||'(not given)')+'</p>'+(revTxt(s)?'<p style="margin:8px 0 0"><b>Status:</b> '+revTxt(s)+'</p>':''):'')+(s.gen?'<p style="margin:8px 0 0"><b>Comments:</b> '+esc(s.gen)+'</p>':'')+'<div class="actions" style="margin-top:10px"><button data-open="'+esc(s.id)+'">Open sheet</button><button data-pdf="'+esc(s.id)+'">Export PDF</button></div></td></tr>'}});
   $('evtable').innerHTML=h+'</tbody></table>'}
 $('evtable').addEventListener('click',function(e){
   var o=e.target.closest('button[data-open]');if(o){if(pick(o.dataset.open)===false)return;location.hash='evaluate';go('sheet');return}
@@ -530,7 +534,7 @@ function pdfFooter(doc){var n=doc.internal.getNumberOfPages(),W=doc.internal.pag
   for(var i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor.apply(doc,C.muted);doc.text(pdfText(APP+' - exported '+new Date().toLocaleString('en-US')),40,H-24);doc.text('Page '+i+' of '+n,W-40,H-24,{align:'right'})}doc.setTextColor(0)}
 function kv(doc,y,pairs){var x=40;doc.setFontSize(10);pairs.forEach(function(p){doc.setTextColor.apply(doc,C.muted);doc.setFont('helvetica','normal');doc.text(pdfText(p[0]),x,y);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.text(pdfText(p[1]||'-'),x,y+14);x+=p[2]||130});return y+34}
 function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.getWidth();
-  var top=(e.person?[['Team member',s.member||'(no name)',170]]:[]).concat([['Evaluator',s.by||'-',130],['Date',dayName(s.date)+' '+fmtDate(s.date),150],['Day part',s.part,80]]);
+  var top=(e.person?[['Team member',s.member||'(no name)',170]]:[]).concat([['Evaluator',s.by||'-',130],['Date',dayName(s.date)+' '+fmtDate(s.date),150],['Day part',s.part+(s.vt?' ('+s.vt+')':''),s.vt?140:80]]);
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
   var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:3,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
