@@ -152,8 +152,7 @@ function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=func
     T('A3','Hot held breakfast chicken and eggs are at hot hold temp (write the temps in the notes)','Hot hold temp not met (note the temps)',1)]);
   else items=items.concat([T('P1','Raw chicken in the walk-in is 40°F or below (write the temp in the notes)','Raw chicken above 40°F (note the temp)',1),
     T('P2','Hot held chicken is at hot hold temp (write the temp in the notes)','Hot hold temp not met (note the temp)',1),
-    T('P3','Milkshake and ice cream mix is 40°F or below (write the temp in the notes)','Mix above 40°F (note the temp)',1),
-    T('P4','Sauces and dressings in the cooler are 40°F or below (write the temp in the notes)','Sauces above 40°F (note the temp)',1)]);
+    T('P3','Milkshake and ice cream mix is 40°F or below (write the temp in the notes)','Mix above 40°F (note the temp)',1)]);
   return{k:'spot',t:'Random spot checks today',items:items}}
 function pickSpot(type){var sec=EV(type).secs.filter(function(x){return x.k==='spot'})[0];if(!sec)return[];
   var it=sec.items.slice().sort(function(){return Math.random()-.5}),dp=it.filter(function(x){return x[8]}),first=dp[0],n=3+(Math.random()<.5?1:0),out=[];
