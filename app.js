@@ -160,7 +160,11 @@ function pickSpot(type){var sec=EV(type).secs.filter(function(x){return x.k==='s
   if(first)out.push(first);it.forEach(function(x){if(out.length<n&&out.indexOf(x)<0)out.push(x)});return out.map(function(x){return iid(type,x)})}
 function qt(s,it){var v=s&&s.rv&&s.rv[iid(s.type,it)];return String(it[1]).replace('{item}',v||'the item')}
 function qg(it){return String(it[1]).replace('{item}','the item')}
-function pickRv(type){var r={};EV(type).secs.forEach(function(sec){sec.items.forEach(function(it){if(it[10]&&it[10].length)r[iid(type,it)]=it[10][Math.floor(Math.random()*it[10].length)]})});return r}
+/* Rotating item for a question: random, but every item is used once before any item repeats (counts the sheets on this device, AM and PM together). */
+function pickRv(type){var r={};EV(type).secs.forEach(function(sec){sec.items.forEach(function(it){var o=it[10];if(!o||!o.length)return;
+  var n={};o.forEach(function(x){n[x]=0});Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!s.rv)return;Object.keys(s.rv).forEach(function(q){if(q.split('|')[1]===it[0]&&n[s.rv[q]]!=null)n[s.rv[q]]++})});
+  var lo=Math.min.apply(null,o.map(function(x){return n[x]})),c=o.filter(function(x){return n[x]===lo});
+  r[iid(type,it)]=c[Math.floor(Math.random()*c.length)]})});return r}
 function needNote(it){return/in the notes/.test(it[1])}
 function shownItem(s,it){return!it[6]||(s.x||[]).indexOf(iid(s.type,it))>=0}
 EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('am')])};
