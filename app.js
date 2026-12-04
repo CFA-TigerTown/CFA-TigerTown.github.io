@@ -368,7 +368,7 @@ $('submit').onclick=function(){var b=this;
   if(!sh.date||sh.date!==today()){var fd=$('f_date');fd.classList.add('need');fd.scrollIntoView({block:'center'});fd.focus();toast(sh.date?'The date must be today. Secret shopper visits must be submitted the same day.':'Enter today’s date first.');return}
   if(!sh.vt){var fv=$('f_vt');fv.classList.add('need');fv.scrollIntoView({block:'center'});fv.focus();toast('Pick about what time you were here.');return}
   if(!syncOn()||!L.spw){toast('Connect and unlock Secret Shopper first.');return}
-  var r=score(sh),tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
+  var r=score(sh),tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]&&shownItem(sh,it)){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   if(!subArmed){subArmed=true;b.textContent=(ans<tot?ans+' of '+tot+' answered. ':'')+(sh.txn.trim()?'':'No transaction #. ')+'Tap again to submit';if(!sh.txn.trim())$('f_txn').classList.add('need');setTimeout(function(){subArmed=false;b.textContent='Submit to store'},4000);return}
   subArmed=false;b.textContent='Submit to store';
   sh.submitted=Date.now();sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();toast('Submitted. Thank you!')};
@@ -574,7 +574,7 @@ function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
 $('pdf1').onclick=function(){var b=this;if(!answered(sh)){toast('Answer at least one item first.');return}
   if(sh.type==='shop'||sh.submitted){pdfSheet(sh);return}
   var dp=dailyProblem();if(dp){toast(dp);return}
-  var tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
+  var tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]&&shownItem(sh,it)){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   if(!subArmed){subArmed=true;b.textContent=(ans<tot?ans+' of '+tot+' answered. ':'')+'Tap again to submit';setTimeout(function(){if(subArmed&&!sh.submitted){subArmed=false;b.textContent='Submit'}},4000);return}
   subArmed=false;sh.submitted=Date.now();sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();
   try{pdfSheet(sh)}catch(e){}toast('Submitted. This sheet is final.')};
