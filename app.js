@@ -194,7 +194,9 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   var type=EVALS[d.type]?d.type:'ipos';
   return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,created:+d.created||0,updated:+d.updated||0}}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
-function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=o[k];if(typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000)r[k]=v});return r}
+var MAXPH=6;
+function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var a=(Array.isArray(o[k])?o[k]:[o[k]]).filter(function(v){return typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000}).slice(0,MAXPH);if(a.length)r[k]=a});return r}
+function pics(s,id){var v=s&&s.p&&s.p[id];return Array.isArray(v)?v:(v?[v]:[])}
 function rvw(r){r=obj(r);return(r.st==='ok'||r.st==='no')?{st:r.st,at:+r.at||0,note:str(r.note,300)}:null}
 function score(s){var r={Y:0,N:0,sec:{}};EV(s.type).secs.forEach(function(sec){var y=0,n=0;sec.items.forEach(function(it){if(!it[2])return;var v=s.a[iid(s.type,it)];if(v==='y')y++;else if(v==='n')n++});r.sec[sec.k]={y:y,n:n};r.Y+=y;r.N+=n});r.pct=r.Y+r.N?Math.round(r.Y/(r.Y+r.N)*100):null;return r}
 function answered(s){return Object.keys(s.a).length>0}
@@ -286,9 +288,10 @@ function renderItems(){var h='',T=sh.type;
       (EV(T).photo&&!it[7]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
       '<div class="note"'+(v==='n'||sh.n[id]||needNote(it)?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':needNote(it)?'Write it here (item and temp or reading)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
   $('sections').innerHTML=h;scores()}
-function photoHtml(id){var u=sh.p[id];
-  if(u)return'<img src="'+u+'" alt="Photo"><label class="pbtn have">Retake photo<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden></label> <button class="plain" data-pdel="'+esc(id)+'">Remove</button>';
-  return'<label class="pbtn">📷 Add photo (required)<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden></label>'}
+function photoHtml(id){var a=pics(sh,id),inp='<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden>';
+  if(!a.length)return'<label class="pbtn">📷 Add photo (required)'+inp+'</label>';
+  return'<div class="pgrid">'+a.map(function(u,i){return'<div class="pcell"><img src="'+u+'" alt="Photo '+(i+1)+'"><button class="plain" data-pdel="'+esc(id)+'" data-pi="'+i+'">Remove</button></div>'}).join('')+'</div>'+
+    (a.length<MAXPH?'<label class="pbtn have">📷 Add another photo'+inp+'</label>':'<small style="color:var(--muted)">'+MAXPH+' photos is the most for one question.</small>')}
 function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
   img.onload=function(){var m=960,w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,m/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);cb(c.toDataURL('image/jpeg',0.6))};
@@ -302,7 +305,7 @@ function pick(id){if(!L.sheets[id])return;if(L.sheets[id].type==='shop'&&!L.spw&
 function add(type){if(EV(type).locked&&!L.spw)return;var s=blank(type);L.sheets[s.id]=s;L.mine[s.id]=1;lsave();pick(s.id);go('sheet');(EV(type).person?$('f_member'):$('f_by')).focus();return s}
 function summary(s){var e=EV(s.type),r=score(s),t=e.t+' evaluation\n'+(e.person?'Team member: '+(s.member||'—')+'\n':'')+(e.anon?'Secret shopper evaluation':'Evaluator: '+(s.by||'—'))+'\n'+dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+'\n\n';
   e.secs.forEach(function(sec){var c=r.sec[sec.k];t+=sec.t+': '+c.y+' compliant, '+c.n+' non-compliant\n';
-    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+qt(s,it)+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(s.p&&s.p[id]?' | Photo taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
+    sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n')t+='  ✗ '+it[0]+' '+qt(s,it)+(it[2]?'':' (unscored)')+' – '+it[3]+(s.fx&&s.fx[id]?' | Fixed by evaluator':'')+(pics(s,id).length?' | '+pics(s,id).length+' photo'+(pics(s,id).length>1?'s':'')+' taken':'')+(s.n[id]?' | Note: '+s.n[id]:'')+'\n'})});
   t+='\nOverall: '+(r.pct==null?'–':r.pct+'%')+' ('+r.Y+' of '+(r.Y+r.N)+' scored items compliant)\n';if(s.type==='shop')t+='\nReceipt transaction #: '+(s.txn||'(not given)')+'\nOrdered in person in the drive-thru and scanned app: '+(s.inperson?'Yes':'Not confirmed')+'\n';if(s.gen)t+='\nComments: '+s.gen+'\n';return t}
 
 var armed=false,dtm;
@@ -321,8 +324,8 @@ $('sections').addEventListener('input',function(e){var id=e.target.dataset.note;
 $('sections').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.fx){if(sh.submitted){t.checked=!!sh.fx[t.dataset.fx];touch();return}if(t.checked)sh.fx[t.dataset.fx]=1;else delete sh.fx[t.dataset.fx];touch();return}
   if(t.dataset.photo&&t.files&&t.files[0]){if(sh.submitted){touch();return}var id=t.dataset.photo;toast('Saving photo…');
-    shrink(t.files[0],function(u){if(!u){toast('Could not read that photo. Try again.');return}sh.p[id]=u;touch();var box=document.querySelector('.photo[data-pid="'+id.replace(/"/g,'')+'"]');if(box)box.innerHTML=photoHtml(id);toast('Photo saved.')})}});
-$('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-pdel]');if(!b||sh.submitted)return;var id=b.dataset.pdel;delete sh.p[id];touch();var box=b.closest('.photo');if(box)box.innerHTML=photoHtml(id)});
+    shrink(t.files[0],function(u){if(!u){toast('Could not read that photo. Try again.');return}var a=pics(sh,id).slice();if(a.length>=MAXPH){toast(MAXPH+' photos is the most for one question.');return}a.push(u);sh.p[id]=a;touch();var box=document.querySelector('.photo[data-pid="'+id.replace(/"/g,'')+'"]');if(box)box.innerHTML=photoHtml(id);toast('Photo saved.')})}});
+$('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-pdel]');if(!b||sh.submitted)return;var id=b.dataset.pdel,a=pics(sh,id).slice();a.splice(+b.dataset.pi||0,1);if(a.length)sh.p[id]=a;else delete sh.p[id];touch();var box=b.closest('.photo');if(box)box.innerHTML=photoHtml(id)});
 $('sum').onclick=function(){var o=$('out'),t=summary(sh),b=this;o.value=t;o.hidden=false;
   try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓';setTimeout(function(){b.textContent='Copy summary'},2000)},function(){o.focus();o.select()})}catch(e){o.focus();o.select()}};
 var clr=false;
@@ -454,7 +457,7 @@ function ans(v){return v==='y'?'Yes':v==='n'?'No':v==='na'?'N/A':''}
 function rowHead(type){var e=EV(type),head=['Date','Day','Day part'].concat(e.person?['Team member']:[]).concat(['Evaluator','Score %','Compliant','Non-compliant']);
   allItems(type).forEach(function(x){head.push((e.secs.length>1?x.sec.t+' - ':'')+x.it[0]+' '+qg(x.it)+(x.it[2]?'':' (unscored)')+ssTxt(x.it));head.push(x.it[0]+' note')});head.push('Comments');if(type==='shop')head.push('Transaction #','In person');return head}
 function rowOf(s){var e=EV(s.type),r=score(s),row=[s.date,dayName(s.date),s.part].concat(e.person?[s.member]:[]).concat([s.by,r.pct==null?'':r.pct,r.Y,r.N]);
-  allItems(s.type).forEach(function(x){row.push(ans(s.a[x.id]));row.push((s.fx&&s.fx[x.id]?'[Fixed by evaluator] ':'')+(s.p&&s.p[x.id]?'[Photo attached] ':'')+(s.n[x.id]||''))});row.push(s.gen);if(s.type==='shop')row.push(s.txn||'',s.inperson?'Yes':'');return row}
+  allItems(s.type).forEach(function(x){row.push(ans(s.a[x.id]));row.push((s.fx&&s.fx[x.id]?'[Fixed by evaluator] ':'')+(pics(s,x.id).length?'['+pics(s,x.id).length+' photo'+(pics(s,x.id).length>1?'s':'')+' attached] ':'')+(s.n[x.id]||''))});row.push(s.gen);if(s.type==='shop')row.push(s.txn||'',s.inperson?'Yes':'');return row}
 $('x_csv').onclick=function(){var E=filtered();if(!E.length)return;var t=mType();
   var rows=[rowHead(t)];E.slice().reverse().forEach(function(s){rows.push(rowOf(s))});
   var txt='﻿'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n');
@@ -476,12 +479,12 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
   var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
-    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(s.p&&s.p[id]?'\nPhoto: see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
+    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(pics(s,id).length?'\n'+(pics(s,id).length>1?pics(s,id).length+' photos':'Photo')+': see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
   doc.autoTable({startY:y,head:[['ID','Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
     columnStyles:{0:{cellWidth:52},1:{cellWidth:240},2:{cellWidth:50,fontStyle:'bold',halign:'center'},3:{cellWidth:'auto'}},
     didParseCell:function(d){if(d.section==='body'&&d.column.index===2){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
   y=doc.lastAutoTable.finalY+18;
-  if(e.photo){var ph=[];e.secs.forEach(function(sec){sec.items.forEach(function(it){var id=iid(s.type,it);if((s.a[id]==='n'||(s.a[id]==='y'&&it[9]))&&s.p&&s.p[id])ph.push([it,s.p[id],s.a[id]==='n'?'No':'Yes'])})});
+  if(e.photo){var ph=[];e.secs.forEach(function(sec){sec.items.forEach(function(it){var id=iid(s.type,it);if(s.a[id]==='n'||(s.a[id]==='y'&&it[9])){var pa=pics(s,id);pa.forEach(function(u,i){ph.push([it,u,(s.a[id]==='n'?'No':'Yes')+(pa.length>1?' · photo '+(i+1)+' of '+pa.length:'')])})}})});
     if(ph.length){doc.addPage();y=50;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('Photos',40,y);y+=18;
       ph.forEach(function(x){var pr;try{pr=doc.getImageProperties(x[1])}catch(er){return}var w=Math.min(300,W-80),h=Math.round(w*pr.height/pr.width);if(h>320){h=320;w=Math.round(h*pr.width/pr.height)}
         if(y+h+34>doc.internal.pageSize.getHeight()-40){doc.addPage();y=50}
@@ -495,7 +498,7 @@ function pdfSheet(s){var doc=newDoc();if(!doc)return;var e=EV(s.type);var y=pdfH
   deliver(doc.output('blob'),slug(e.short)+'_'+(e.person?slug(s.member)+'_':'')+(s.date||today())+'.pdf')}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
-  var open_=null,nophoto=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!(sh.p&&sh.p[x.id])&&!nophoto)nophoto=x});
+  var open_=null,nophoto=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length&&!nophoto)nophoto=x});
   if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+open_.it[0]}
   if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector('.pbtn');if(pb)pb.classList.add('need')}return'Take a photo for every No and for every facility or equipment check. Missing: '+nophoto.it[0]}
   return''}
