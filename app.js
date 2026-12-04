@@ -263,11 +263,13 @@ function pwCheck(q,errEl,btn,onOk){var tries=0,done=false,slow;
       try{if(!onOk(r))errEl.textContent=(r&&r.error==='bad_key')?'Wrong access key. Open the pinned GroupMe link again.':'Wrong password.'}catch(e){errEl.textContent='Something went wrong. Close the app and open it again.'}})
     .catch(function(){clearTimeout(tm);if(done)return;if(tries<2){errEl.textContent='Still checking… (try 2 of 2)';once()}else{fin();errEl.textContent='Couldn’t reach the server. Check your signal and try again.'}})}
   btn.disabled=true;errEl.textContent='Checking…';slow=setTimeout(function(){if(!done)errEl.textContent='Still checking… the server can be slow to wake up.'},6000);once()}
-$('pw_go').onclick=function(){var pw=$('pw_in').value.trim();if(!pw)return;
-  if(!syncOn()){$('pw_err').textContent='This device isn’t connected. Open the pinned GroupMe link first.';return}
+/* A device that isn't connected yet (for example a Home Screen app on iPad) connects with the right password. */
+function joinThen(q,errEl,btn,next){if(syncOn()){next();return}SYNC_URL=syncUrl();if(!SYNC_URL){errEl.textContent='This device isn’t connected. Open the pinned GroupMe link first.';return}
+  pwCheck('action=join&'+q,errEl,btn,function(r){if(!(r&&r.ok&&r.key))return false;L.key=String(r.key);syncErr='';lsave();setStatus();try{push()}catch(e){}next();return true})}
+$('pw_go').onclick=function(){var pw=$('pw_in').value.trim(),btn=this;if(!pw)return;
   if(navigator.onLine===false){$('pw_err').textContent='You need to be online to unlock.';return}
-  pwCheck('action=spw&pw='+encodeURIComponent(pw),$('pw_err'),this,function(r){if(!(r&&r.ok&&r.shop))return false;
-    L.spw=pw;lsave();$('lockcard').hidden=true;$('pw_in').value='';renderHome();showGuide();return true})};
+  joinThen('pw='+encodeURIComponent(pw),$('pw_err'),btn,function(){pwCheck('action=spw&pw='+encodeURIComponent(pw),$('pw_err'),this,function(r){if(!(r&&r.ok&&r.shop))return false;
+    L.spw=pw;lsave();$('lockcard').hidden=true;$('pw_in').value='';renderHome();showGuide();return true})})};
 $('pw_in').addEventListener('keydown',function(e){if(e.key==='Enter')$('pw_go').click()});
 $('pw_cancel').onclick=function(){$('lockcard').hidden=true};
 $('relock').onclick=function(){if(Object.keys(L.dirty).some(function(k){return L.sheets[k]&&L.sheets[k].type==='shop'})){toast('Wait until your Secret Shopper sheet has synced, then lock.');return}
@@ -376,10 +378,9 @@ function shopMail(s){var e=EV(s.type),out={subject:'Secret Shopper - '+fmtDate(s
 /* ===== Manager lock ===== */
 function mgrLock(silent){L.mpw='';Object.keys(L.sheets).forEach(function(k){if(!L.mine[k]){delete L.sheets[k];delete L.dirty[k]}});lsave();if(view==='manager')go('manager');if(!silent)toast('Manager view is locked on this device.')}
 $('mgr_lock').onclick=function(){mgrLock(false)};
-$('mp_go').onclick=function(){var pw=$('mp_in').value.trim();if(!pw)return;
-  if(!syncOn()){$('mp_err').textContent='This device isn’t connected. Open the pinned GroupMe link first.';return}
-  pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('mp_err'),this,function(r){if(!(r&&r.ok&&r.mgr))return false;
-    L.mpw=pw;lsave();$('mp_in').value='';go('manager');return true})};
+$('mp_go').onclick=function(){var pw=$('mp_in').value.trim(),btn=this;if(!pw)return;
+  joinThen('mp='+encodeURIComponent(pw),$('mp_err'),btn,function(){pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('mp_err'),btn,function(r){if(!(r&&r.ok&&r.mgr))return false;
+    L.mpw=pw;lsave();$('mp_in').value='';go('manager');return true})})};
 $('mp_in').addEventListener('keydown',function(e){if(e.key==='Enter')$('mp_go').click()});
 
 /* ===== Manager view ===== */
@@ -589,7 +590,7 @@ function api(method,body){
 var TABS={ipos:'IPOS',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
-  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(s.submitted&&(s.type==='am'||s.type==='pm')&&!s.pdfu){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
+  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml&&!s.pdfu){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
   ids.forEach(function(k){if(!keep(L.sheets[k]))delete L.dirty[k]});
   if(!put.length&&!dels.length){lsave();setStatus();return}
   var sent={};put.forEach(function(x){sent[x.id]=x.updated});
