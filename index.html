@@ -29,6 +29,9 @@ h1{font-size:22px;margin:6px 0 2px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
 .tabs button{border:0;min-height:44px;font-weight:600;background:transparent;color:var(--muted)}
 .tabs button.on{background:var(--accent);color:var(--accentfg)}
+.subtabs button{font-size:14px;line-height:1.2;padding:6px 8px}
+#mgrbody.reps>.card:not(#repcard){display:none}
+#mgrbody:not(.reps) #repcard{display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px;flex:1 1 170px}
@@ -267,6 +270,7 @@ body.shop .item .note textarea{min-height:46px;font-size:15px}
   <p class="small" id="mp_err" style="color:var(--bad)"></p>
 </div>
 <div id="mgrbody">
+<div class="tabs subtabs" id="mgrtabs"><button id="mt_res" class="on">Results</button><button id="mt_rep">📄 EcoSure &amp; Smart Shop reports</button></div>
 <div class="card" id="vercard" hidden>
   <h3>Secret shoppers to verify <small style="color:var(--muted);font-weight:500" id="vercount"></small></h3>
   <p class="small" style="margin:0 0 10px">Check the order (transaction #, drive-thru, app scan). The store gets the email only after you tap <b>Verify and send</b>.</p>

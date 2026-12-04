@@ -239,8 +239,10 @@ function applyRole(){var M=MENU();if(!SUB0)SUB0=$('subline').innerHTML;
 function weekStart(d){var x=new Date(d+'T12:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return x.toISOString().slice(0,10)}
 function mockWeek(t){var ws=weekStart(today()),last='';Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(s.type===t&&answered(s)&&s.date>last)last=s.date});
   return last&&last>=ws?'✅ Done this week ('+fmtDate(last)+').':'⚠️ Not done this week yet.'}
+function dayStatus(t){var d=today(),who='';Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(s.type===t&&s.submitted&&s.date===d)who=s.by||who||'someone'});
+  return who?'✅ Done today ('+who+').':'⚠️ Not done today yet.'}
 function renderHome(){applyRole();var MN=MENU();if(!MN){$('recentcard').hidden=true;$('lockcard').hidden=true;return}
-  $('pickers').innerHTML=MN.evals.map(function(t,i){var e=EVALS[t];return'<button data-new="'+t+'"><b>'+(e.locked?(L.spw?'🔓 ':'🔒 '):'')+esc(e.t)+'</b><span>'+esc(e.d)+((t==='mock'||t==='fac')?' '+mockWeek(t):'')+'</span></button>'}).join('');
+  $('pickers').innerHTML=MN.evals.map(function(t,i){var e=EVALS[t];return'<button data-new="'+t+'"><b>'+(e.locked?(L.spw?'🔓 ':'🔒 '):'')+esc(e.t)+'</b><span>'+esc(e.d)+((t==='mock'||t==='fac')?' '+mockWeek(t):(t==='am'||t==='pm')?' '+dayStatus(t):'')+'</span></button>'}).join('');
   $('relock').hidden=!L.spw||MN.evals.indexOf('shop')<0;
   var M=mine().filter(function(s){return !s.submitted&&MN.evals.indexOf(s.type)>=0&&(answered(s)||s.member||s.gen)}).sort(function(a,b){return b.updated-a.updated}).slice(0,15);
   $('recentcard').hidden=!M.length;
@@ -433,6 +435,8 @@ var REPORTS=[{f:'r/safe-q4.bin.0|r/safe-q4.bin.1|r/safe-q4.bin.2|r/safe-q4.bin.3
   {f:'r/ss-2217851.bin',t:'Smart Shop: Fri afternoon, Oct 2026',n:'Smart-Shop-2217851.pdf'},
   {f:'r/ss-2385848.bin',t:'Smart Shop: Tue dinner, Oct 2026',n:'Smart-Shop-2385848.pdf'}];
 var REPURL='';
+$('mt_res').onclick=function(){$('mgrbody').classList.remove('reps');this.classList.add('on');$('mt_rep').classList.remove('on')};
+$('mt_rep').onclick=function(){$('mgrbody').classList.add('reps');this.classList.add('on');$('mt_res').classList.remove('on');window.scrollTo(0,0)};
 function renderReps(){var el=$('replist');if(!el||el.dataset.done)return;el.dataset.done=1;
   el.innerHTML=REPORTS.map(function(r,i){return'<button data-rep="'+i+'">'+esc(r.t)+'</button>'}).join('');
   el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}
