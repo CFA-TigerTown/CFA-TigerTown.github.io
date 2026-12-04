@@ -30,6 +30,7 @@ h1{font-size:22px;margin:6px 0 2px}
 .tabs button{border:0;min-height:44px;font-weight:600;background:transparent;color:var(--muted)}
 .tabs button.on{background:var(--accent);color:var(--accentfg)}
 .subtabs button{font-size:14px;line-height:1.2;padding:6px 8px}
+.periods{grid-template-columns:repeat(5,1fr);margin-bottom:0}.periods button{font-size:13px;padding:4px 2px;min-height:40px}
 #mgrbody.reps>*:not(#repcard):not(#mgrtabs){display:none!important}
 .repgrp{margin:14px 0 6px;font-size:15px}
 #mgrbody:not(.reps) #repcard{display:none}
@@ -298,6 +299,7 @@ body.shop .item .note textarea{min-height:46px;font-size:15px}
     <label>Day part<select id="m_part"></select></label>
     <label>Evaluator<select id="m_by"></select></label>
   </div>
+  <div class="tabs periods" id="m_per" style="margin:12px 0 0"><button data-per="day">Today</button><button data-per="week">This week</button><button data-per="month">This month</button><button data-per="quarter">This quarter</button><button data-per="all" class="on">All time</button></div>
   <div class="row" style="margin-top:10px">
     <label>From<input id="m_from" type="date"></label>
     <label>To<input id="m_to" type="date"></label>

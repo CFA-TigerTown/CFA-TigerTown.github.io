@@ -482,7 +482,17 @@ $('evtable').addEventListener('click',function(e){
   var p=e.target.closest('button[data-pdf]');if(p){pdfSheet(L.sheets[p.dataset.pdf]);return}
   var tr=e.target.closest('tr.ev');if(!tr)return;var id=tr.dataset.id;open[id]=!open[id];renderMgr()});
 ['m_type','m_by','m_part','m_member','m_from','m_to'].forEach(function(i){$(i).onchange=renderMgr});
-$('m_clear').onclick=function(){['m_by','m_part','m_member','m_from','m_to'].forEach(function(i){$(i).value=''});renderMgr()};
+$('m_clear').onclick=function(){['m_by','m_part','m_member','m_from','m_to'].forEach(function(i){$(i).value=''});perOn('all');renderMgr()};
+/* Period buttons: Today, This week (Mon-Sun), This month, This quarter, All time. They fill From and To. */
+function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function perOn(p){[].forEach.call($('m_per').querySelectorAll('button'),function(b){b.classList.toggle('on',b.dataset.per===p)})}
+$('m_per').addEventListener('click',function(e){var b=e.target.closest('button[data-per]');if(!b)return;var p=b.dataset.per,n=new Date(),f='';
+  if(p==='day')f=today();
+  else if(p==='week'){var d=new Date(n);d.setDate(d.getDate()-((d.getDay()+6)%7));f=ymd(d)}
+  else if(p==='month')f=ymd(new Date(n.getFullYear(),n.getMonth(),1));
+  else if(p==='quarter')f=ymd(new Date(n.getFullYear(),Math.floor(n.getMonth()/3)*3,1));
+  $('m_from').value=f;$('m_to').value=p==='all'?'':today();perOn(p);renderMgr()});
+['m_from','m_to'].forEach(function(i){$(i).addEventListener('change',function(){perOn('')})});
 
 /* ===== File output ===== */
 function deliver(blob,name){
