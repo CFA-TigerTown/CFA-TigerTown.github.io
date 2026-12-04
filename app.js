@@ -438,7 +438,8 @@ var REPURL='';
 $('mt_res').onclick=function(){$('mgrbody').classList.remove('reps');this.classList.add('on');$('mt_rep').classList.remove('on')};
 $('mt_rep').onclick=function(){$('mgrbody').classList.add('reps');this.classList.add('on');$('mt_res').classList.remove('on');window.scrollTo(0,0)};
 function renderReps(){var el=$('replist');if(!el||el.dataset.done)return;el.dataset.done=1;
-  el.innerHTML=REPORTS.map(function(r,i){return'<button data-rep="'+i+'">'+esc(r.t)+'</button>'}).join('');
+  var grp=function(name,test){return'<h4 class="repgrp">'+name+'</h4><div class="actions">'+REPORTS.map(function(r,i){return test(r)?'<button data-rep="'+i+'">'+esc(r.t)+'</button>':''}).join('')+'</div>'};
+  el.innerHTML=grp('EcoSure SAFE (food safety)',function(r){return /^SAFE/.test(r.t)})+grp('Smart Shop (guest experience)',function(r){return /^Smart Shop/.test(r.t)});
   el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}
 function openRep(i,btn){var r=REPORTS[i],msg=$('rep_msg'),box=$('repopen');if(!window.crypto||!crypto.subtle){msg.textContent='This browser can’t open the reports.';return}
   msg.textContent='Opening '+r.t+'…';box.hidden=true;btn.disabled=true;
