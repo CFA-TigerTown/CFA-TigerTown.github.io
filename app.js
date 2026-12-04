@@ -334,6 +334,7 @@ $('f_vt').addEventListener('change',function(){if(sh.submitted){this.value=sh.vt
 $('f_inperson').addEventListener('change',function(){if(sh.submitted){this.checked=!!sh.inperson;touch();return}sh.inperson=this.checked?1:0;$('inprow').classList.remove('need');touch()});
 $('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b||sh.submitted)return;
   var row=b.closest('.item'),id=row.dataset.id,v=b.dataset.v;if(sh.a[id]===v)v='';
+  var pend=photoPending(id);if(pend){var pr=document.querySelector('.item[data-id="'+pend.id+'"]');if(pr){pr.scrollIntoView({block:'center'});var pb=pr.querySelector('.pbtn');if(pb)pb.classList.add('need')}toast('Take the photo first: '+shortQ(pend.it));return}
   if(v)sh.a[id]=v;else delete sh.a[id];touch();
   row.className='item '+v;row.querySelectorAll('.opts button').forEach(function(x){x.classList.toggle('on',x.dataset.v===v)});
   row.querySelector('.hint').hidden=v!=='n';var ph=row.querySelector('.photo'),fl=row.querySelector('.fx');if(ph)ph.hidden=!(v==='n'||(v==='y'&&row.dataset.ap));if(fl)fl.hidden=v!=='n';row.querySelector('.note').hidden=!(v==='n'||sh.n[id]||row.dataset.nt);scores()});
@@ -565,11 +566,14 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   return y}
 function pdfSheet(s){var doc=newDoc();if(!doc)return;var e=EV(s.type);var y=pdfHeader(doc,e.t+' Evaluation',fmtDate(s.date)+' - '+s.part);sheetBody(doc,s,y);pdfFooter(doc);
   deliver(doc.output('blob'),slug(e.short)+'_'+(e.person?slug(s.member)+'_':'')+(s.date||today())+'.pdf')}
+/* SAFE checks: a question that needs a photo must have it before any other question is answered. */
+function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;allItems(sh.type).forEach(function(x){if(hit||x.id===except||!shownItem(sh,x.it))return;var v=sh.a[x.id];if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length)hit=x});return hit}
+function shortQ(it){var t=qt(sh,it);return t.length>70?t.slice(0,67)+'…':t}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
   var open_=null,nophoto=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length&&!nophoto)nophoto=x});
-  if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+open_.it[0]}
-  if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector('.pbtn');if(pb)pb.classList.add('need')}return'Take a photo for every No and for every facility or equipment check. Missing: '+nophoto.it[0]}
+  if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+shortQ(open_.it)}
+  if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector('.pbtn');if(pb)pb.classList.add('need')}return'Take a photo for every No and for every facility or equipment check. Missing: '+shortQ(nophoto.it)}
   return''}
 $('pdf1').onclick=function(){var b=this;if(!answered(sh)){toast('Answer at least one item first.');return}
   if(sh.type==='shop'||sh.submitted){pdfSheet(sh);return}
