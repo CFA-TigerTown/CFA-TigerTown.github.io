@@ -145,8 +145,7 @@ function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=func
     F('S3','Allergen display is posted and current','Allergen display missing or old'),
     F('S4','Dumpster area is clean and the lids are closed','Dumpster area dirty or lid open'),
     F('S5','Floors and drains are clean with no standing water','Dirty floor or standing water'),
-    F('S6','Food thermometers are clean and in the work area','Thermometer dirty or missing'),
-    T('S7','Sanitizer in the buckets reads in range on a test strip (write the reading in the notes)','Sanitizer out of range (note the reading)',0)];
+    F('S6','Food thermometers are clean and in the work area','Thermometer dirty or missing')];
   if(p==='am')items=items.concat([T('A1','Liquid egg is 40°F or below (write the temp in the notes)','Liquid egg above 40°F (note the temp)',1),
     T('A2','Raw breakfast chicken in the cooler is 40°F or below (write the temp in the notes)','Breakfast chicken above 40°F (note the temp)',1),
     T('A3','Hot held breakfast chicken and eggs are at hot hold temp (write the temps in the notes)','Hot hold temp not met (note the temps)',1)]);
@@ -166,8 +165,10 @@ function pickRv(type){var r={};EV(type).secs.forEach(function(sec){sec.items.for
   r[iid(type,it)]=c[Math.floor(Math.random()*c.length)]})});return r}
 function needNote(it){return/in the notes/.test(it[1])}
 function shownItem(s,it){return!it[6]||(s.x||[]).indexOf(iid(s.type,it))>=0}
-EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('am')])};
-EVALS.pm={t:'SAFE Daily PM',short:'SAFE Daily PM',d:'Night shift: first thing, check behind day shift.',person:false,photo:1,pre:'pm',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',secs:SD_SECS.concat([spotSec('pm')])};
+EVALS.am={t:'SAFE Daily AM',short:'SAFE Daily AM',d:'Day shift: first thing, check behind night shift.',person:false,photo:1,pre:'am',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',ml:'Missed on SAFE',secs:SD_SECS.concat([{k:'ice',t:'Ice machine (every morning)',items:[['311.1','Ice machine: the inside (ice bin, chute and the plate the ice falls from) is clean, with no buildup or mold. Take a photo of the inside.',1,'Buildup or mold inside the ice machine','Dec 2026',1,0,0,0,1]]},spotSec('am')])};
+EVALS.pm={t:'SAFE Daily PM',short:'SAFE Daily PM',d:'Night shift: first thing, check behind day shift.',person:false,photo:1,pre:'pm',legend:'= missed on a SAFE visit this year (Mar, Jun, Aug or Dec 2026).',ml:'Missed on SAFE',secs:SD_SECS.concat([spotSec('pm')])};
+var SAFEIT=[];[EVALS.am,EVALS.pm].forEach(function(e){e.secs.forEach(function(sec){sec.items.forEach(function(it){SAFEIT.push(it)})})});
+function ML(it){return SAFEIT.indexOf(it)>=0?'Missed on SAFE':'Missed on Smart Shop'}
 var ORDER=['ipos','co','boh','am','pm','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
 var MENUS={lead:{evals:['ipos','co','boh','am','pm'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
@@ -178,8 +179,8 @@ var APP='TigerTown Evaluations';
 function EV(t){return EVALS[t]||EVALS.ipos}
 function iid(type,it){return EV(type).pre+'|'+it[0]}
 function allItems(type){var a=[];EV(type).secs.forEach(function(x){x.items.forEach(function(it){a.push({sec:x,it:it,id:iid(type,it)})})});return a}
-function ssTag(it){return it[4]?'<span class="tag ss">Missed on Smart Shop · '+it[4]+'</span>':''}
-function ssTxt(it){return it[4]?' [Missed on Smart Shop: '+it[4]+']':''}
+function ssTag(it){return it[4]?'<span class="tag ss">'+ML(it)+' · '+it[4]+'</span>':''}
+function ssTxt(it){return it[4]?' ['+ML(it)+': '+it[4]+']':''}
 
 /* ===== Helpers ===== */
 function $(i){return document.getElementById(i)}
@@ -282,7 +283,7 @@ function needName(){var e=EV(sh.type);$('f_member').classList.toggle('need',e.pe
 var NO_NA={ipos:['2.010.40'],shop:['2.010.40']};
 function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
-    if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">Missed on Smart Shop</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
+    if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">'+(EV(T).ml||'Missed on Smart Shop')+'</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div><div class="meta">'+esc(it[0])+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No']].concat((NO_NA[T]||[]).indexOf(it[0])>-1&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
@@ -413,7 +414,27 @@ $('verlist').addEventListener('click',function(e){var b=e.target.closest('button
   var id=b.dataset.vok||b.dataset.vno,k=b.dataset.vok?'ok':'no';if(!id)return;
   if(revArm[id]!==k){revArm[id]=k;renderVer();if(k==='no'){var n=document.querySelector('[data-note="'+id+'"]');if(n)n.focus()}return}
   var ni=document.querySelector('[data-note="'+id+'"]');review(id,k==='ok',ni?ni.value.trim():'')});
-function renderMgr(){if($('v_mgr').hidden||!L.mpw)return;renderVer();
+/* EcoSure reports: PDFs in r/ are encrypted (AES-GCM, key from the manager password with PBKDF2). File = salt(16) + iv(12) + data. */
+var REPORTS=[{f:'r/ss-2217851.bin',t:'Smart Shop: Fri afternoon, Oct 2026',n:'Smart-Shop-2217851.pdf'},
+  {f:'r/ss-2385848.bin',t:'Smart Shop: Tue dinner, Oct 2026',n:'Smart-Shop-2385848.pdf'}];
+var REPURL='';
+function renderReps(){var el=$('replist');if(!el||el.dataset.done)return;el.dataset.done=1;
+  el.innerHTML=REPORTS.map(function(r,i){return'<button data-rep="'+i+'">'+esc(r.t)+'</button>'}).join('');
+  el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}
+function openRep(i,btn){var r=REPORTS[i],msg=$('rep_msg'),box=$('repopen');if(!window.crypto||!crypto.subtle){msg.textContent='This browser can’t open the reports.';return}
+  msg.textContent='Opening '+r.t+'…';box.hidden=true;btn.disabled=true;
+  fetch(r.f,{cache:'no-store'}).then(function(x){if(!x.ok)throw 0;return x.arrayBuffer()}).then(function(buf){var u=new Uint8Array(buf),salt=u.slice(0,16),iv=u.slice(16,28);
+    return crypto.subtle.importKey('raw',new TextEncoder().encode(L.mpw),'PBKDF2',false,['deriveKey']).then(function(km){
+      return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt'])}).then(function(k){
+      return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},k,u.slice(28))})}).then(function(pdf){
+    var blob=new Blob([pdf],{type:'application/pdf'});if(REPURL)URL.revokeObjectURL(REPURL);REPURL=URL.createObjectURL(blob);
+    var file=null;try{file=new File([blob],r.n,{type:'application/pdf'})}catch(e){}
+    var share=file&&navigator.canShare&&navigator.canShare({files:[file]});
+    box.innerHTML='<a class="btnlink" href="'+REPURL+'" target="_blank" rel="noopener">Open '+esc(r.t)+'</a>'+(share?'<button id="rep_share">Save or share</button>':'');
+    box.hidden=false;msg.textContent='';
+    if(share)$('rep_share').onclick=function(){navigator.share({files:[file],title:r.t}).catch(function(){})}}).catch(function(){
+    msg.textContent='Could not open the report. Check the connection, then lock and unlock Manager view.'}).then(function(){btn.disabled=false})}
+function renderMgr(){if($('v_mgr').hidden||!L.mpw)return;renderVer();renderReps();
   var t=mType(),e=EV(t),P=pool();
   $('m_memberlbl').hidden=!e.person;$('bymembercard').hidden=!e.person;
   opts($('m_by'),uniq(P.map(function(s){return s.by.trim()})),'All evaluators');
@@ -482,7 +503,7 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   y=kv(doc,y,top);
   y=kv(doc,y,[['Score',r.pct==null?'-':r.pct+'%',90],['Compliant',String(r.Y),70],['Non-compliant',String(r.N),80]].concat(s.type==='shop'?[['Receipt transaction #',s.txn||'(not given)',150]]:[]));
   var rows=[];e.secs.forEach(function(sec){if(!sec.items.some(function(it){return shownItem(s,it)}))return;if(e.secs.length>1)rows.push([{content:pdfText(sec.t),colSpan:4,styles:{fontStyle:'bold',fillColor:[229,233,238]}}]);
-    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n[Missed on Smart Shop: '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(pics(s,id).length?'\n'+(pics(s,id).length>1?pics(s,id).length+' photos':'Photo')+': see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
+    sec.items.forEach(function(it){if(!shownItem(s,it))return;var id=iid(s.type,it),v=s.a[id];rows.push([it[0],pdfText(qt(s,it))+(it[2]?'':' (unscored)')+(it[4]?'\n['+ML(it)+': '+it[4]+']':''),ans(v)||'-',pdfText(v==='n'?it[3]+(s.fx&&s.fx[id]?'\nFixed by evaluator':'')+(pics(s,id).length?'\n'+(pics(s,id).length>1?pics(s,id).length+' photos':'Photo')+': see Photos page':'')+(s.n[id]?'\nNote: '+s.n[id]:''):((v==='y'&&it[9]&&s.p&&s.p[id]?'Photo: see Photos page':'')+(s.n[id]?(v==='y'&&it[9]&&s.p&&s.p[id]?'\n':'')+'Note: '+s.n[id]:'')))])})});
   doc.autoTable({startY:y,head:[['ID','Standard','Result','Details']],body:rows,margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5,valign:'top'},headStyles:{fillColor:C.accent},
     columnStyles:{0:{cellWidth:52},1:{cellWidth:240},2:{cellWidth:50,fontStyle:'bold',halign:'center'},3:{cellWidth:'auto'}},
     didParseCell:function(d){if(d.section==='body'&&d.column.index===2){var t=d.cell.raw;if(t==='Yes'){d.cell.styles.textColor=C.ok;d.cell.styles.fillColor=C.okbg}else if(t==='No'){d.cell.styles.textColor=C.bad;d.cell.styles.fillColor=C.badbg}}}});
@@ -523,7 +544,7 @@ $('x_pdf').onclick=function(){var E=filtered();if(!E.length)return;var doc=newDo
   y=doc.lastAutoTable.finalY+24}
   if(y>H-120){doc.addPage();y=50}
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Most missed standards',40,y);
-  doc.autoTable({startY:y+8,head:[['ID','Standard','Missed','Rate']],body:T.missed.length?T.missed.map(function(m){return[m.it[0],pdfText((e.secs.length>1?m.sec+': ':'')+qg(m.it))+(m.it[2]?'':' (unscored)')+(m.it[4]?' [Missed on Smart Shop: '+m.it[4]+']':''),m.n+' of '+m.d,Math.round(m.n/m.d*100)+'%']}):[['','Nothing missed','','']],
+  doc.autoTable({startY:y+8,head:[['ID','Standard','Missed','Rate']],body:T.missed.length?T.missed.map(function(m){return[m.it[0],pdfText((e.secs.length>1?m.sec+': ':'')+qg(m.it))+(m.it[2]?'':' (unscored)')+(m.it[4]?' ['+ML(m.it)+': '+m.it[4]+']':''),m.n+' of '+m.d,Math.round(m.n/m.d*100)+'%']}):[['','Nothing missed','','']],
     margin:{left:40,right:40},styles:{fontSize:9,cellPadding:5},headStyles:{fillColor:C.accent},columnStyles:{0:{cellWidth:52},2:{halign:'right',cellWidth:60},3:{halign:'right',cellWidth:50,fontStyle:'bold'}},didParseCell:function(d){if(d.section==='head'&&d.column.index>1)d.cell.styles.halign='right'}});
   y=doc.lastAutoTable.finalY+24;if(y>H-120){doc.addPage();y=50}
   doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Evaluations',40,y);

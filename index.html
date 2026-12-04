@@ -44,6 +44,7 @@ input.need{border-color:var(--bad)}
 textarea{min-height:70px;resize:vertical}
 button{font:inherit;min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;touch-action:manipulation}
 button.primary{background:var(--accent);color:var(--accentfg);border-color:var(--accent);font-weight:600}
+a.btnlink{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border-radius:10px;background:var(--accent);color:var(--accentfg);font-weight:600;text-decoration:none}
 button.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
 button:disabled{opacity:.5}
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -270,6 +271,13 @@ body.shop .item .note textarea{min-height:46px;font-size:15px}
   <h3>Secret shoppers to verify <small style="color:var(--muted);font-weight:500" id="vercount"></small></h3>
   <p class="small" style="margin:0 0 10px">Check the order (transaction #, drive-thru, app scan). The store gets the email only after you tap <b>Verify and send</b>.</p>
   <div id="verlist"></div>
+</div>
+<div class="card" id="repcard">
+  <h3>EcoSure reports</h3>
+  <p class="small" style="margin:0 0 10px">The full reports from our visits. Tap one to open it.</p>
+  <div class="actions" id="replist"></div>
+  <div class="actions" id="repopen" hidden style="margin-top:10px"></div>
+  <p class="small" id="rep_msg"></p>
 </div>
 <div class="card" id="keycard" hidden>
   <h3>Connect to the shared sheet</h3>
