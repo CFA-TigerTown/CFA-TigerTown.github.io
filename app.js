@@ -214,10 +214,10 @@ function who(s){var e=EV(s.type);if(e.anon)return 'Secret shopper'+(s.member?' �
 var KEY='ipos_eval_v1',L={sheets:{},cur:null,mine:{},dirty:{},dels:{},key:'',sid:'',spw:'',mpw:'',lastSync:0},storeOk=true;
 function lload(){try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);Object.keys(obj(p.sheets)).forEach(function(k){L.sheets[k]=norm(k,p.sheets[k])});L.cur=p.cur||null;L.mine=obj(p.mine);L.dirty=obj(p.dirty);L.dels=obj(p.dels);L.key=str(p.key,200);L.sid=str(p.sid,200);L.spw=str(p.spw,200);L.mpw=str(p.mpw,200);L.role=MENUS[p.role]?p.role:'';L.lastSync=+p.lastSync||0}}catch(e){storeOk=false}}
 function lsave(){try{localStorage.setItem(KEY,JSON.stringify(L));if(!storeOk){storeOk=true;setStatus()}}catch(e){storeOk=false;setStatus()}}
-function setStatus(){var el=$('status'),n=Object.keys(L.sheets).filter(function(k){return answered(L.sheets[k])}).length;
+function setStatus(){try{if(view==='sheet'&&sh&&sh.submitted&&sh.type!=='shop')$('substate').innerHTML=$('substate').innerHTML.replace(/<br>.*$/,'<br>'+sentNote(sh))}catch(e){}var el=$('status'),n=Object.keys(L.sheets).filter(function(k){return answered(L.sheets[k])}).length;
   if(!storeOk){el.className='status warn';el.innerHTML='<b>Not saving</b> · this browser is blocking storage. Open the app from the Home Screen icon.';return}
   var tip=standalone()?'':' · tip: Share → Add to Home Screen';
-  if(!syncOn()){var any=!!(syncUrl()||L.key);el.className='status'+(any?' warn':'');el.innerHTML=any?'<b>Not connected</b> · saved on this device only. Open the pinned GroupMe link to connect.'+tip:'<b>Saved on this device</b> · '+n+' evaluation'+(n===1?'':'s')+tip;return}
+  if(!syncOn()){var any=!!(syncUrl()||L.key);el.className='status'+(any?' warn':'');el.innerHTML=any?'<b>Not connected</b> · saved on this device only. To connect, open the pinned GroupMe link, or tap Manager view and enter the password.'+tip:'<b>Saved on this device</b> · '+n+' evaluation'+(n===1?'':'s')+tip;return}
   var w=Object.keys(L.dirty).length+Object.keys(L.dels).length;
   if(syncErr==='bad_key'){el.className='status warn';el.innerHTML='<b>Wrong access key</b> · open the pinned GroupMe link again.';return}
   if(w||syncErr){el.className='status warn';el.innerHTML='<b>'+(syncing?'Syncing…':navigator.onLine===false?'Offline':'Not synced yet')+'</b> · '+w+' change'+(w===1?'':'s')+' waiting. Saved on this device, will send when online.'+tip;return}
@@ -265,7 +265,7 @@ function pwCheck(q,errEl,btn,onOk){var tries=0,done=false,slow;
   btn.disabled=true;errEl.textContent='Checking…';slow=setTimeout(function(){if(!done)errEl.textContent='Still checking… the server can be slow to wake up.'},6000);once()}
 /* A device that isn't connected yet (for example a Home Screen app on iPad) connects with the right password. */
 function joinThen(q,errEl,btn,next){if(syncOn()){next();return}SYNC_URL=syncUrl();if(!SYNC_URL){errEl.textContent='This device isn’t connected. Open the pinned GroupMe link first.';return}
-  pwCheck('action=join&'+q,errEl,btn,function(r){if(!(r&&r.ok&&r.key))return false;L.key=String(r.key);syncErr='';lsave();setStatus();try{push()}catch(e){}next();return true})}
+  pwCheck('action=join&'+q,errEl,btn,function(r){if(!(r&&r.ok&&r.key))return false;L.key=String(r.key);syncErr='';Object.keys(L.sheets).forEach(function(id){if(answered(L.sheets[id]))L.dirty[id]=1});lsave();setStatus();try{push()}catch(e){}next();return true})}
 $('pw_go').onclick=function(){var pw=$('pw_in').value.trim(),btn=this;if(!pw)return;
   if(navigator.onLine===false){$('pw_err').textContent='You need to be online to unlock.';return}
   joinThen('pw='+encodeURIComponent(pw),$('pw_err'),btn,function(){pwCheck('action=spw&pw='+encodeURIComponent(pw),$('pw_err'),this,function(r){if(!(r&&r.ok&&r.shop))return false;
@@ -345,10 +345,14 @@ $('reset').onclick=function(){var b=this;if(!clr){clr=true;b.textContent='Tap ag
   clr=false;b.textContent='Clear answers';sh.a={};sh.n={};sh.fx={};sh.p={};touch();renderItems()};
 
 /* ===== Secret Shopper submit ===== */
+/* Shows whether a submitted sheet has reached the shared sheet (and GroupMe). */
+function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">⚠️ Not sent.</b> This device isn’t connected. Tap Manager view and enter the password to connect.';
+  if(L.dirty[s.id])return'<b style="color:var(--bad)">⏳ Sending…</b> Keep the app open and online until this says Sent.';
+  return'<b style="color:var(--ok)">✅ Sent to the team.</b>'}
 function renderSubmit(){var shop=sh.type==='shop',done=!!sh.submitted;
   $('submit').hidden=!shop||done;subArmed=false;$('pdf1').textContent=(shop||done)?'Save PDF copy':'Submit';$('subcard').hidden=!shop&&!done;$('v_sheet').classList.toggle('locked',done);
   $('del').hidden=done;$('reset').hidden=done;['f_member','f_by','f_date','f_part','f_gen','f_txn','f_inperson'].forEach(function(k){$(k).disabled=done});
-  if(!shop&&done)$('substate').innerHTML='<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> This sheet is final.';
+  if(!shop&&done)$('substate').innerHTML='<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> This sheet is final.<br>'+sentNote(sh);
   var tipsHtml=shop&&!done?'<details class="tips"><summary>Secret shopper tips</summary><ol class="guide">'+$('guidelist').innerHTML+'</ol></details>':'';
   if(shop)$('substate').innerHTML=done?'<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> Thank you! This sheet is final.':'When you finish, tap <b>Submit to store</b> at the bottom. The sheet is then final.'+tipsHtml}
 var subArmed=false;
@@ -623,6 +627,7 @@ $('k_go').onclick=function(){var v=$('k_in').value,k=readKey(v),d=readSid(v);if(
 window.addEventListener('online',function(){syncErr='';pull()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
 setInterval(function(){if(!document.hidden)pull()},60000);
+setInterval(function(){if(!document.hidden&&Object.keys(L.dirty).length)push()},15000);
 
 /* ===== Views ===== */
 function go(v){if(v==='manager'&&!(MENU()&&MENU().mgr))v='home';view=v;var m=v==='manager';
