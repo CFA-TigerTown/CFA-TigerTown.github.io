@@ -213,9 +213,24 @@ function who(s){var e=EV(s.type);if(e.anon)return 'Secret shopper'+(s.member?' �
 /* ===== Storage (this device) ===== */
 var KEY='ipos_eval_v1',L={sheets:{},cur:null,mine:{},dirty:{},dels:{},key:'',sid:'',spw:'',mpw:'',lastSync:0},storeOk=true;
 function lload(){try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);Object.keys(obj(p.sheets)).forEach(function(k){L.sheets[k]=norm(k,p.sheets[k])});L.cur=p.cur||null;L.mine=obj(p.mine);L.dirty=obj(p.dirty);L.dels=obj(p.dels);L.key=str(p.key,200);L.sid=str(p.sid,200);L.spw=str(p.spw,200);L.mpw=str(p.mpw,200);L.role=MENUS[p.role]?p.role:'';L.lastSync=+p.lastSync||0}}catch(e){storeOk=false}}
-function lsave(){try{localStorage.setItem(KEY,JSON.stringify(L));if(!storeOk){storeOk=true;setStatus()}}catch(e){storeOk=false;setStatus()}}
+/* Photos are kept in IndexedDB (room for hundreds of MB). localStorage only holds the text (about 5 MB on iPad).
+   When localStorage was full, saves failed without notice and a reopened app lost the newest answers and photos. */
+var PDB=null,PSIG={};
+function pdbOpen(cb){if(!window.indexedDB){cb(null);return}try{var r=indexedDB.open('tt_photos',1);r.onupgradeneeded=function(){r.result.createObjectStore('p')};r.onsuccess=function(){cb(r.result)};r.onerror=function(){cb(null)};r.onblocked=function(){cb(null)}}catch(e){cb(null)}}
+function psig(p){return Object.keys(p||{}).sort().map(function(k){return k+':'+(p[k]||[]).map(function(u){return u.length}).join(',')}).join('|')}
+function psave(){if(!PDB)return;try{var tx=PDB.transaction('p','readwrite'),st=tx.objectStore('p');
+  Object.keys(L.sheets).forEach(function(k){var p=L.sheets[k].p||{},g=psig(p);if(PSIG[k]===g)return;PSIG[k]=g;if(g)st.put(p,k);else st['delete'](k)});
+  Object.keys(PSIG).forEach(function(k){if(!L.sheets[k]){st['delete'](k);delete PSIG[k]}})}catch(e){}}
+function pruneOld(){var lim=Date.now()-3*86400000;Object.keys(L.sheets).forEach(function(k){var x=L.sheets[k];if(x.submitted&&x.submitted<lim&&!L.dirty[k]&&x.pdfu&&x.p&&Object.keys(x.p).length)x.p={}})}
+function lsave(){var txt;try{txt=JSON.stringify(L,function(k,v){return PDB&&k==='p'&&v&&typeof v==='object'&&!Array.isArray(v)?undefined:v})}catch(e){txt=''}
+  try{localStorage.setItem(KEY,txt);if(!storeOk){storeOk=true;setStatus()}}catch(e){if(storeOk){storeOk=false;setStatus();toast('⚠️ This device is out of space and did not save. Keep the app open until the check says Sent.')}}
+  psave()}
+function pload(){pdbOpen(function(db){if(!db)return;var tx,got={};try{tx=db.transaction('p','readonly');var st=tx.objectStore('p'),c=st.openCursor();
+  c.onsuccess=function(){var cur=c.result;if(cur){got[cur.key]=cur.value;cur['continue']()}else{PDB=db;var re=false;
+    Object.keys(got).forEach(function(k){var x=L.sheets[k];if(x&&(!x.p||!Object.keys(x.p).length)){x.p=pho(got[k]);if(k===L.cur)re=true}PSIG[k]=psig(x?x.p:null)===psig(pho(got[k]))?psig(pho(got[k])):''});
+    pruneOld();lsave();if(re&&view==='sheet'&&sh){sh=L.sheets[L.cur];try{renderItems()}catch(e){}}}};c.onerror=function(){}}catch(e){}})}
 function setStatus(){try{if(view==='sheet'&&sh&&sh.submitted&&sh.type!=='shop')$('substate').innerHTML=$('substate').innerHTML.replace(/<br>.*$/,'<br>'+sentNote(sh))}catch(e){}var el=$('status'),n=Object.keys(L.sheets).filter(function(k){return answered(L.sheets[k])}).length;
-  if(!storeOk){el.className='status warn';el.innerHTML='<b>Not saving</b> · this browser is blocking storage. Open the app from the Home Screen icon.';return}
+  if(!storeOk){el.className='status warn';el.innerHTML='<b>Not saving</b> · this device could not save (storage full or blocked). Keep the app open until checks say Sent, then reopen it.';return}
   var tip=standalone()?'':' · tip: Share → Add to Home Screen';
   if(!syncOn()){var any=!!(syncUrl()||L.key);el.className='status'+(any?' warn':'');el.innerHTML=any?'<b>Not connected</b> · saved on this device only. To connect, open the pinned GroupMe link, or tap Manager view and enter the password.'+tip:'<b>Saved on this device</b> · '+n+' evaluation'+(n===1?'':'s')+tip;return}
   var w=Object.keys(L.dirty).length+Object.keys(L.dels).length;
@@ -682,7 +697,7 @@ window.addEventListener('hashchange',function(){takeKeyFromUrl(true);if(location
 $('roles').addEventListener('click',function(e){var b=e.target.closest('button[data-role]');if(!b)return;L.role=b.dataset.role;lsave();go('home')});
 $('switchrole').onclick=function(){L.role=L.role==='shop'?'lead':'shop';$('lockcard').hidden=true;lsave();if(location.hash)history.replaceState(null,'',location.pathname+location.search);go('home')};
 /* ===== Start ===== */
-lload();takeKeyFromUrl();
+lload();pload();takeKeyFromUrl();
 /* drop empty sheets left over from older versions */
 Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!keep(s)&&k!==L.cur){delete L.sheets[k];delete L.mine[k];delete L.dirty[k]}});lsave();
 go(location.hash==='#manager'?'manager':'home');
