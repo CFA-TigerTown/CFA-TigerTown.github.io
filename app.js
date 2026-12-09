@@ -313,7 +313,7 @@ function renderItems(){var h='',T=sh.type;
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">'+(EV(T).ml||'Missed on Smart Shop')+'</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div>'+
-      '<div class="opts">'+[['y','Yes'],['n','No']].concat((NO_NA[T]||[]).indexOf(it[0])>-1&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
+      '<div class="opts">'+[['y','Yes'],['n','No']].concat((T==='shop'||(NO_NA[T]||[]).indexOf(it[0])>-1)&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
       (EV(T).photo&&!it[7]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
