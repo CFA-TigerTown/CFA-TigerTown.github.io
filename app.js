@@ -358,8 +358,15 @@ $('sections').addEventListener('click',function(e){var b=e.target.closest('butto
 $('sections').addEventListener('input',function(e){var id=e.target.dataset.note;if(!id)return;if(e.target.value)sh.n[id]=e.target.value;else delete sh.n[id];touch()});
 $('sections').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.fx){if(sh.submitted){t.checked=!!sh.fx[t.dataset.fx];touch();return}if(t.checked)sh.fx[t.dataset.fx]=1;else delete sh.fx[t.dataset.fx];touch();return}
-  if(t.dataset.photo&&t.files&&t.files[0]){if(sh.submitted){touch();return}var id=t.dataset.photo;toast('Saving photo…');
-    shrink(t.files[0],function(u){if(!u){toast('Could not read that photo. Try again.');return}var a=pics(sh,id).slice();if(a.length>=MAXPH){toast(MAXPH+' photos is the most for one question.');return}a.push(u);sh.p[id]=a;touch();var box=document.querySelector('.photo[data-pid="'+id.replace(/"/g,'')+'"]');if(box)box.innerHTML=photoHtml(id);toast('Photo saved.')})}});
+  if(t.dataset.photo&&t.files&&t.files[0]){if(sh.submitted){touch();return}var id=t.dataset.photo,file=t.files[0],s0=sh;t.value='';CAM=null;toast('Saving photo…');
+    var it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
+    shrink(file,function(u){if(!u){toast('Could not read that photo. Try again.');return}var a=pics(s0,id).slice();if(a.length>=MAXPH){toast(MAXPH+' photos is the most for one question.');return}a.push(u);s0.p[id]=a;
+      if(sh===s0)touch();else{s0.updated=Date.now();L.dirty[s0.id]=1;lsave()}
+      var box=document.querySelector('.photo[data-pid="'+id.replace(/"/g,'')+'"]');if(box&&sh===s0)box.innerHTML=photoHtml(id);
+      var row=document.querySelector('.item[data-id="'+id.replace(/"/g,'')+'"]');if(row&&sh===s0){row.classList.add('flash');setTimeout(function(){row.classList.remove('flash')},1500)}
+      toast('Photo saved to: '+(it0?shortQ(it0):'this question'))})}});
+/* While the camera is open, don't redraw the questions (a redraw can drop or misplace the photo when the camera closes). */
+var CAM=null;$('sections').addEventListener('click',function(e){var l=e.target.closest('label.pbtn');if(l){CAM=Date.now()}},true);
 $('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-pdel]');if(!b||sh.submitted)return;var id=b.dataset.pdel,a=pics(sh,id).slice();a.splice(+b.dataset.pi||0,1);if(a.length)sh.p[id]=a;else delete sh.p[id];touch();var box=b.closest('.photo');if(box)box.innerHTML=photoHtml(id)});
 $('sum').onclick=function(){var o=$('out'),t=summary(sh),b=this;o.value=t;o.hidden=false;
   try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓';setTimeout(function(){b.textContent='Copy summary'},2000)},function(){o.focus();o.select()})}catch(e){o.focus();o.select()}};
@@ -669,7 +676,7 @@ function pull(){if(!syncOn()||pulling)return;pulling=true;
     Object.keys(gone).forEach(function(k){if(L.sheets[k]&&k!==L.cur){delete L.sheets[k];delete L.mine[k];delete L.dirty[k]}});
     var curChanged=false;
     (r.items||[]).forEach(function(it){if(gone[it.id])return;var loc=L.sheets[it.id];if(loc&&it.data&&it.data.mailed&&!loc.mailed){loc.mailed=1}
-      if(!loc||(+it.updated>loc.updated&&!L.dirty[it.id])){var np=norm(it.id,it.data);if(loc&&loc.p&&!Object.keys(np.p).length){np.p=loc.p;np.fx=Object.keys(np.fx).length?np.fx:(loc.fx||{})}L.sheets[it.id]=np;L.sheets[it.id].updated=+it.updated||L.sheets[it.id].updated;if(it.id===L.cur)curChanged=true}});
+      if(!loc||(+it.updated>loc.updated&&!L.dirty[it.id]&&!(it.id===L.cur&&CAM&&Date.now()-CAM<180000))){var np=norm(it.id,it.data);if(loc&&loc.p&&!Object.keys(np.p).length){np.p=loc.p;np.fx=Object.keys(np.fx).length?np.fx:(loc.fx||{})}L.sheets[it.id]=np;L.sheets[it.id].updated=+it.updated||L.sheets[it.id].updated;if(it.id===L.cur)curChanged=true}});
     L.lastSync=Date.now();lsave();
     if(curChanged&&view==='sheet'){var ae=document.activeElement;sh=L.sheets[L.cur];if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))){renderFields();renderItems()}}
     if(view==='home')renderHome();renderMgr();setStatus();push();deepLinks()},
