@@ -199,7 +199,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
   return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),ph:str(d.ph,20),vt:str(d.vt,20),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),vd:vdo(d.vd),vpend:d.vpend?1:0,pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,t0:+d.t0||0,created:+d.created||0,updated:+d.updated||0}}
-function vdo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=obj(o[k]);if(!+v.t)return;r[k]={t:+v.t,ext:v.ext==='webm'?'webm':'mp4',sz:+v.sz||0,dur:+v.dur||0,u:str(v.u,300),lost:v.lost?1:0}});return r}
+function vdo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=obj(o[k]);if(!+v.t)return;r[k]={t:+v.t,ext:v.ext==='webm'?'webm':'mp4',sz:+v.sz||0,dur:+v.dur||0,u:str(v.u,300),sn:+v.sn||0,su:str(v.su,300),lost:v.lost?1:0}});return r}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 var MAXPH=12;
 function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var a=(Array.isArray(o[k])?o[k]:[o[k]]).filter(function(v){return typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000}).slice(0,MAXPH);if(a.length)r[k]=a});return r}
@@ -332,27 +332,32 @@ function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
 /* ===== Videos (SAFE AM/PM date-label checks) =====
    Recorded in the app at 1080p, kept on this device (IndexedDB) until uploaded to Google Drive in 4 MB pieces.
    4 stills from each video are kept with the photos, so the PDF still shows the check after the video is deleted (60 days). */
-var VDB=null,VMAX=45,VCH=4194304;
+var VDB=null,VMAX=45,VCH=4194304,VSTEADY=4,VMOVE=9,VSNAPS=40;
 function vdbOpen(cb){if(VDB){cb(VDB);return}if(!window.indexedDB){cb(null);return}try{var r=indexedDB.open('tt_videos',1);r.onupgradeneeded=function(){r.result.createObjectStore('v')};r.onsuccess=function(){VDB=r.result;cb(VDB)};r.onerror=function(){cb(null)};r.onblocked=function(){cb(null)}}catch(e){cb(null)}}
 function vput(k,o,cb){vdbOpen(function(db){if(!db){cb(false);return}try{var tx=db.transaction('v','readwrite');tx.objectStore('v').put(o,k);tx.oncomplete=function(){cb(true)};tx.onerror=tx.onabort=function(){cb(false)}}catch(e){cb(false)}})}
 function vget(k,cb){vdbOpen(function(db){if(!db){cb(null);return}try{var q=db.transaction('v','readonly').objectStore('v').get(k);q.onsuccess=function(){cb(q.result||null)};q.onerror=function(){cb(null)}}catch(e){cb(null)}})}
 function vdel(k){vdbOpen(function(db){if(!db)return;try{db.transaction('v','readwrite').objectStore('v')['delete'](k)}catch(e){}})}
 function vprune(){vdbOpen(function(db){if(!db)return;try{var c=db.transaction('v','readwrite').objectStore('v').openCursor();c.onsuccess=function(){var cur=c.result;if(!cur)return;var k=String(cur.key),i=k.indexOf('|'),s=L.sheets[k.slice(0,i)],id=k.slice(i+1);
-  if(!s||!s.vd||!s.vd[id]||s.vd[id].u)cur['delete']();cur['continue']()}}catch(e){}})}
+  if(!s||!s.vd||!s.vd[id]||(s.vd[id].u&&(!s.vd[id].sn||s.vd[id].su)))cur['delete']();cur['continue']()}}catch(e){}})}
 function vidMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return'';for(var i=0;i<c.length;i++){try{if(MediaRecorder.isTypeSupported(c[i]))return c[i]}catch(e){}}return''}
 function mmss(n){n=Math.round(n||0);return Math.floor(n/60)+':'+('0'+n%60).slice(-2)}
 function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v');
   if(!v)return'<button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button><small class="vtipline">Go slow. Stop 1 second on each label, about 1 foot away.</small>';
   return(st.length?'<div class="vstill">'+st.map(function(u){return'<img src="'+u+'" alt="Still from video">'}).join('')+'</div>':'')+
-    '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.u?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
+    '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.sn?' · '+v.sn+' sharp still'+(v.sn===1?'':'s'):'')+(v.u&&(!v.sn||v.su)?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
     (sh.submitted?'':'<button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button>')}
 function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
-  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?shortQ(it0):'Video')+'</b><br>Go slow. Stop 1 second on each label, about 1 foot away.</div><div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vx" type="button">Cancel</button></div>';
+  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?shortQ(it0):'Video')+'</b><br>Go slow. Stop 1 second on each label, about 1 foot away.</div><div class="vsn">📸 0 sharp stills</div><div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
-  var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),tm=ov.querySelector('.vtime'),stream=null,rec=null,parts=[],stills=[],t0=0,tick=null,done=false;
-  function end(){done=true;clearInterval(tick);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
+  var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),tm=ov.querySelector('.vtime'),stream=null,rec=null,parts=[],stills=[],snaps=[],t0=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
+  /* Auto-snap: when the camera is held still for about half a second (on a label), save one sharp full-size still. It must move again before the next one. */
+  var sc=document.createElement('canvas');sc.width=64;sc.height=36;var sg=sc.getContext('2d'),prev=null,still=0,armed=true,lastSnap=0;
+  function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);var u=c.toDataURL('image/jpeg',0.85);if(u.length>1400000)u=c.toDataURL('image/jpeg',0.7);snaps.push(u);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s');ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180)}catch(e){}}
+  function sample(){if(!rec||rec.state!=='recording')return;try{sg.drawImage(vel,0,0,64,36);var d=sg.getImageData(0,0,64,36).data,n=64*36,g=new Uint8Array(n),sum=0;for(var i=0;i<n;i++){g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;if(prev)sum+=Math.abs(g[i]-prev[i])}
+    if(prev){var m=sum/n;if(m<VSTEADY)still++;else{still=0;if(m>VMOVE)armed=true}if(armed&&still>=4&&Date.now()-lastSnap>900&&snaps.length<VSNAPS){snap();armed=false;lastSnap=Date.now()}}prev=g}catch(e){}}
+  function end(){done=true;clearInterval(tick);clearInterval(steady);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
   function grab(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var k=Math.min(1,640/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(vel,0,0,c.width,c.height);stills.push(c.toDataURL('image/jpeg',0.6))}catch(e){}}
   ov.querySelector('.vx').onclick=function(){if(rec&&rec.state==='recording'){done=true;try{rec.stop()}catch(e){}}end()};
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false}).then(function(st){
@@ -361,22 +366,24 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   go_.onclick=function(){if(rec){if(rec.state==='recording')rec.stop();return}
     try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:4500000}:{videoBitsPerSecond:4500000})}catch(e){try{rec=new MediaRecorder(stream)}catch(e2){end();toast('This device can’t record video in the app.');return}}
     rec.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
-    rec.onstop=function(){var dur=(Date.now()-t0)/1000;clearInterval(tick);if(done){return}grab();
+    rec.onstop=function(){var dur=(Date.now()-t0)/1000;clearInterval(tick);clearInterval(steady);if(done){return}grab();
       var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(parts,{type:type});end();
       if(dur<4||!blob.size){toast('Too short. Record the whole area again.');return}
-      var pick4=stills.length<=4?stills:[0,1,2,3].map(function(i){return stills[Math.round(i*(stills.length-1)/3)]});
+      var src=snaps.length?snaps:stills,pick4=src.length<=4?src.slice():[0,1,2,3].map(function(i){return src[Math.round(i*(src.length-1)/3)]});
       toast('Saving video…');
+      thumbs(pick4,function(pick4){
       (blob.arrayBuffer?blob.arrayBuffer():new Response(blob).arrayBuffer()).then(function(ab){
-        vput(s0.id+'|'+id,{b:ab,type:type},function(ok){if(!ok){toast('⚠️ Could not save the video. This device may be out of space.');return}
-          s0.vd=s0.vd||{};s0.vd[id]={t:Date.now(),ext:type.indexOf('webm')>=0?'webm':'mp4',sz:blob.size,dur:Math.round(dur),u:'',lost:0};
+        vput(s0.id+'|'+id,{b:ab,type:type,sn:snaps},function(ok){if(!ok){toast('⚠️ Could not save the video. This device may be out of space.');return}
+          s0.vd=s0.vd||{};s0.vd[id]={t:Date.now(),ext:type.indexOf('webm')>=0?'webm':'mp4',sz:blob.size,dur:Math.round(dur),u:'',sn:snaps.length,su:'',lost:0};
           if(pick4.length)s0.p[id+'#v']=pick4;else delete s0.p[id+'#v'];
           if(sh===s0)touch();else{s0.updated=Date.now();L.dirty[s0.id]=1;lsave()}
           var box=document.querySelector('.vid[data-vid="'+id.replace(/"/g,'')+'"]');if(box&&sh===s0)box.innerHTML=vidHtml(id);
           var row=document.querySelector('.item[data-id="'+id.replace(/"/g,'')+'"]');if(row&&sh===s0){row.classList.add('flash');setTimeout(function(){row.classList.remove('flash')},1500)}
-          toast('Video saved to: '+(it0?shortQ(it0):'this question'))})},function(){toast('⚠️ Could not save the video.')})};
-    rec.start(1000);t0=Date.now();go_.textContent='■ Stop';go_.classList.add('on');setTimeout(grab,800);
+          toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('⚠️ Could not save the video.')})};
+    rec.start(1000);t0=Date.now();go_.textContent='■ Stop';go_.classList.add('on');setTimeout(grab,800);steady=setInterval(sample,120);
     tick=setInterval(function(){var n=(Date.now()-t0)/1000;CAM=Date.now();tm.textContent=mmss(n)+' / '+mmss(VMAX);if(Math.floor(n)%5===0&&Math.floor(n)>0&&stills.length<Math.floor(n/5)+1)grab();if(n>=VMAX&&rec.state==='recording')rec.stop()},250)}}
-function vidPending(s){return Object.keys(s.vd||{}).filter(function(k){var v=s.vd[k];return !v.u&&!v.lost&&s.a[k]&&s.a[k]!=='na'})}
+function thumbs(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
+function vidPending(s){return Object.keys(s.vd||{}).filter(function(k){var v=s.vd[k];return (!v.u||(v.sn&&!v.su))&&!v.lost&&s.a[k]&&s.a[k]!=='na'})}
 var VUP=false;
 function b64(blob,cb){var fr=new FileReader();fr.onload=function(){cb(String(fr.result).split(',')[1]||'')};fr.onerror=function(){cb('')};fr.readAsDataURL(blob)}
 function vupload(){if(VUP||!syncOn())return;var s=null,id='';Object.keys(L.sheets).some(function(k){var x=L.sheets[k];if(!x.submitted||x.late)return false;var p=vidPending(x);if(p.length){s=x;id=p[0];return true}return false});if(!s)return;
@@ -384,10 +391,17 @@ function vupload(){if(VUP||!syncOn())return;var s=null,id='';Object.keys(L.sheet
   function fail(){VUP=false;setTimeout(vupload,30000)}
   vget(key,function(o){if(!o||!o.b){v.lost=1;VUP=false;s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();setTimeout(vupload,300);return}
     var blob=new Blob([o.b],{type:o.type||'video/mp4'}),n=Math.max(1,Math.ceil(blob.size/VCH)),name=(s.id+'_'+id).replace(/[^A-Za-z0-9_.-]/g,'_');
+    function saved(){s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();try{if(sh===s&&view==='sheet'){var box=document.querySelector('.vid[data-vid="'+id+'"]');if(box)box.innerHTML=vidHtml(id)}}catch(e){}}
+    var SN=(o.sn||[]).filter(function(u){return typeof u==='string'&&u.indexOf('data:image/jpeg')===0});
+    if(v.sn&&!v.su){if(!SN.length){v.su='';v.sn=0;saved()}else{var B=6,nb=Math.ceil(SN.length/B);
+      (function sb(j){var part=SN.slice(j*B,(j+1)*B).map(function(u){return u.split(',')[1]||''});
+        api('POST',{vsnap:1,vid:name,start:j*B,last:j===nb-1?1:0,total:SN.length,imgs:part}).then(function(r){if(!r||!r.ok){fail();return}
+          if(j<nb-1){sb(j+1);return}if(!r.url){fail();return}v.su=String(r.url);saved();VUP=false;setTimeout(vupload,300)},fail)})(0);return}}
+    if(v.u){VUP=false;vdel(key);setTimeout(vupload,300);return}
     (function send(i){b64(blob.slice(i*VCH,Math.min(blob.size,(i+1)*VCH)),function(d){if(!d){fail();return}
       api('POST',{vchunk:1,vid:name,ext:v.ext,i:i,n:n,size:blob.size,data:d}).then(function(r){
         if(!r||!r.ok){fail();return}
-        if(r.url){v.u=String(r.url);VUP=false;vdel(key);s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();try{if(sh===s&&view==='sheet'){var box=document.querySelector('.vid[data-vid="'+id+'"]');if(box)box.innerHTML=vidHtml(id)}}catch(e){}setTimeout(vupload,300);return}
+        if(r.url){v.u=String(r.url);VUP=false;vdel(key);saved();setTimeout(vupload,300);return}
         if(i+1<n)send(i+1);else fail()},fail)})})(0)})}
 function scores(){var r=score(sh),tot=0,ans=0;
   EV(sh.type).secs.forEach(function(sec){var c=r.sec[sec.k];$('sc_'+sec.k).textContent=c.y+' compliant · '+c.n+' non-compliant';sec.items.forEach(function(it){if(it[2]&&shownItem(sh,it)){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
@@ -634,14 +648,15 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   y=doc.lastAutoTable.finalY+18;
   var vids=[];e.secs.forEach(function(sec){sec.items.forEach(function(it){var id=iid(s.type,it);if(it[11]&&s.vd&&s.vd[id]&&(s.a[id]==='y'||s.a[id]==='n'))vids.push([it,id])})});
   if(vids.length){doc.addPage();y=50;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(0,0,0);doc.text('Videos',40,y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor.apply(doc,C.muted);
-    doc.text(pdfText('Tap Play video to watch. Videos are deleted after 60 days (or sooner if storage is full). These stills stay.'),40,y+14);doc.setTextColor(0,0,0);y+=30;
+    var sub_=doc.splitTextToSize(pdfText('Tap Play video to watch, or See all sharp stills to read the labels. Both are deleted after 60 days (or sooner if storage is full). The stills below stay.'),W-80);doc.text(sub_,40,y+14);doc.setTextColor(0,0,0);y+=20+sub_.length*11;
     var PHv=doc.internal.pageSize.getHeight(),sw=Math.floor((W-80-24)/4);
     vids.forEach(function(x){var it=x[0],id=x[1],v=s.vd[id],st=pics(s,id+'#v'),sh_=0;st.forEach(function(u){try{var pr=doc.getImageProperties(u);sh_=Math.max(sh_,Math.round(sw*pr.height/pr.width))}catch(er){}});
       doc.setFontSize(9);doc.setFont('helvetica','bold');var cap=doc.splitTextToSize(pdfText(qt(s,it)+'  ['+(s.a[id]==='n'?'No':'Yes')+']'),W-80),need=cap.length*11+8+sh_+24;
       if(y+need>PHv-50){doc.addPage();y=50}
       doc.text(cap,40,y+8);y+=cap.length*11+6;
       st.forEach(function(u,i){try{var pr=doc.getImageProperties(u),h=Math.round(sw*pr.height/pr.width);doc.addImage(u,'JPEG',40+i*(sw+8),y,sw,h)}catch(er){}});y+=sh_+14;
-      doc.setFontSize(10);if(v.u){doc.setFont('helvetica','bold');doc.setTextColor(30,80,180);doc.textWithLink(pdfText('Play video ('+mmss(v.dur)+')'),40,y,{url:v.u});doc.setTextColor(0,0,0)}
+      doc.setFontSize(10);if(v.u||v.su){doc.setFont('helvetica','bold');doc.setTextColor(30,80,180);var lx=40;if(v.u){var t1=pdfText('Play video ('+mmss(v.dur)+')');doc.textWithLink(t1,lx,y,{url:v.u});lx+=doc.getTextWidth(t1)+24}
+        if(v.su){doc.textWithLink(pdfText('See all '+v.sn+' sharp stills'),lx,y,{url:v.su})}doc.setTextColor(0,0,0)}
       else{doc.setFont('helvetica','normal');doc.setTextColor.apply(doc,C.muted);doc.text(pdfText(v.lost?'Video was not uploaded (it was not on the device).':'Video not uploaded yet.'),40,y);doc.setTextColor(0,0,0)}
       y+=22});
     y=doc.internal.pageSize.getHeight()-60}
