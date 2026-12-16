@@ -49,7 +49,7 @@ label.chk input{-webkit-appearance:checkbox;appearance:auto;width:24px;height:24
 label.chk.need{border-color:var(--bad);background:#fbe3e8}
 ol.guide{margin:6px 0 12px;padding-left:22px;font-size:14px;line-height:1.4}ol.guide li{margin:0 0 8px}ol.guide b{color:var(--ink,#111)}
 .tips summary{cursor:pointer;color:var(--accent,#1e4e8c);font-weight:600;margin-top:8px}
-input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;width:100%;-webkit-appearance:none;appearance:none}
+input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;width:100%;-webkit-appearance:none;appearance:none}
 select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:32px}
 input.need{border-color:var(--bad)}
 textarea{min-height:70px;resize:vertical}
@@ -177,8 +177,9 @@ body.shop #sections{margin-top:16px}
 body.shop #inprow{border:2px solid var(--accent);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(60,25,15,.06),0 6px 18px rgba(60,25,15,.06)}
 body.shop #inprow.need{border-color:var(--bad);background:var(--badbg)}
 body.shop .item .note[hidden]{display:block!important}
-body.shop .item .note textarea{min-height:46px;font-size:15px}
+body.shop .item .note textarea{min-height:46px;font-size:16px}
 .vitem{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}
 </style>
 </head>
 <body>
