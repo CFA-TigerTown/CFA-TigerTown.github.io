@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v83';
+var APP_VER='tt-evals-v84';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -385,8 +385,13 @@ function vpToggle(id,i){if(sh.submitted)return;var s0=sh,v=s0.vd&&s0.vd[id];if(!
 function thumbsAt(px,q,a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image(),src=srcOf(a[i]);img.onload=function(){var k=Math.min(1,px/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);var u=c.toDataURL('image/jpeg',q);if(u.length>690000)u=c.toDataURL('image/jpeg',0.5);out.push(u);i++;nx()};img.onerror=function(){i++;nx()};img.src=src})()}
 /* Recorder: one video per question. Pause while opening doors or moving between spots, so the video only shows the items.
    Up to VMAX seconds of recorded time (pauses don't count) and VSNAPS sharp stills. */
+/* iPhone: if the page is zoomed in, zoom back out so the recorder's buttons fit the screen.
+   A short maximum-scale=1 resets the zoom; then pinch zoom is allowed again. */
+function unzoom(){try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();var m=document.querySelector('meta[name="viewport"]');if(!m)return;var c=m.getAttribute('content');
+  if(window.visualViewport&&Math.abs(window.visualViewport.scale-1)<0.01)return;m.setAttribute('content',c.replace(/,\s*maximum-scale=[^,]*/,'')+', maximum-scale=1');setTimeout(function(){m.setAttribute('content',c)},400)}catch(e){}}
 function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
+  unzoom();
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
   ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Stills save as you go. Tap Pause to open a door or move to the next spot.</div>'+
     '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button>'+
@@ -441,7 +446,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
 function thumbs(a,cb){thumbsAt(640,0.6,a,cb)}
 function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
 /* "?" on a date-label question: a short how-to with an animation. */
-function showHelp(){if(document.querySelector('.hmodal'))return;var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
+function showHelp(){if(document.querySelector('.hmodal'))return;unzoom();var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
   '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, top to bottom, close enough to read the labels.</li>'+
   '<li><b>Stills save as you go.</b> About one a second, only sharp ones (the screen flashes). Several per shelf is normal. Tap 📸 Snap to add one of any label you want to be sure of.</li>'+
