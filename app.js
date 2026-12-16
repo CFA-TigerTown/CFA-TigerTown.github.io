@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v80';
+var APP_VER='tt-evals-v81';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -348,7 +348,7 @@ function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
 /* ===== Videos (SAFE AM/PM date-label checks) =====
    Recorded in the app at 1080p, kept on this device (IndexedDB) until uploaded to Google Drive in 4 MB pieces.
    4 of the sharp stills from each video are kept with the photos, so the PDF still shows the check after the video is deleted (60 days). */
-var VDB=null,VMAX=300,VCH=4194304,VSTEADY=4,VMOVE=9,VSNAPS=80,PICKMAX=30;
+var VDB=null,VMAX=300,VCH=4194304,VSTEADY=4,VMOVE=9,VSNAPS=150,PICKMAX=30;
 function vdbOpen(cb){if(VDB){cb(VDB);return}if(!window.indexedDB){cb(null);return}try{var r=indexedDB.open('tt_videos',1);r.onupgradeneeded=function(){r.result.createObjectStore('v')};r.onsuccess=function(){VDB=r.result;cb(VDB)};r.onerror=function(){cb(null)};r.onblocked=function(){cb(null)}}catch(e){cb(null)}}
 function vput(k,o,cb){vdbOpen(function(db){if(!db){cb(false);return}try{var tx=db.transaction('v','readwrite');tx.objectStore('v').put(o,k);tx.oncomplete=function(){cb(true)};tx.onerror=tx.onabort=function(){cb(false)}}catch(e){cb(false)}})}
 function vget(k,cb){vdbOpen(function(db){if(!db){cb(null);return}try{var q=db.transaction('v','readonly').objectStore('v').get(k);q.onsuccess=function(){cb(q.result||null)};q.onerror=function(){cb(null)}}catch(e){cb(null)}})}
@@ -358,32 +358,38 @@ function vprune(){vdbOpen(function(db){if(!db)return;try{var c=db.transaction('v
 function vidMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return'';for(var i=0;i<c.length;i++){try{if(MediaRecorder.isTypeSupported(c[i]))return c[i]}catch(e){}}return''}
 function mmss(n){n=Math.round(n||0);return Math.floor(n/60)+':'+('0'+n%60).slice(-2)}
 function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v');
-  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> Record every unit in the area (each cabinet, table or shelf). Pause between units.</div><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button>';
+  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> Record every unit in the area (each cabinet, table or shelf). Hold still on each shelf. Pause between units.</div><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button>';
   return(st.length?'<div class="vstill">'+st.map(function(u){return'<img src="'+u+'" alt="Still from video">'}).join('')+'</div>':'')+
     '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.sn?' · '+v.sn+' sharp still'+(v.sn===1?'':'s'):'')+(v.u&&(!v.sn||v.su)?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
     (sh.submitted?'':'<button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button>')}
 function pickHtml(id){if(sh.a[id]!=='n')return'';
   if(sh.submitted)return pics(sh,id).length?'<div class="vok">Still picked for this No: '+pics(sh,id).length+'</div>':'';
   if(!(sh.vd&&sh.vd[id]))return'';
-  return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: Tap every still that shows something not labeled.</b> Pick as many as you need (at least 1). Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
+  return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: Tap every still that shows something not labeled.</b> Pick as many as you need (at least 1). Tap 🔍 to zoom in. Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
 function vidBox(id){var q=id.replace(/"/g,''),row=document.querySelector('.item[data-id="'+q+'"]'),box=document.querySelector('.vid[data-vid="'+q+'"]');if(!box)return;box.innerHTML=vidHtml(id);
   var pw=document.querySelector('.vpw[data-vpw="'+q+'"]');if(pw)pw.innerHTML=pickHtml(id);vpFill(id);
   if(row&&row.dataset.lab){var lock=!(sh.vd&&sh.vd[id])&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock&&b.dataset.v!=='na'});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+esc(lock?row.dataset.lk:row.dataset.q2);
     var nt=row.querySelector('.note');if(nt){var v=sh.a[id];nt.hidden=!(v==='n'||sh.n[id]);var lb=nt.querySelector('.labnote');if(v==='n'&&!sh.submitted&&!lb)nt.insertAdjacentHTML('afterbegin','<b class="labnote">Step 4: Write what was not labeled (required).</b>');else if(v!=='n'&&lb)lb.remove()}}}
+function srcOf(x){return typeof x==='string'?x:(x&&x.size?URL.createObjectURL(x):'')}
 function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(/"/g,'')+'"] .vpgrid');if(!el)return;var s0=sh;
   vget(s0.id+'|'+id,function(o){if(sh!==s0||!el.isConnected)return;var sn=(o&&o.sn)||[];if(!sn.length){el.textContent='The stills are not on this device. Tap Record again.';return}
-    var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){return'<button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+u+'" alt="" loading="lazy" decoding="async"><span>'+(i+1)+'</span></button>'}).join('')})}
+    var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){var src=srcOf(u);return'<div class="vpcell"><button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+src+'" alt="" loading="lazy" decoding="async"><span>'+(i+1)+'</span></button><button type="button" class="vpz" data-vpz="'+src+'" aria-label="Zoom in on still '+(i+1)+'">🔍</button></div>'}).join('')})}
+/* Full-size view of a still, to read the labels. Tap the picture to switch between fit and close-up. */
+function zoomStill(src){var m=document.createElement('div');m.className='zmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Still, full size');
+  m.innerHTML='<div class="zbar"><span>Tap the picture to zoom in or out. Drag to move.</span><button type="button" class="hx" aria-label="Close">✕</button></div><div class="zbox"><img src="'+src+'" alt="Still, full size"></div>';document.body.appendChild(m);
+  var img=m.querySelector('img');img.onclick=function(){m.classList.toggle('big')};function close(){m.remove();document.removeEventListener('keydown',k)}function k(e){if(e.key==='Escape')close()}m.querySelector('.hx').onclick=close;document.addEventListener('keydown',k);m.querySelector('.hx').focus()}
+$('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-vpz]');if(b)zoomStill(b.dataset.vpz)});
 function vpToggle(id,i){if(sh.submitted)return;var s0=sh,v=s0.vd&&s0.vd[id];if(!v)return;vget(s0.id+'|'+id,function(o){var u=o&&o.sn&&o.sn[i];if(!u||sh!==s0)return;
   var pk=(v.pick||[]).slice(),at=pk.indexOf(i);if(at>=0){pk.splice(at,1);apply()}else{if(pk.length>=PICKMAX){toast(PICKMAX+' stills is the most.');return}pk.push(i);apply()}
-  function apply(){var src=pk.map(function(k){return o.sn[k]}).filter(Boolean);thumbs960(src,function(a){v.pick=pk;if(a.length)s0.p[id]=a;else delete s0.p[id];touch();vidBox(id);toast(at<0?'Still '+(i+1)+' picked ('+pk.length+' total).':'Still '+(i+1)+' unpicked.')})}})}
-function thumbs960(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,960/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.7));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
+  function apply(){var src=pk.map(function(k){return o.sn[k]}).filter(Boolean);thumbsAt(1600,0.65,src,function(a){v.pick=pk;if(a.length)s0.p[id]=a;else delete s0.p[id];touch();vidBox(id);toast(at<0?'Still '+(i+1)+' picked ('+pk.length+' total).':'Still '+(i+1)+' unpicked.')})}})}
+function thumbsAt(px,q,a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image(),src=srcOf(a[i]);img.onload=function(){var k=Math.min(1,px/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);var u=c.toDataURL('image/jpeg',q);if(u.length>690000)u=c.toDataURL('image/jpeg',0.5);out.push(u);i++;nx()};img.onerror=function(){i++;nx()};img.src=src})()}
 /* Recorder: one video per question, recorded one unit at a time (each cabinet, table or shelf).
    Pause while opening doors or walking to the next unit, so the video only shows the units.
    Up to VMAX seconds of recorded time (pauses don't count) and VSNAPS sharp stills. */
 function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
-  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Record one unit at a time. Stop 1 second on each label, about 1 foot away. Tap Pause to open doors or walk to the next unit.</div>'+
+  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Record one unit at a time. Hold still on each shelf or section for 1 second, close enough to read its labels. Tap Pause to open doors or walk to the next unit.</div>'+
     '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
@@ -392,14 +398,15 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   function state(t,c){vst.textContent=t;vst.className='vstate '+c;ov.classList.toggle('paused',c==='pause')}
   /* Auto-snap: when the camera is held still for about half a second (on a label), save one sharp full-size still. It must move again before the next one. */
   var sc=document.createElement('canvas');sc.width=64;sc.height=36;var sg=sc.getContext('2d'),prev=null,still=0,armed=true,lastSnap=0;
-  function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);var u=c.toDataURL('image/jpeg',0.8);if(u.length>1400000)u=c.toDataURL('image/jpeg',0.65);snaps.push(u);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'');ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180)}catch(e){}}
+  var snapBusy=0;function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);snapBusy++;ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180);
+    c.toBlob(function(bl){snapBusy--;if(!bl)return;snaps.push(bl);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'')},'image/jpeg',0.8)}catch(e){}}
   function sample(){if(!rec||rec.state!=='recording')return;try{sg.drawImage(vel,0,0,64,36);var d=sg.getImageData(0,0,64,36).data,n=64*36,g=new Uint8Array(n),sum=0;for(var i=0;i<n;i++){g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;if(prev)sum+=Math.abs(g[i]-prev[i])}
     if(prev){var m=sum/n;if(m<VSTEADY)still++;else{still=0;if(m>VMOVE)armed=true}if(armed&&still>=4&&Date.now()-lastSnap>900&&snaps.length<VSNAPS){snap();armed=false;lastSnap=Date.now()}}prev=g}catch(e){}}
   function end(){done=true;clearInterval(tick);clearInterval(steady);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
   function finish(){if(rec&&rec.state!=='inactive'){if(seg){acc+=(Date.now()-seg)/1000;seg=0}try{rec.stop()}catch(e){}}}
   ov.querySelector('.vx').onclick=function(){if(rec&&rec.state!=='inactive'){done=true;try{rec.stop()}catch(e){}}end()};
   dn.onclick=finish;
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false}).then(function(st){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30}},audio:false}).then(function(st){
     if(done){st.getTracks().forEach(function(t){t.stop()});return}stream=st;vel.srcObject=st;var p=vel.play();if(p&&p['catch'])p['catch'](function(){});go_.disabled=false},
     function(){end();toast('Camera not allowed. Allow camera access for this app in Settings, then try again.')});
   go_.onclick=function(){
@@ -408,9 +415,11 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
     try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000})}catch(e){try{rec=new MediaRecorder(stream)}catch(e2){end();toast('This device can’t record video in the app.');return}}
     rec.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
     rec.onstop=function(){var dur=recSec();clearInterval(tick);clearInterval(steady);if(done){return}
+      if(snapBusy>0){var me=this,w8=Date.now();(function wait(){if(snapBusy>0&&Date.now()-w8<3000){setTimeout(wait,100);return}me.onstop2()})();return}this.onstop2()};
+    rec.onstop2=function(){var dur=recSec();
       var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(parts,{type:type});end();
       if(dur<4||!blob.size){toast('Too short. Record the whole area again.');return}
-      if(!snaps.length){toast('No sharp stills were taken. Record again and stop 1 second on each label.');return}
+      if(!snaps.length){toast('No sharp stills were taken. Record again and hold still on each shelf for 1 second.');return}
       var src=snaps,pick4=src.length<=4?src.slice():[0,1,2,3].map(function(i){return src[Math.round(i*(src.length-1)/3)]});
       toast('Saving video…');
       thumbs(pick4,function(pick4){
@@ -424,12 +433,13 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
           toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('⚠️ Could not save the video.')})};
     rec.start(1000);seg=Date.now();go_.textContent=rec.pause?'⏸ Pause':'■ Stop';go_.classList.add('on');dn.hidden=!rec.pause;state('● Recording · unit 1','rec');steady=setInterval(sample,120);
     tick=setInterval(function(){var n=recSec();CAM=Date.now();tm.textContent=mmss(n)+' / '+mmss(VMAX);if(n>=VMAX&&rec.state!=='inactive'){toast('Time is up. The video was saved.');finish()}},250)}}
-function thumbs(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
+function thumbs(a,cb){thumbsAt(640,0.6,a,cb)}
+function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
 /* "?" on a date-label question: a short how-to with an animation. */
 function showHelp(){if(document.querySelector('.hmodal'))return;var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a date-label check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
   '<ol class="hsteps"><li><b>Record one unit at a time.</b> Tap Start recording at the first cabinet, table or shelf. Show every item and its label.</li>'+
-  '<li><b>Stop on each label.</b> Hold the phone still about 1 foot away for 1 second. The screen flashes and the app saves a sharp still.</li><li><b>Pause between units.</b> Tap Pause to open doors or walk. Tap Resume at the next unit. Tap Done after the last one.</li>'+
+  '<li><b>Hold still on each shelf.</b> Frame the whole shelf or section, close enough to read its labels, and hold still for 1 second. The screen flashes and the app saves a sharp, full-size still. One still can show many labels: you do not need one per label.</li><li><b>Pause between units.</b> Tap Pause to open doors or walk. Tap Resume at the next unit. Tap Done after the last one.</li>'+
   '<li><b>Answer.</b> Yes = every item in every unit is labeled. No = something is not.</li>'+
   '<li><b>If No:</b> tap every still that shows a problem (as many as you need), then write what was not labeled and where.</li></ol>'+
   '<p class="hwhy">Why: a leader should be able to watch your video and stills and know the answer without seeing yours.</p></div>';
@@ -439,19 +449,17 @@ function showHelp(){if(document.querySelector('.hmodal'))return;var m=document.c
 $('sections').addEventListener('click',function(e){if(e.target.closest('button[data-help]'))showHelp()});
 var HELP_ANIM='<div class="hanim" aria-hidden="true"><svg viewBox="0 0 320 190" width="100%">'+
   '<g class="hs1"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f3efe9"/>'+
-  '<rect x="18" y="50" width="134" height="96" rx="8" fill="none" stroke="#b9ab98" stroke-dasharray="4 3"/><rect x="172" y="50" width="134" height="96" rx="8" fill="none" stroke="#b9ab98" stroke-dasharray="4 3"/>'+
-  '<text x="85" y="142" text-anchor="middle" font-size="10.5" fill="#6b5f50">Unit 1</text><text x="239" y="142" text-anchor="middle" font-size="10.5" fill="#6b5f50">Unit 2</text>'+
-  '<rect x="24" y="118" width="122" height="6" rx="2" fill="#b9ab98"/><rect x="178" y="118" width="122" height="6" rx="2" fill="#b9ab98"/>'+
-  [28,88,182,242].map(function(x,i){return'<rect x="'+x+'" y="66" width="48" height="52" rx="6" fill="#ffffff" stroke="#c9bfb2"/>'+(i===3?'':'<rect x="'+(x+8)+'" y="80" width="32" height="18" rx="2" fill="#fff6c8" stroke="#d6b84a"/><rect x="'+(x+12)+'" y="85" width="22" height="2.5" fill="#8a7a3a"/><rect x="'+(x+12)+'" y="91" width="16" height="2.5" fill="#8a7a3a"/>')}).join('')+
-  '<g class="hph"><g class="hdim"><rect x="24" y="40" width="68" height="104" rx="12" fill="none" stroke="#1b2430" stroke-width="4"/><rect class="hfl" x="28" y="44" width="60" height="96" rx="9" fill="#ffffff" opacity="0"/></g></g>'+
+  [0,1].map(function(u){var ux=18+u*154;return'<rect x="'+ux+'" y="48" width="134" height="96" rx="8" fill="none" stroke="#b9ab98" stroke-dasharray="4 3"/><text x="'+(ux+67)+'" y="158" text-anchor="middle" font-size="10.5" fill="#6b5f50">Unit '+(u+1)+'</text>'+
+    [0,1].map(function(r){var y=60+r*38;return'<rect x="'+(ux+6)+'" y="'+(y+28)+'" width="122" height="4" rx="1" fill="#b9ab98"/>'+[0,1,2].map(function(j){var x=ux+10+j*40;var miss=(u===1&&r===1&&j===1);return'<rect x="'+x+'" y="'+y+'" width="34" height="28" rx="3" fill="#ffffff" stroke="#c9bfb2"/>'+(miss?'':'<rect x="'+(x+5)+'" y="'+(y+8)+'" width="24" height="12" rx="2" fill="#fff6c8" stroke="#d6b84a"/>')}).join('')}).join('')}).join('')+
+  '<g class="hph"><g class="hdim"><rect x="20" y="55" width="130" height="38" rx="6" fill="none" stroke="#1b2430" stroke-width="3.5"/><rect class="hfl" x="22" y="57" width="126" height="34" rx="4" fill="#ffffff" opacity="0"/></g></g>'+
   '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">⏸ Paused: walk to the next unit</text>'+
   [1,2,3,4].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">📸 '+n+'</text>'}).join('')+
-  '<text x="20" y="168" font-size="12.5" fill="#1b2430">Stop on each label. Pause between units.</text></g>'+
+  '<text x="20" y="176" font-size="12.5" fill="#1b2430">One still per shelf. Pause between units.</text></g>'+
   '<g class="hs2"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f6f7f9"/>'+
   '<rect x="24" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="89" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#1f7a4d">Yes</text>'+
   '<rect class="hno" x="166" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="231" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#b3203a">No</text>'+
-  [0,1,2,3].map(function(i){var x=24+i*70;return'<g class="hst hst'+i+'"><rect x="'+x+'" y="64" width="62" height="44" rx="6" fill="#e8e2d9" stroke="'+(i===3?'#b3203a':'#e8e2d9')+'" stroke-width="'+(i===3?3:1)+'" class="'+(i===3?'hpk':'')+'"/><rect x="'+(x+18)+'" y="74" width="26" height="28" rx="4" fill="#fff"/>'+(i===3?'':'<rect x="'+(x+22)+'" y="82" width="18" height="10" fill="#fff6c8" stroke="#d6b84a"/>')+'</g>'}).join('')+
-  '<rect x="24" y="120" width="272" height="34" rx="8" fill="#ffffff" stroke="#c9d0d8"/><g class="hnote"><text x="34" y="142" font-size="12.5" fill="#1b2430">Unit 2, right pan: breaded filets, no date</text></g>'+
+  [0,1,2,3].map(function(i){var x=24+i*70;return'<g class="hst hst'+i+'"><rect x="'+x+'" y="64" width="62" height="44" rx="6" fill="#e8e2d9" stroke="'+(i===3?'#b3203a':'#e8e2d9')+'" stroke-width="'+(i===3?3:1)+'" class="'+(i===3?'hpk':'')+'"/>'+[0,1,2].map(function(j){var bx=x+5+j*18;return'<rect x="'+bx+'" y="74" width="16" height="24" rx="2" fill="#fff"/>'+((i===3&&j===1)?'':'<rect x="'+(bx+2)+'" y="81" width="12" height="7" fill="#fff6c8" stroke="#d6b84a" stroke-width=".8"/>')}).join('')+'</g>'}).join('')+
+  '<rect x="24" y="120" width="272" height="34" rx="8" fill="#ffffff" stroke="#c9d0d8"/><g class="hnote"><text x="34" y="142" font-size="12.5" fill="#1b2430">Unit 2, bottom shelf, middle box: no date</text></g>'+
   '<text x="20" y="172" font-size="12.5" fill="#1b2430">No? Tap every still that shows it. Write what was missing.</text></g>'+
   '</svg></div>';
 function vidPending(s){return Object.keys(s.vd||{}).filter(function(k){var v=s.vd[k];return (!v.u||(v.sn&&!v.su))&&!v.lost&&s.a[k]&&s.a[k]!=='na'})}
@@ -463,11 +471,11 @@ function vupload(){if(VUP||!syncOn())return;var s=null,id='';Object.keys(L.sheet
   vget(key,function(o){if(!o||!o.b){v.lost=1;VUP=false;s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();setTimeout(vupload,300);return}
     var blob=new Blob([o.b],{type:o.type||'video/mp4'}),n=Math.max(1,Math.ceil(blob.size/VCH)),name=(s.id+'_'+id).replace(/[^A-Za-z0-9_.-]/g,'_');
     function saved(){s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();try{if(sh===s&&view==='sheet'){var box=document.querySelector('.vid[data-vid="'+id+'"]');if(box)box.innerHTML=vidHtml(id)}}catch(e){}}
-    var SN=(o.sn||[]).filter(function(u){return typeof u==='string'&&u.indexOf('data:image/jpeg')===0});
-    if(v.sn&&!v.su){if(!SN.length){v.su='';v.sn=0;saved()}else{var B=6,nb=Math.ceil(SN.length/B);
-      (function sb(j){var part=SN.slice(j*B,(j+1)*B).map(function(u){return u.split(',')[1]||''});
-        api('POST',{vsnap:1,vid:name,start:j*B,last:j===nb-1?1:0,total:SN.length,imgs:part}).then(function(r){if(!r||!r.ok){fail();return}
-          if(j<nb-1){sb(j+1);return}if(!r.url){fail();return}v.su=String(r.url);saved();VUP=false;setTimeout(vupload,300)},fail)})(0);return}}
+    var SN=(o.sn||[]).filter(function(u){return (typeof u==='string'&&u.indexOf('data:image/jpeg')===0)||(u&&u.size)});
+    if(v.sn&&!v.su){if(!SN.length){v.su='';v.sn=0;saved()}else{var B=4,nb=Math.ceil(SN.length/B);
+      (function sb(j){var part=SN.slice(j*B,(j+1)*B),out=[],k=0;(function nx(){if(k>=part.length){send_();return}var x=part[k++];if(typeof x==='string'){out.push(x.split(',')[1]||'');nx()}else b64(x,function(d){out.push(d);nx()})})();
+        function send_(){api('POST',{vsnap:1,vid:name,start:j*B,last:j===nb-1?1:0,total:SN.length,imgs:out}).then(function(r){if(!r||!r.ok){fail();return}
+          if(j<nb-1){sb(j+1);return}if(!r.url){fail();return}v.su=String(r.url);saved();VUP=false;setTimeout(vupload,300)},fail)}})(0);return}}
     if(v.u){VUP=false;vdel(key);setTimeout(vupload,300);return}
     (function send(i){b64(blob.slice(i*VCH,Math.min(blob.size,(i+1)*VCH)),function(d){if(!d){fail();return}
       api('POST',{vchunk:1,vid:name,ext:v.ext,i:i,n:n,size:blob.size,data:d}).then(function(r){
