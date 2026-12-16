@@ -131,15 +131,15 @@ var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and fre
 var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'101.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
 var SD_SECS=[
 {k:'lab',t:'Labels and dating',items:[
-['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026']].concat(
+['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026',0,0,0,0,1]].concat(
 SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': comprehensive check. Every prepared or opened food item has a date label.',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': comprehensive check, starting with {item}. Every prepared or opened food item has a date label.';r[10]=SD_OPT[r[0]]}return r}))},
 {k:'clean',t:'Clean storage and floors',items:[
 ['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1]]},
-{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){var r=['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':(a[0]==='7'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': check {item}. Cold food must be 40°F or below. Write the temp in the notes.';r[3]='Above 40°F (note the temp)';r[10]=SD_OPT[r[0]]}return r})}];
+{k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){var r=['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':(a[0]==='7'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': check {item}. Cold food must be 40°F or below. Write the temp in the notes.';r[3]='Above 40°F (note the temp)';r[10]=SD_OPT[r[0]]}r[9]=1;return r})}];
 
 /* Random spot checks: 3-4 extra items picked per eval from this pool. Item flags: [6]=spot, [7]=no photo needed, [8]=only this day part, [9]=photo needed for Yes too (facility and equipment). */
-function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=function(id,t,m,dp){return[id,t,1,m,'',0,1,1,dp?1:0]};
+function spotSec(p){var F=function(id,t,m){return[id,t,1,m,'',0,1,0,0,1]},T=function(id,t,m,dp){return[id,t,1,m,'',0,1,0,dp?1:0,1]};
   var items=[F('S1','Hand sinks are stocked with soap and paper towels','Soap or paper towels missing'),
     F('S2','Bulk dry items and drink dispensers have the common name on them (for example lemonade, iced coffee, cookie crumbs, peppermint)','Common name missing (note which item)'),
     F('S3','Allergen display is posted and current','Allergen display missing or old'),
@@ -313,7 +313,7 @@ function renderItems(){var h='',T=sh.type;
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">'+(EV(T).ml||'Missed on Smart Shop')+'</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div>'+
-      '<div class="opts">'+[['y','Yes'],['n','No']].concat((T==='shop'||(NO_NA[T]||[]).indexOf(it[0])>-1)&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
+      '<div class="opts">'+[['y','Yes'],['n','No']].concat((T==='shop'||((T==='am'||T==='pm')&&it[6]&&it[9])||(NO_NA[T]||[]).indexOf(it[0])>-1)&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
       (EV(T).photo&&!it[7]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
