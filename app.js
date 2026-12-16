@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v81';
+var APP_VER='tt-evals-v82';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -348,7 +348,7 @@ function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
 /* ===== Videos (SAFE AM/PM date-label checks) =====
    Recorded in the app at 1080p, kept on this device (IndexedDB) until uploaded to Google Drive in 4 MB pieces.
    4 of the sharp stills from each video are kept with the photos, so the PDF still shows the check after the video is deleted (60 days). */
-var VDB=null,VMAX=300,VCH=4194304,VSTEADY=4,VMOVE=9,VSNAPS=150,PICKMAX=30;
+var VDB=null,VMAX=300,VCH=4194304,VGAP=800,VFORCE=2000,VSAME=5,VSNAPS=200,PICKMAX=30;
 function vdbOpen(cb){if(VDB){cb(VDB);return}if(!window.indexedDB){cb(null);return}try{var r=indexedDB.open('tt_videos',1);r.onupgradeneeded=function(){r.result.createObjectStore('v')};r.onsuccess=function(){VDB=r.result;cb(VDB)};r.onerror=function(){cb(null)};r.onblocked=function(){cb(null)}}catch(e){cb(null)}}
 function vput(k,o,cb){vdbOpen(function(db){if(!db){cb(false);return}try{var tx=db.transaction('v','readwrite');tx.objectStore('v').put(o,k);tx.oncomplete=function(){cb(true)};tx.onerror=tx.onabort=function(){cb(false)}}catch(e){cb(false)}})}
 function vget(k,cb){vdbOpen(function(db){if(!db){cb(null);return}try{var q=db.transaction('v','readonly').objectStore('v').get(k);q.onsuccess=function(){cb(q.result||null)};q.onerror=function(){cb(null)}}catch(e){cb(null)}})}
@@ -358,7 +358,7 @@ function vprune(){vdbOpen(function(db){if(!db)return;try{var c=db.transaction('v
 function vidMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return'';for(var i=0;i<c.length;i++){try{if(MediaRecorder.isTypeSupported(c[i]))return c[i]}catch(e){}}return''}
 function mmss(n){n=Math.round(n||0);return Math.floor(n/60)+':'+('0'+n%60).slice(-2)}
 function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v');
-  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> Record every unit in the area (each cabinet, table or shelf). Hold still on each shelf. Pause between units.</div><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button>';
+  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> Record the whole area. Pan slowly over every item. Pause when you open a door or move.</div><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button>';
   return(st.length?'<div class="vstill">'+st.map(function(u){return'<img src="'+u+'" alt="Still from video">'}).join('')+'</div>':'')+
     '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.sn?' · '+v.sn+' sharp still'+(v.sn===1?'':'s'):'')+(v.u&&(!v.sn||v.su)?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
     (sh.submitted?'':'<button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button>')}
@@ -383,35 +383,40 @@ function vpToggle(id,i){if(sh.submitted)return;var s0=sh,v=s0.vd&&s0.vd[id];if(!
   var pk=(v.pick||[]).slice(),at=pk.indexOf(i);if(at>=0){pk.splice(at,1);apply()}else{if(pk.length>=PICKMAX){toast(PICKMAX+' stills is the most.');return}pk.push(i);apply()}
   function apply(){var src=pk.map(function(k){return o.sn[k]}).filter(Boolean);thumbsAt(1600,0.65,src,function(a){v.pick=pk;if(a.length)s0.p[id]=a;else delete s0.p[id];touch();vidBox(id);toast(at<0?'Still '+(i+1)+' picked ('+pk.length+' total).':'Still '+(i+1)+' unpicked.')})}})}
 function thumbsAt(px,q,a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image(),src=srcOf(a[i]);img.onload=function(){var k=Math.min(1,px/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);var u=c.toDataURL('image/jpeg',q);if(u.length>690000)u=c.toDataURL('image/jpeg',0.5);out.push(u);i++;nx()};img.onerror=function(){i++;nx()};img.src=src})()}
-/* Recorder: one video per question, recorded one unit at a time (each cabinet, table or shelf).
-   Pause while opening doors or walking to the next unit, so the video only shows the units.
+/* Recorder: one video per question. Pause while opening doors or moving between spots, so the video only shows the items.
    Up to VMAX seconds of recorded time (pauses don't count) and VSNAPS sharp stills. */
 function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
-  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Record one unit at a time. Hold still on each shelf or section for 1 second, close enough to read its labels. Tap Pause to open doors or walk to the next unit.</div>'+
-    '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div>'+
+  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Stills save as you go. Tap Pause to open a door or move to the next spot.</div>'+
+    '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
-  var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),dn=ov.querySelector('.vdone'),tm=ov.querySelector('.vtime'),vst=ov.querySelector('.vstate'),stream=null,rec=null,parts=[],snaps=[],acc=0,seg=0,tick=null,steady=null,done=false,units=1,vsn=ov.querySelector('.vsn');
+  var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),dn=ov.querySelector('.vdone'),tm=ov.querySelector('.vtime'),vst=ov.querySelector('.vstate'),stream=null,rec=null,parts=[],snaps=[],acc=0,seg=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
   function recSec(){return acc+(seg?(Date.now()-seg)/1000:0)}
   function state(t,c){vst.textContent=t;vst.className='vstate '+c;ov.classList.toggle('paused',c==='pause')}
-  /* Auto-snap: when the camera is held still for about half a second (on a label), save one sharp full-size still. It must move again before the next one. */
-  var sc=document.createElement('canvas');sc.width=64;sc.height=36;var sg=sc.getContext('2d'),prev=null,still=0,armed=true,lastSnap=0;
+  /* Auto stills while recording: about one a second as the camera pans, picking frames that are sharp (not motion-blurred) and
+     skipping views that look the same as the last still. Tap Snap for an extra one. */
+  var SW=96,SH=54,sc=document.createElement('canvas');sc.width=SW;sc.height=SH;var sg=sc.getContext('2d'),lastG=null,hist=[],lastSnap=0;
+  function sample(){if(!rec||rec.state!=='recording'||snaps.length>=VSNAPS)return;try{sg.drawImage(vel,0,0,SW,SH);var d=sg.getImageData(0,0,SW,SH).data,n=SW*SH,g=new Uint8Array(n),i;for(i=0;i<n;i++)g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;
+    var sp=0;for(var y=1;y<SH;y++)for(var x=1;x<SW;x++){var k=y*SW+x;sp+=Math.abs(g[k]-g[k-1])+Math.abs(g[k]-g[k-SW])}sp/=n;
+    var now=Date.now();hist.push([now,sp]);while(hist.length&&now-hist[0][0]>1500)hist.shift();var mx=0;hist.forEach(function(q){if(q[1]>mx)mx=q[1]});
+    var df=255;if(lastG){df=0;for(i=0;i<n;i++)df+=Math.abs(g[i]-lastG[i]);df/=n}
+    var gap=now-lastSnap;if(gap<VGAP||df<VSAME)return;
+    if(sp>=mx*0.85||gap>=VFORCE){snap();lastSnap=now;lastG=g}}catch(e){}}
   var snapBusy=0;function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);snapBusy++;ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180);
     c.toBlob(function(bl){snapBusy--;if(!bl)return;snaps.push(bl);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'')},'image/jpeg',0.8)}catch(e){}}
-  function sample(){if(!rec||rec.state!=='recording')return;try{sg.drawImage(vel,0,0,64,36);var d=sg.getImageData(0,0,64,36).data,n=64*36,g=new Uint8Array(n),sum=0;for(var i=0;i<n;i++){g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;if(prev)sum+=Math.abs(g[i]-prev[i])}
-    if(prev){var m=sum/n;if(m<VSTEADY)still++;else{still=0;if(m>VMOVE)armed=true}if(armed&&still>=4&&Date.now()-lastSnap>900&&snaps.length<VSNAPS){snap();armed=false;lastSnap=Date.now()}}prev=g}catch(e){}}
   function end(){done=true;clearInterval(tick);clearInterval(steady);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
   function finish(){if(rec&&rec.state!=='inactive'){if(seg){acc+=(Date.now()-seg)/1000;seg=0}try{rec.stop()}catch(e){}}}
   ov.querySelector('.vx').onclick=function(){if(rec&&rec.state!=='inactive'){done=true;try{rec.stop()}catch(e){}}end()};
   dn.onclick=finish;
+  ov.querySelector('.vsnapbtn').onclick=function(){if(rec&&rec.state==='recording'&&snaps.length<VSNAPS){snap();lastSnap=Date.now();lastG=null}};
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30}},audio:false}).then(function(st){
     if(done){st.getTracks().forEach(function(t){t.stop()});return}stream=st;vel.srcObject=st;var p=vel.play();if(p&&p['catch'])p['catch'](function(){});go_.disabled=false},
     function(){end();toast('Camera not allowed. Allow camera access for this app in Settings, then try again.')});
   go_.onclick=function(){
-    if(rec){if(rec.state==='recording'){if(!rec.pause){finish();return}try{rec.pause()}catch(e){finish();return}acc+=(Date.now()-seg)/1000;seg=0;go_.textContent='▶ Resume';go_.classList.remove('on');state('⏸ Paused. Not recording. Go to the next unit, then tap Resume.','pause')}
-      else if(rec.state==='paused'){try{rec.resume()}catch(e){return}seg=Date.now();prev=null;still=0;armed=true;units++;go_.textContent='⏸ Pause';go_.classList.add('on');state('● Recording · unit '+units,'rec')}return}
+    if(rec){if(rec.state==='recording'){if(!rec.pause){finish();return}try{rec.pause()}catch(e){finish();return}acc+=(Date.now()-seg)/1000;seg=0;go_.textContent='▶ Resume';go_.classList.remove('on');ov.querySelector('.vsnapbtn').hidden=true;state('⏸ Paused. Not recording. Tap Resume when you are ready.','pause')}
+      else if(rec.state==='paused'){try{rec.resume()}catch(e){return}seg=Date.now();go_.textContent='⏸ Pause';go_.classList.add('on');ov.querySelector('.vsnapbtn').hidden=false;state('● Recording','rec')}return}
     try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000})}catch(e){try{rec=new MediaRecorder(stream)}catch(e2){end();toast('This device can’t record video in the app.');return}}
     rec.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
     rec.onstop=function(){var dur=recSec();clearInterval(tick);clearInterval(steady);if(done){return}
@@ -419,7 +424,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
     rec.onstop2=function(){var dur=recSec();
       var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(parts,{type:type});end();
       if(dur<4||!blob.size){toast('Too short. Record the whole area again.');return}
-      if(!snaps.length){toast('No sharp stills were taken. Record again and hold still on each shelf for 1 second.');return}
+      if(!snaps.length){toast('No stills were saved. Record again and pan slowly over the items.');return}
       var src=snaps,pick4=src.length<=4?src.slice():[0,1,2,3].map(function(i){return src[Math.round(i*(src.length-1)/3)]});
       toast('Saving video…');
       thumbs(pick4,function(pick4){
@@ -431,17 +436,18 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
           if(sh===s0)vidBox(id);
           var row=document.querySelector('.item[data-id="'+id.replace(/"/g,'')+'"]');if(row&&sh===s0){row.classList.add('flash');setTimeout(function(){row.classList.remove('flash')},1500)}
           toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('⚠️ Could not save the video.')})};
-    rec.start(1000);seg=Date.now();go_.textContent=rec.pause?'⏸ Pause':'■ Stop';go_.classList.add('on');dn.hidden=!rec.pause;state('● Recording · unit 1','rec');steady=setInterval(sample,120);
+    rec.start(1000);seg=Date.now();go_.textContent=rec.pause?'⏸ Pause':'■ Stop';go_.classList.add('on');dn.hidden=!rec.pause;ov.querySelector('.vsnapbtn').hidden=false;state('● Recording','rec');steady=setInterval(sample,120);
     tick=setInterval(function(){var n=recSec();CAM=Date.now();tm.textContent=mmss(n)+' / '+mmss(VMAX);if(n>=VMAX&&rec.state!=='inactive'){toast('Time is up. The video was saved.');finish()}},250)}}
 function thumbs(a,cb){thumbsAt(640,0.6,a,cb)}
 function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
 /* "?" on a date-label question: a short how-to with an animation. */
 function showHelp(){if(document.querySelector('.hmodal'))return;var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
-  m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a date-label check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
-  '<ol class="hsteps"><li><b>Record one unit at a time.</b> Tap Start recording at the first cabinet, table or shelf. Show every item and its label.</li>'+
-  '<li><b>Hold still on each shelf.</b> Frame the whole shelf or section, close enough to read its labels, and hold still for 1 second. The screen flashes and the app saves a sharp, full-size still. One still can show many labels: you do not need one per label.</li><li><b>Pause between units.</b> Tap Pause to open doors or walk. Tap Resume at the next unit. Tap Done after the last one.</li>'+
-  '<li><b>Answer.</b> Yes = every item in every unit is labeled. No = something is not.</li>'+
-  '<li><b>If No:</b> tap every still that shows a problem (as many as you need), then write what was not labeled and where.</li></ol>'+
+  m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
+  '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, top to bottom, close enough to read the labels.</li>'+
+  '<li><b>Stills save as you go.</b> About one a second, only sharp ones (the screen flashes). Several per shelf is normal. Tap 📸 Snap to add one of any label you want to be sure of.</li>'+
+  '<li><b>Pause to move.</b> Tap Pause to open a door or move to the next spot. Tap Resume there. Tap Done at the end.</li>'+
+  '<li><b>Answer.</b> Yes = every item is labeled. No = something is not.</li>'+
+  '<li><b>If No:</b> tap every still that shows a problem (🔍 to zoom), then write what was not labeled and where.</li></ol>'+
   '<p class="hwhy">Why: a leader should be able to watch your video and stills and know the answer without seeing yours.</p></div>';
   document.body.appendChild(m);var x=m.querySelector('.hx');x.focus();
   function close(){m.remove();document.removeEventListener('keydown',esc_)}function esc_(e){if(e.key==='Escape')close()}
@@ -449,17 +455,17 @@ function showHelp(){if(document.querySelector('.hmodal'))return;var m=document.c
 $('sections').addEventListener('click',function(e){if(e.target.closest('button[data-help]'))showHelp()});
 var HELP_ANIM='<div class="hanim" aria-hidden="true"><svg viewBox="0 0 320 190" width="100%">'+
   '<g class="hs1"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f3efe9"/>'+
-  [0,1].map(function(u){var ux=18+u*154;return'<rect x="'+ux+'" y="48" width="134" height="96" rx="8" fill="none" stroke="#b9ab98" stroke-dasharray="4 3"/><text x="'+(ux+67)+'" y="158" text-anchor="middle" font-size="10.5" fill="#6b5f50">Unit '+(u+1)+'</text>'+
+  [0,1].map(function(u){var ux=18+u*154;return'<rect x="'+ux+'" y="48" width="134" height="96" rx="8" fill="none" stroke="#b9ab98"/>'+
     [0,1].map(function(r){var y=60+r*38;return'<rect x="'+(ux+6)+'" y="'+(y+28)+'" width="122" height="4" rx="1" fill="#b9ab98"/>'+[0,1,2].map(function(j){var x=ux+10+j*40;var miss=(u===1&&r===1&&j===1);return'<rect x="'+x+'" y="'+y+'" width="34" height="28" rx="3" fill="#ffffff" stroke="#c9bfb2"/>'+(miss?'':'<rect x="'+(x+5)+'" y="'+(y+8)+'" width="24" height="12" rx="2" fill="#fff6c8" stroke="#d6b84a"/>')}).join('')}).join('')}).join('')+
   '<g class="hph"><g class="hdim"><rect x="20" y="55" width="130" height="38" rx="6" fill="none" stroke="#1b2430" stroke-width="3.5"/><rect class="hfl" x="22" y="57" width="126" height="34" rx="4" fill="#ffffff" opacity="0"/></g></g>'+
-  '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">⏸ Paused: walk to the next unit</text>'+
-  [1,2,3,4].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">📸 '+n+'</text>'}).join('')+
-  '<text x="20" y="176" font-size="12.5" fill="#1b2430">One still per shelf. Pause between units.</text></g>'+
+  '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">⏸ Paused: moving</text>'+
+  [1,2,3,4,5,6,7,8].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">📸 '+n+'</text>'}).join('')+
+  '<text x="20" y="176" font-size="12.5" fill="#1b2430">Pan slowly. Stills save as you go.</text></g>'+
   '<g class="hs2"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f6f7f9"/>'+
   '<rect x="24" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="89" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#1f7a4d">Yes</text>'+
   '<rect class="hno" x="166" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="231" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#b3203a">No</text>'+
   [0,1,2,3].map(function(i){var x=24+i*70;return'<g class="hst hst'+i+'"><rect x="'+x+'" y="64" width="62" height="44" rx="6" fill="#e8e2d9" stroke="'+(i===3?'#b3203a':'#e8e2d9')+'" stroke-width="'+(i===3?3:1)+'" class="'+(i===3?'hpk':'')+'"/>'+[0,1,2].map(function(j){var bx=x+5+j*18;return'<rect x="'+bx+'" y="74" width="16" height="24" rx="2" fill="#fff"/>'+((i===3&&j===1)?'':'<rect x="'+(bx+2)+'" y="81" width="12" height="7" fill="#fff6c8" stroke="#d6b84a" stroke-width=".8"/>')}).join('')+'</g>'}).join('')+
-  '<rect x="24" y="120" width="272" height="34" rx="8" fill="#ffffff" stroke="#c9d0d8"/><g class="hnote"><text x="34" y="142" font-size="12.5" fill="#1b2430">Unit 2, bottom shelf, middle box: no date</text></g>'+
+  '<rect x="24" y="120" width="272" height="34" rx="8" fill="#ffffff" stroke="#c9d0d8"/><g class="hnote"><text x="34" y="142" font-size="12.5" fill="#1b2430">Right rack, bottom shelf, middle box: no date</text></g>'+
   '<text x="20" y="172" font-size="12.5" fill="#1b2430">No? Tap every still that shows it. Write what was missing.</text></g>'+
   '</svg></div>';
 function vidPending(s){return Object.keys(s.vd||{}).filter(function(k){var v=s.vd[k];return (!v.u||(v.sn&&!v.su))&&!v.lost&&s.a[k]&&s.a[k]!=='na'})}
