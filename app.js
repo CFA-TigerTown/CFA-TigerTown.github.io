@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v85';
+var APP_VER='tt-evals-v86';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -329,7 +329,7 @@ function renderItems(){var h='',T=sh.type;
 /* Date-label questions (SAFE AM/PM): 1) record the area, 2) Yes or No unlocks, 3) on No pick the still(s) that show it and write what was not labeled.
    Someone who only sees the video and stills should be able to tell Yes or No without the evaluator's answer. */
 function labItem(it,id,v){var has=!!(sh.vd&&sh.vd[id]),lock=!has&&!sh.submitted,q2=it[13]||'Is every item in the area labeled?',lk='Yes and No unlock after the video.'+(it[12]?' Nothing to check? Tap N/A.':'');
-  return'<div class="item lab '+v+'" data-id="'+esc(id)+'" data-lab="1" data-q2="'+esc(q2)+'" data-lk="'+esc(lk)+'"><div class="q">'+esc(qt(sh,it))+ssTag(it)+'<button type="button" class="qhelp" data-help="lab" aria-label="How to do this check">?</button></div>'+
+  return'<div class="item lab '+v+'" data-id="'+esc(id)+'" data-lab="1" data-q2="'+esc(q2)+'" data-lk="'+esc(lk)+'"><div class="q">'+esc(qt(sh,it))+ssTag(it)+'</div>'+
     '<div class="vid" data-vid="'+esc(id)+'">'+vidHtml(id)+'</div>'+
     '<div class="labstep"'+(sh.submitted?' hidden':'')+'><b>Step 2:</b> '+esc(lock?lk:q2)+'</div>'+
     '<div class="opts">'+[['y','Yes'],['n','No']].concat(it[12]||v==='na'?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'"'+(lock&&o[0]!=='na'?' disabled':'')+'>'+o[1]+'</button>'}).join('')+'</div>'+
@@ -358,10 +358,10 @@ function vprune(){vdbOpen(function(db){if(!db)return;try{var c=db.transaction('v
 function vidMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return'';for(var i=0;i<c.length;i++){try{if(MediaRecorder.isTypeSupported(c[i]))return c[i]}catch(e){}}return''}
 function mmss(n){n=Math.round(n||0);return Math.floor(n/60)+':'+('0'+n%60).slice(-2)}
 function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v');
-  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> Record the whole area. Pan slowly over every item. Pause when you open a door or move.</div><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button>';
+  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> Record every product or area specified by the question. Pan slowly over every item. Press the <b>Snap</b> button to log a non-compliant still image. Press the <b>Pause</b> button to avoid recording irrelevant things, like opening or closing doors or walking to the next thaw cabinet. Press <b>Resume</b> when you are ready to record again.</div><div class="recrow"><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button><button type="button" class="qhelp" data-help="lab" aria-label="How to do this check">?</button></div>';
   return(st.length?'<div class="vstill">'+st.map(function(u){return'<img src="'+u+'" alt="Still from video">'}).join('')+'</div>':'')+
     '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.sn?' · '+v.sn+' sharp still'+(v.sn===1?'':'s'):'')+(v.u&&(!v.sn||v.su)?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
-    (sh.submitted?'':'<button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button>')}
+    (sh.submitted?'':'<div class="recrow"><button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button><button type="button" class="qhelp" data-help="lab" aria-label="How to do this check">?</button></div>')}
 function pickHtml(id){if(sh.a[id]!=='n')return'';
   if(sh.submitted)return pics(sh,id).length?'<div class="vok">Still picked for this No: '+pics(sh,id).length+'</div>':'';
   if(!(sh.vd&&sh.vd[id]))return'';
@@ -393,7 +393,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   unzoom();
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
-  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Slow down for a moment on each shelf: a still saves each time. Tap Pause to open a door or move to the next spot.</div>'+
+  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Slow down for a moment on each shelf: a still saves each time. Tap Snap to log anything not compliant. Tap Pause for doors or walking.</div>'+
     '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
@@ -449,7 +449,7 @@ function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);r
 function showHelp(){if(document.querySelector('.hmodal'))return;unzoom();var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
   '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, top to bottom, close enough to read the labels.</li>'+
-  '<li><b>Slow down on each shelf.</b> When you slow down for a moment, the screen flashes and a still saves. Normal hand shake is fine. 2 or 3 per shelf is normal. Tap 📸 Snap to add one of any label you want to be sure of.</li>'+
+  '<li><b>Slow down on each shelf.</b> When you slow down for a moment, the screen flashes and a still saves. Normal hand shake is fine. 2 or 3 per shelf is normal. Tap 📸 Snap to log a still of anything not compliant.</li>'+
   '<li><b>Pause to move.</b> Tap Pause to open a door or move to the next spot. Tap Resume there. Tap Done at the end.</li>'+
   '<li><b>Answer.</b> Yes = every item is labeled. No = something is not.</li>'+
   '<li><b>If No:</b> tap every still that shows a problem (🔍 to zoom), then write what was not labeled and where.</li></ol>'+
