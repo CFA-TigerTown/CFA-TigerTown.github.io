@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v74';
+var APP_VER='tt-evals-v75';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -203,7 +203,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
   return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),ph:str(d.ph,20),vt:str(d.vt,20),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),vd:vdo(d.vd),vpend:d.vpend?1:0,pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,t0:+d.t0||0,created:+d.created||0,updated:+d.updated||0}}
-function vdo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=obj(o[k]);if(!+v.t)return;r[k]={t:+v.t,ext:v.ext==='webm'?'webm':'mp4',sz:+v.sz||0,dur:+v.dur||0,u:str(v.u,300),sn:+v.sn||0,su:str(v.su,300),lost:v.lost?1:0}});return r}
+function vdo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=obj(o[k]);if(!+v.t)return;r[k]={t:+v.t,ext:v.ext==='webm'?'webm':'mp4',sz:+v.sz||0,dur:+v.dur||0,u:str(v.u,300),sn:+v.sn||0,su:str(v.su,300),pick:(Array.isArray(v.pick)?v.pick.filter(function(n){return n>=0&&n<60}).slice(0,12):[]),lost:v.lost?1:0}});return r}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 var MAXPH=12;
 function pho(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var a=(Array.isArray(o[k])?o[k]:[o[k]]).filter(function(v){return typeof v==='string'&&v.indexOf('data:image/jpeg')===0&&v.length<700000}).slice(0,MAXPH);if(a.length)r[k]=a});return r}
@@ -321,10 +321,10 @@ function renderItems(){var h='',T=sh.type;
       '<div class="opts">'+[['y','Yes'],['n','No']].concat((T==='shop'||((T==='am'||T==='pm')&&it[6]&&it[9])||(NO_NA[T]||[]).indexOf(it[0])>-1)&&v!=='na'?[]:[['na','N/A']]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
-      (EV(T).photo&&!it[7]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
+      (EV(T).photo&&!it[7]&&!it[11]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
       (it[11]?'<div class="vid"'+(v==='y'||v==='n'?'':' hidden')+' data-vid="'+esc(id)+'">'+vidHtml(id)+'</div>':'')+
       '<div class="note"'+(v==='n'||sh.n[id]||needNote(it)?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':needNote(it)?'Write it here (item and temp or reading)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
-  $('sections').innerHTML=h;scores()}
+  $('sections').innerHTML=h;scores();document.querySelectorAll('.vpick').forEach(function(x){vpFill(x.dataset.vp)})}
 function photoHtml(id){var a=pics(sh,id),inp='<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden>';
   if(!a.length)return'<label class="pbtn">📷 Add photo (required)'+inp+'</label>';
   return'<div class="pgrid">'+a.map(function(u,i){return'<div class="pcell"><img src="'+u+'" alt="Photo '+(i+1)+'"><button class="plain" data-pdel="'+esc(id)+'" data-pi="'+i+'">Remove</button></div>'}).join('')+'</div>'+
@@ -349,7 +349,17 @@ function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v');
   if(!v)return'<button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button><small class="vtipline">Go slow. Stop 1 second on each label, about 1 foot away.</small>';
   return(st.length?'<div class="vstill">'+st.map(function(u){return'<img src="'+u+'" alt="Still from video">'}).join('')+'</div>':'')+
     '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.sn?' · '+v.sn+' sharp still'+(v.sn===1?'':'s'):'')+(v.u&&(!v.sn||v.su)?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
+    (sh.a[id]==='n'&&!sh.submitted?'<div class="vpick" data-vp="'+esc(id)+'"><b>Tap the still that shows what is not compliant (required).</b> You can pick more than one.<div class="vpgrid">Loading stills…</div></div>':'')+
+    (sh.a[id]==='n'&&sh.submitted&&pics(sh,id).length?'<div class="vok">Still picked for this No: '+pics(sh,id).length+'</div>':'')+
     (sh.submitted?'':'<button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button>')}
+function vidBox(id){var box=document.querySelector('.vid[data-vid="'+id.replace(/"/g,'')+'"]');if(!box)return;box.innerHTML=vidHtml(id);vpFill(id)}
+function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(/"/g,'')+'"] .vpgrid');if(!el)return;var s0=sh;
+  vget(s0.id+'|'+id,function(o){if(sh!==s0||!el.isConnected)return;var sn=(o&&o.sn)||[];if(!sn.length){el.textContent='The stills are not on this device. Tap Record again.';return}
+    var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){return'<button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+u+'" alt=""><span>'+(i+1)+'</span></button>'}).join('')})}
+function vpToggle(id,i){if(sh.submitted)return;var s0=sh,v=s0.vd&&s0.vd[id];if(!v)return;vget(s0.id+'|'+id,function(o){var u=o&&o.sn&&o.sn[i];if(!u||sh!==s0)return;
+  var pk=(v.pick||[]).slice(),at=pk.indexOf(i);if(at>=0){pk.splice(at,1);apply()}else{if(pk.length>=MAXPH){toast(MAXPH+' stills is the most.');return}pk.push(i);apply()}
+  function apply(){var src=pk.map(function(k){return o.sn[k]}).filter(Boolean);thumbs960(src,function(a){v.pick=pk;if(a.length)s0.p[id]=a;else delete s0.p[id];touch();vidBox(id);if(at<0)toast('Still '+(i+1)+' added to this No.')})}})}
+function thumbs960(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,960/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.7));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
 function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
@@ -378,10 +388,10 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
       thumbs(pick4,function(pick4){
       (blob.arrayBuffer?blob.arrayBuffer():new Response(blob).arrayBuffer()).then(function(ab){
         vput(s0.id+'|'+id,{b:ab,type:type,sn:snaps},function(ok){if(!ok){toast('⚠️ Could not save the video. This device may be out of space.');return}
-          s0.vd=s0.vd||{};s0.vd[id]={t:Date.now(),ext:type.indexOf('webm')>=0?'webm':'mp4',sz:blob.size,dur:Math.round(dur),u:'',sn:snaps.length,su:'',lost:0};
+          s0.vd=s0.vd||{};s0.vd[id]={t:Date.now(),ext:type.indexOf('webm')>=0?'webm':'mp4',sz:blob.size,dur:Math.round(dur),u:'',sn:snaps.length,su:'',pick:[],lost:0};delete s0.p[id];
           if(pick4.length)s0.p[id+'#v']=pick4;else delete s0.p[id+'#v'];
           if(sh===s0)touch();else{s0.updated=Date.now();L.dirty[s0.id]=1;lsave()}
-          var box=document.querySelector('.vid[data-vid="'+id.replace(/"/g,'')+'"]');if(box&&sh===s0)box.innerHTML=vidHtml(id);
+          if(sh===s0)vidBox(id);
           var row=document.querySelector('.item[data-id="'+id.replace(/"/g,'')+'"]');if(row&&sh===s0){row.classList.add('flash');setTimeout(function(){row.classList.remove('flash')},1500)}
           toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('⚠️ Could not save the video.')})};
     rec.start(1000);t0=Date.now();go_.textContent='■ Stop';go_.classList.add('on');steady=setInterval(sample,120);
@@ -431,10 +441,10 @@ $('f_vt').addEventListener('change',function(){if(sh.submitted){this.value=sh.vt
 $('f_inperson').addEventListener('change',function(){if(sh.submitted){this.checked=!!sh.inperson;touch();return}sh.inperson=this.checked?1:0;$('inprow').classList.remove('need');touch()});
 $('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b||sh.submitted)return;
   var row=b.closest('.item'),id=row.dataset.id,v=b.dataset.v;if(sh.a[id]===v)v='';
-  var pend=photoPending(id);if(pend){var pr=document.querySelector('.item[data-id="'+pend.id+'"]');if(pr){pr.scrollIntoView({block:'center'});var pb=pr.querySelector(pend.vid?'.vid .pbtn':'.photo .pbtn');if(pb)pb.classList.add('need')}toast((pend.vid?'Record the video first: ':'Take the photo first: ')+shortQ(pend.it));return}
+  var pend=photoPending(id);if(pend){var pr=document.querySelector('.item[data-id="'+pend.id+'"]');if(pr){pr.scrollIntoView({block:'center'});var pb=pr.querySelector(pend.vid?'.vid .pbtn':pend.pick?'.vpick':'.photo .pbtn');if(pb)pb.classList.add('need')}toast((pend.vid?'Record the video first: ':pend.pick?'Tap the still that shows the problem: ':'Take the photo first: ')+shortQ(pend.it));return}
   if(v)sh.a[id]=v;else delete sh.a[id];if(v&&!sh.t0)sh.t0=Date.now();touch();
   row.className='item '+v;row.querySelectorAll('.opts button').forEach(function(x){x.classList.toggle('on',x.dataset.v===v)});
-  row.querySelector('.hint').hidden=v!=='n';var ph=row.querySelector('.photo'),fl=row.querySelector('.fx');if(ph)ph.hidden=!(v==='n'||(v==='y'&&row.dataset.ap));if(fl)fl.hidden=v!=='n';var vb=row.querySelector('.vid');if(vb)vb.hidden=!(v==='y'||v==='n');row.querySelector('.note').hidden=!(v==='n'||sh.n[id]||row.dataset.nt);scores()});
+  row.querySelector('.hint').hidden=v!=='n';var ph=row.querySelector('.photo'),fl=row.querySelector('.fx');if(ph)ph.hidden=!(v==='n'||(v==='y'&&row.dataset.ap));if(fl)fl.hidden=v!=='n';var vb=row.querySelector('.vid');if(vb){vb.hidden=!(v==='y'||v==='n');vidBox(id)}row.querySelector('.note').hidden=!(v==='n'||sh.n[id]||row.dataset.nt);scores()});
 $('sections').addEventListener('input',function(e){var id=e.target.dataset.note;if(!id)return;if(e.target.value)sh.n[id]=e.target.value;else delete sh.n[id];touch()});
 $('sections').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.fx){if(sh.submitted){t.checked=!!sh.fx[t.dataset.fx];touch();return}if(t.checked)sh.fx[t.dataset.fx]=1;else delete sh.fx[t.dataset.fx];touch();return}
@@ -448,6 +458,7 @@ $('sections').addEventListener('change',function(e){var t=e.target;
 /* While the camera is open, don't redraw the questions (a redraw can drop or misplace the photo when the camera closes). */
 var CAM=null;$('sections').addEventListener('click',function(e){var l=e.target.closest('label.pbtn');if(l){CAM=Date.now()}},true);
 $('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-rec]');if(!b||sh.submitted)return;recVideo(b.dataset.rec)});
+$('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-vpi]');if(!b||sh.submitted)return;var w=b.closest('.vpick');if(w)vpToggle(w.dataset.vp,+b.dataset.vpi)});
 $('sections').addEventListener('click',function(e){var b=e.target.closest('button[data-pdel]');if(!b||sh.submitted)return;var id=b.dataset.pdel,a=pics(sh,id).slice();a.splice(+b.dataset.pi||0,1);if(a.length)sh.p[id]=a;else delete sh.p[id];touch();var box=b.closest('.photo');if(box)box.innerHTML=photoHtml(id)});
 $('sum').onclick=function(){var o=$('out'),t=summary(sh),b=this;o.value=t;o.hidden=false;
   try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied ✓';setTimeout(function(){b.textContent='Copy summary'},2000)},function(){o.focus();o.select()})}catch(e){o.focus();o.select()}};
@@ -687,13 +698,13 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
 function pdfSheet(s){var doc=newDoc();if(!doc)return;var e=EV(s.type);var y=pdfHeader(doc,e.t+' Evaluation',fmtDate(s.date)+' - '+s.part);sheetBody(doc,s,y);pdfFooter(doc);
   deliver(doc.output('blob'),slug(e.short)+'_'+(e.person?slug(s.member)+'_':'')+(s.date||today())+'.pdf')}
 /* SAFE checks: a question that needs a photo must have it before any other question is answered. */
-function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;allItems(sh.type).forEach(function(x){if(hit||x.id===except||!shownItem(sh,x.it))return;var v=sh.a[x.id];if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length)hit=x;else if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id]))hit={id:x.id,it:x.it,vid:1}});return hit}
+function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;allItems(sh.type).forEach(function(x){if(hit||x.id===except||!shownItem(sh,x.it))return;var v=sh.a[x.id];if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id]))hit={id:x.id,it:x.it,vid:1};else if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length)hit=x.it[11]?{id:x.id,it:x.it,pick:1}:x});return hit}
 function shortQ(it){var t=qt(sh,it);return t.length>70?t.slice(0,67)+'…':t}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
-  var open_=null,nophoto=null,novid=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length&&!nophoto)nophoto=x;if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id])&&!novid)novid=x});
+  var open_=null,nophoto=null,novid=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length&&!nophoto&&!(x.it[11]&&!(sh.vd&&sh.vd[x.id])))nophoto=x;if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id])&&!novid)novid=x});
   if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+shortQ(open_.it)}
-  if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector('.pbtn');if(pb)pb.classList.add('need')}return'Take a photo for every No and for every facility or equipment check. Missing: '+shortQ(nophoto.it)}
+  if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector(nophoto.it[11]?'.vpick':'.pbtn');if(pb)pb.classList.add('need')}return nophoto.it[11]?'Tap the still that shows what is not compliant: '+shortQ(nophoto.it):'Take a photo for every No and for every facility or equipment check. Missing: '+shortQ(nophoto.it)}
   if(novid){var r3=document.querySelector('.item[data-id="'+novid.id+'"]');if(r3){r3.scrollIntoView({block:'center'});var vb3=r3.querySelector('.vid .pbtn');if(vb3)vb3.classList.add('need')}return'Record a video for every date-label check. Missing: '+shortQ(novid.it)}
   return''}
 $('pdf1').onclick=function(){var b=this;if(!answered(sh)){toast('Answer at least one item first.');return}
