@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v84';
+var APP_VER='tt-evals-v85';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -348,7 +348,7 @@ function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
 /* ===== Videos (SAFE AM/PM date-label checks) =====
    Recorded in the app at 1080p, kept on this device (IndexedDB) until uploaded to Google Drive in 4 MB pieces.
    4 of the sharp stills from each video are kept with the photos, so the PDF still shows the check after the video is deleted (60 days). */
-var VDB=null,VMAX=300,VCH=4194304,VGAP=800,VFORCE=2000,VSAME=5,VSNAPS=200,PICKMAX=30;
+var VDB=null,VMAX=300,VCH=4194304,VGAP=1200,VSTEADY=10,VNEW=12,VSNAPS=200,PICKMAX=30;
 function vdbOpen(cb){if(VDB){cb(VDB);return}if(!window.indexedDB){cb(null);return}try{var r=indexedDB.open('tt_videos',1);r.onupgradeneeded=function(){r.result.createObjectStore('v')};r.onsuccess=function(){VDB=r.result;cb(VDB)};r.onerror=function(){cb(null)};r.onblocked=function(){cb(null)}}catch(e){cb(null)}}
 function vput(k,o,cb){vdbOpen(function(db){if(!db){cb(false);return}try{var tx=db.transaction('v','readwrite');tx.objectStore('v').put(o,k);tx.oncomplete=function(){cb(true)};tx.onerror=tx.onabort=function(){cb(false)}}catch(e){cb(false)}})}
 function vget(k,cb){vdbOpen(function(db){if(!db){cb(null);return}try{var q=db.transaction('v','readonly').objectStore('v').get(k);q.onsuccess=function(){cb(q.result||null)};q.onerror=function(){cb(null)}}catch(e){cb(null)}})}
@@ -393,22 +393,22 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   unzoom();
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
-  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Stills save as you go. Tap Pause to open a door or move to the next spot.</div>'+
+  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Slow down for a moment on each shelf: a still saves each time. Tap Pause to open a door or move to the next spot.</div>'+
     '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
   var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),dn=ov.querySelector('.vdone'),tm=ov.querySelector('.vtime'),vst=ov.querySelector('.vstate'),stream=null,rec=null,parts=[],snaps=[],acc=0,seg=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
   function recSec(){return acc+(seg?(Date.now()-seg)/1000:0)}
   function state(t,c){vst.textContent=t;vst.className='vstate '+c;ov.classList.toggle('paused',c==='pause')}
-  /* Auto stills while recording: about one a second as the camera pans, picking frames that are sharp (not motion-blurred) and
-     skipping views that look the same as the last still. Tap Snap for an extra one. */
-  var SW=96,SH=54,sc=document.createElement('canvas');sc.width=SW;sc.height=SH;var sg=sc.getContext('2d'),lastG=null,hist=[],lastSnap=0;
-  function sample(){if(!rec||rec.state!=='recording'||snaps.length>=VSNAPS)return;try{sg.drawImage(vel,0,0,SW,SH);var d=sg.getImageData(0,0,SW,SH).data,n=SW*SH,g=new Uint8Array(n),i;for(i=0;i<n;i++)g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;
-    var sp=0;for(var y=1;y<SH;y++)for(var x=1;x<SW;x++){var k=y*SW+x;sp+=Math.abs(g[k]-g[k-1])+Math.abs(g[k]-g[k-SW])}sp/=n;
-    var now=Date.now();hist.push([now,sp]);while(hist.length&&now-hist[0][0]>1500)hist.shift();var mx=0;hist.forEach(function(q){if(q[1]>mx)mx=q[1]});
-    var df=255;if(lastG){df=0;for(i=0;i<n;i++)df+=Math.abs(g[i]-lastG[i]);df/=n}
-    var gap=now-lastSnap;if(gap<VGAP||df<VSAME)return;
-    if(sp>=mx*0.85||gap>=VFORCE){snap();lastSnap=now;lastG=g}}catch(e){}}
+  /* Auto stills: a still is saved when the camera slows down for a moment (about 1/3 second) on a view that is
+     different from the last still. "Slow" allows normal hand shake (VSTEADY); a phone on a desk is not needed.
+     At least VGAP ms between stills. Tap Snap for an extra one. */
+  var SW=96,SH=54,sc=document.createElement('canvas');sc.width=SW;sc.height=SH;var sg=sc.getContext('2d'),prevG=null,lastG=null,calm=0,lastSnap=0;
+  function sample(){if(!rec||rec.state!=='recording'||snaps.length>=VSNAPS)return;try{sg.drawImage(vel,0,0,SW,SH);var d=sg.getImageData(0,0,SW,SH).data,n=SW*SH,g=new Uint8Array(n),i,m=0,df=255;for(i=0;i<n;i++)g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;
+    if(prevG){for(i=0;i<n;i++)m+=Math.abs(g[i]-prevG[i]);m/=n}else m=99;prevG=g;
+    if(m<VSTEADY)calm++;else calm=0;
+    if(lastG){df=0;for(i=0;i<n;i++)df+=Math.abs(g[i]-lastG[i]);df/=n}
+    var now=Date.now();if(calm>=3&&df>=VNEW&&now-lastSnap>=VGAP){snap();lastSnap=now;lastG=g;calm=0}}catch(e){}}
   var snapBusy=0;function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);snapBusy++;ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180);
     c.toBlob(function(bl){snapBusy--;if(!bl)return;snaps.push(bl);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'')},'image/jpeg',0.8)}catch(e){}}
   function end(){done=true;clearInterval(tick);clearInterval(steady);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
@@ -449,7 +449,7 @@ function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);r
 function showHelp(){if(document.querySelector('.hmodal'))return;unzoom();var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
   '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, top to bottom, close enough to read the labels.</li>'+
-  '<li><b>Stills save as you go.</b> About one a second, only sharp ones (the screen flashes). Several per shelf is normal. Tap 📸 Snap to add one of any label you want to be sure of.</li>'+
+  '<li><b>Slow down on each shelf.</b> When you slow down for a moment, the screen flashes and a still saves. Normal hand shake is fine. 2 or 3 per shelf is normal. Tap 📸 Snap to add one of any label you want to be sure of.</li>'+
   '<li><b>Pause to move.</b> Tap Pause to open a door or move to the next spot. Tap Resume there. Tap Done at the end.</li>'+
   '<li><b>Answer.</b> Yes = every item is labeled. No = something is not.</li>'+
   '<li><b>If No:</b> tap every still that shows a problem (🔍 to zoom), then write what was not labeled and where.</li></ol>'+
@@ -465,7 +465,7 @@ var HELP_ANIM='<div class="hanim" aria-hidden="true"><svg viewBox="0 0 320 190" 
   '<g class="hph"><g class="hdim"><rect x="20" y="55" width="130" height="38" rx="6" fill="none" stroke="#1b2430" stroke-width="3.5"/><rect class="hfl" x="22" y="57" width="126" height="34" rx="4" fill="#ffffff" opacity="0"/></g></g>'+
   '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">⏸ Paused: moving</text>'+
   [1,2,3,4,5,6,7,8].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">📸 '+n+'</text>'}).join('')+
-  '<text x="20" y="176" font-size="12.5" fill="#1b2430">Pan slowly. Stills save as you go.</text></g>'+
+  '<text x="20" y="176" font-size="12.5" fill="#1b2430">Slow down on each shelf to save a still.</text></g>'+
   '<g class="hs2"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f6f7f9"/>'+
   '<rect x="24" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="89" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#1f7a4d">Yes</text>'+
   '<rect class="hno" x="166" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="231" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#b3203a">No</text>'+
