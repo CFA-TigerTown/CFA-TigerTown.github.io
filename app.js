@@ -331,7 +331,7 @@ function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
   img.onerror=function(){URL.revokeObjectURL(url);cb('')};img.src=url}
 /* ===== Videos (SAFE AM/PM date-label checks) =====
    Recorded in the app at 1080p, kept on this device (IndexedDB) until uploaded to Google Drive in 4 MB pieces.
-   4 stills from each video are kept with the photos, so the PDF still shows the check after the video is deleted (60 days). */
+   4 of the sharp stills from each video are kept with the photos, so the PDF still shows the check after the video is deleted (60 days). */
 var VDB=null,VMAX=45,VCH=4194304,VSTEADY=4,VMOVE=9,VSNAPS=40;
 function vdbOpen(cb){if(VDB){cb(VDB);return}if(!window.indexedDB){cb(null);return}try{var r=indexedDB.open('tt_videos',1);r.onupgradeneeded=function(){r.result.createObjectStore('v')};r.onsuccess=function(){VDB=r.result;cb(VDB)};r.onerror=function(){cb(null)};r.onblocked=function(){cb(null)}}catch(e){cb(null)}}
 function vput(k,o,cb){vdbOpen(function(db){if(!db){cb(false);return}try{var tx=db.transaction('v','readwrite');tx.objectStore('v').put(o,k);tx.oncomplete=function(){cb(true)};tx.onerror=tx.onabort=function(){cb(false)}}catch(e){cb(false)}})}
@@ -351,14 +351,13 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
   ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?shortQ(it0):'Video')+'</b><br>Go slow. Stop 1 second on each label, about 1 foot away.</div><div class="vsn">📸 0 sharp stills</div><div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
-  var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),tm=ov.querySelector('.vtime'),stream=null,rec=null,parts=[],stills=[],snaps=[],t0=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
+  var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),tm=ov.querySelector('.vtime'),stream=null,rec=null,parts=[],snaps=[],t0=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
   /* Auto-snap: when the camera is held still for about half a second (on a label), save one sharp full-size still. It must move again before the next one. */
   var sc=document.createElement('canvas');sc.width=64;sc.height=36;var sg=sc.getContext('2d'),prev=null,still=0,armed=true,lastSnap=0;
   function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);var u=c.toDataURL('image/jpeg',0.85);if(u.length>1400000)u=c.toDataURL('image/jpeg',0.7);snaps.push(u);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s');ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180)}catch(e){}}
   function sample(){if(!rec||rec.state!=='recording')return;try{sg.drawImage(vel,0,0,64,36);var d=sg.getImageData(0,0,64,36).data,n=64*36,g=new Uint8Array(n),sum=0;for(var i=0;i<n;i++){g[i]=(d[4*i]*3+d[4*i+1]*6+d[4*i+2])/10|0;if(prev)sum+=Math.abs(g[i]-prev[i])}
     if(prev){var m=sum/n;if(m<VSTEADY)still++;else{still=0;if(m>VMOVE)armed=true}if(armed&&still>=4&&Date.now()-lastSnap>900&&snaps.length<VSNAPS){snap();armed=false;lastSnap=Date.now()}}prev=g}catch(e){}}
   function end(){done=true;clearInterval(tick);clearInterval(steady);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
-  function grab(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var k=Math.min(1,640/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(vel,0,0,c.width,c.height);stills.push(c.toDataURL('image/jpeg',0.6))}catch(e){}}
   ov.querySelector('.vx').onclick=function(){if(rec&&rec.state==='recording'){done=true;try{rec.stop()}catch(e){}}end()};
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false}).then(function(st){
     if(done){st.getTracks().forEach(function(t){t.stop()});return}stream=st;vel.srcObject=st;var p=vel.play();if(p&&p['catch'])p['catch'](function(){});go_.disabled=false},
@@ -366,10 +365,11 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   go_.onclick=function(){if(rec){if(rec.state==='recording')rec.stop();return}
     try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:4500000}:{videoBitsPerSecond:4500000})}catch(e){try{rec=new MediaRecorder(stream)}catch(e2){end();toast('This device can’t record video in the app.');return}}
     rec.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
-    rec.onstop=function(){var dur=(Date.now()-t0)/1000;clearInterval(tick);clearInterval(steady);if(done){return}grab();
+    rec.onstop=function(){var dur=(Date.now()-t0)/1000;clearInterval(tick);clearInterval(steady);if(done){return}
       var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(parts,{type:type});end();
       if(dur<4||!blob.size){toast('Too short. Record the whole area again.');return}
-      var src=snaps.length?snaps:stills,pick4=src.length<=4?src.slice():[0,1,2,3].map(function(i){return src[Math.round(i*(src.length-1)/3)]});
+      if(!snaps.length){toast('No sharp stills were taken. Record again and stop 1 second on each label.');return}
+      var src=snaps,pick4=src.length<=4?src.slice():[0,1,2,3].map(function(i){return src[Math.round(i*(src.length-1)/3)]});
       toast('Saving video…');
       thumbs(pick4,function(pick4){
       (blob.arrayBuffer?blob.arrayBuffer():new Response(blob).arrayBuffer()).then(function(ab){
@@ -380,8 +380,8 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
           var box=document.querySelector('.vid[data-vid="'+id.replace(/"/g,'')+'"]');if(box&&sh===s0)box.innerHTML=vidHtml(id);
           var row=document.querySelector('.item[data-id="'+id.replace(/"/g,'')+'"]');if(row&&sh===s0){row.classList.add('flash');setTimeout(function(){row.classList.remove('flash')},1500)}
           toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('⚠️ Could not save the video.')})};
-    rec.start(1000);t0=Date.now();go_.textContent='■ Stop';go_.classList.add('on');setTimeout(grab,800);steady=setInterval(sample,120);
-    tick=setInterval(function(){var n=(Date.now()-t0)/1000;CAM=Date.now();tm.textContent=mmss(n)+' / '+mmss(VMAX);if(Math.floor(n)%5===0&&Math.floor(n)>0&&stills.length<Math.floor(n/5)+1)grab();if(n>=VMAX&&rec.state==='recording')rec.stop()},250)}}
+    rec.start(1000);t0=Date.now();go_.textContent='■ Stop';go_.classList.add('on');steady=setInterval(sample,120);
+    tick=setInterval(function(){var n=(Date.now()-t0)/1000;CAM=Date.now();tm.textContent=mmss(n)+' / '+mmss(VMAX);if(n>=VMAX&&rec.state==='recording')rec.stop()},250)}}
 function thumbs(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
 function vidPending(s){return Object.keys(s.vd||{}).filter(function(k){var v=s.vd[k];return (!v.u||(v.sn&&!v.su))&&!v.lost&&s.a[k]&&s.a[k]!=='na'})}
 var VUP=false;
