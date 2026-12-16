@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v76';
+var APP_VER='tt-evals-v77';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -365,7 +365,7 @@ function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v');
 function pickHtml(id){if(sh.a[id]!=='n')return'';
   if(sh.submitted)return pics(sh,id).length?'<div class="vok">Still picked for this No: '+pics(sh,id).length+'</div>':'';
   if(!(sh.vd&&sh.vd[id]))return'';
-  return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: Tap the still that shows what is not labeled (required).</b> You can pick more than one.<div class="vpgrid">Loading stills…</div></div>'}
+  return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: Tap every still that shows something not labeled.</b> Pick as many as you need (at least 1). Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
 function vidBox(id){var q=id.replace(/"/g,''),row=document.querySelector('.item[data-id="'+q+'"]'),box=document.querySelector('.vid[data-vid="'+q+'"]');if(!box)return;box.innerHTML=vidHtml(id);
   var pw=document.querySelector('.vpw[data-vpw="'+q+'"]');if(pw)pw.innerHTML=pickHtml(id);vpFill(id);
   if(row&&row.dataset.lab){var lock=!(sh.vd&&sh.vd[id])&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+(lock?'Yes and No unlock after the video.':'Is every item in the area labeled?');
@@ -375,7 +375,7 @@ function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(
     var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){return'<button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+u+'" alt=""><span>'+(i+1)+'</span></button>'}).join('')})}
 function vpToggle(id,i){if(sh.submitted)return;var s0=sh,v=s0.vd&&s0.vd[id];if(!v)return;vget(s0.id+'|'+id,function(o){var u=o&&o.sn&&o.sn[i];if(!u||sh!==s0)return;
   var pk=(v.pick||[]).slice(),at=pk.indexOf(i);if(at>=0){pk.splice(at,1);apply()}else{if(pk.length>=MAXPH){toast(MAXPH+' stills is the most.');return}pk.push(i);apply()}
-  function apply(){var src=pk.map(function(k){return o.sn[k]}).filter(Boolean);thumbs960(src,function(a){v.pick=pk;if(a.length)s0.p[id]=a;else delete s0.p[id];touch();vidBox(id);if(at<0)toast('Still '+(i+1)+' added to this No.')})}})}
+  function apply(){var src=pk.map(function(k){return o.sn[k]}).filter(Boolean);thumbs960(src,function(a){v.pick=pk;if(a.length)s0.p[id]=a;else delete s0.p[id];touch();vidBox(id);toast(at<0?'Still '+(i+1)+' picked ('+pk.length+' total).':'Still '+(i+1)+' unpicked.')})}})}
 function thumbs960(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,960/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.7));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
 function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).filter(function(x){return x.id===id})[0]||{}).it;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
@@ -420,7 +420,7 @@ function showHelp(){if(document.querySelector('.hmodal'))return;var m=document.c
   '<ol class="hsteps"><li><b>Record the whole area.</b> Tap Record video and walk slowly. Show every item and its label.</li>'+
   '<li><b>Stop on each label.</b> Hold the phone still about 1 foot away for 1 second. The screen flashes and the app saves a sharp still.</li>'+
   '<li><b>Answer.</b> Yes = every item is labeled. No = something is not.</li>'+
-  '<li><b>If No:</b> tap the still that shows the problem, then write what was not labeled and where.</li></ol>'+
+  '<li><b>If No:</b> tap every still that shows a problem (as many as you need), then write what was not labeled and where.</li></ol>'+
   '<p class="hwhy">Why: a leader should be able to watch your video and stills and know the answer without seeing yours.</p></div>';
   document.body.appendChild(m);var x=m.querySelector('.hx');x.focus();
   function close(){m.remove();document.removeEventListener('keydown',esc_)}function esc_(e){if(e.key==='Escape')close()}
