@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="TT Evals">
+<meta name="apple-mobile-web-app-title" content="Ops Portal">
 <meta name="theme-color" content="#1e4e8c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<title>TigerTown Evaluations</title>
+<title>Digital Operations Portal</title>
 <style>
 :root{--bg:#eef1f4;--card:#fff;--text:#1b2430;--muted:#64707e;--line:#d5dbe2;--ok:#1f7a4d;--okbg:#dff3e7;--bad:#b3203a;--badbg:#fbe3e8;--na:#56606c;--nabg:#e3e7ec;--accent:#1e4e8c;--accentfg:#fff;--barbg:#e5e9ee}
 @media (prefers-color-scheme:dark){:root{--bg:#12171d;--card:#1c232c;--text:#e8edf2;--muted:#95a1ae;--line:#323c48;--ok:#6fd3a0;--okbg:#17382a;--bad:#ff8aa0;--badbg:#44202a;--na:#b4bdc7;--nabg:#2b3440;--accent:#7fb2f0;--accentfg:#0c1a2b;--barbg:#2b3440}}
@@ -120,6 +120,7 @@ body.shop{--bg:#f8f4ee;--card:#fff;--text:#2a1d18;--muted:#6b5d55;--line:#eadfd3
 body.shop main{padding-top:0}
 body.shop h1,body.shop #subline{display:none}
 .ssbrand{display:none}
+.updbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:#fff4cc;color:#3d3000;border:1px solid #e6c84d;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:15px}.updbar button{margin-left:6px;padding:6px 12px;border-radius:8px;border:1px solid #b89a2a;background:#fff;color:#3d3000;font-weight:700}
 body.shop.onhome .ssbrand{display:block}
 .ssbrand{position:relative;overflow:hidden;background:#c8102e;color:#fff;margin:0 -14px 14px;padding:26px 22px 24px;border-radius:0 0 28px 28px}
 .ssbrand::after{content:"";position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:#fff;opacity:.08}
@@ -179,9 +180,10 @@ body.shop .item .note textarea{min-height:46px;font-size:15px}
 </head>
 <body>
 <main>
-<h1>TigerTown Evaluations</h1>
+<h1>Digital Operations Portal</h1>
 <p class="sub" id="subline">IPOS, Carry Out &amp; Facilities, Back of House, SAFE Daily AM/PM and Secret Shopper checks. Works offline and syncs to the shared sheet.</p>
 <header class="ssbrand"><div class="ss-eyebrow">Chick-fil-A TigerTown</div><div class="ss-title">Secret Shopper</div><div class="ss-sub">Your honest answers go straight to the store and help our team grow.</div></header>
+<div id="updbar" class="updbar" hidden><b>Update available.</b> Close the app and open it again to get it. <button id="updnow" type="button">Update now</button></div>
 <p class="status" id="status"></p>
 
 <div class="tabs" role="tablist" id="tabs">

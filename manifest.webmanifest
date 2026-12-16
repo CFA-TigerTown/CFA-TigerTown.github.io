@@ -1,7 +1,7 @@
 {
-  "name": "TigerTown Evaluations",
-  "short_name": "TT Evals",
-  "description": "IPOS, Carry Out & Facilities, and Back of House evaluations",
+  "name": "Digital Operations Portal",
+  "short_name": "Ops Portal",
+  "description": "Chick-fil-A TigerTown evaluations, SAFE checks and reports",
   "scope": "./",
   "display": "standalone",
   "background_color": "#eef1f4",

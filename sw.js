@@ -1,6 +1,6 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v73';
-var SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest',
+var VERSION = 'tt-evals-v74';
+var SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

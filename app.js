@@ -1,4 +1,4 @@
-/* TigerTown Evaluations app. Standards come from the October 2026 Smart Shop reports (2385848 Tue dinner, 2217851 Fri afternoon). */
+/* Digital Operations Portal (Secret Shoppers still see the TigerTown Evaluations name). Standards come from the October 2026 Smart Shop reports (2385848 Tue dinner, 2217851 Fri afternoon). */
 
 /* ===== Evaluations =====
    Each item: [id code, standard, scored (1) or unscored (0), what "No" means, Smart Shop miss ('Tue', 'Fri' or 'Tue & Fri')] */
@@ -177,7 +177,11 @@ var MENUS={lead:{evals:['ipos','co','boh','am','pm','mock','fac'],mgr:true,title
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
-var APP='TigerTown Evaluations';
+var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
+/* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
+var APP_VER='tt-evals-v74';
+/* Shoppers keep the old name: page title, home-screen name and app manifest. */
+function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
 function iid(type,it){return EV(type).pre+'|'+it[0]}
 function allItems(type){var a=[];EV(type).secs.forEach(function(x){x.items.forEach(function(it){a.push({sec:x,it:it,id:iid(type,it)})})});return a}
@@ -634,7 +638,7 @@ function pdfHeader(doc,title,sub){var W=doc.internal.pageSize.getWidth();doc.set
   doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(pdfText(title),40,36);
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(pdfText(sub),W-40,36,{align:'right'});doc.setTextColor(0);return 84}
 function pdfFooter(doc){var n=doc.internal.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
-  for(var i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor.apply(doc,C.muted);doc.text(pdfText(APP+' - exported '+new Date().toLocaleString('en-US')),40,H-24);doc.text('Page '+i+' of '+n,W-40,H-24,{align:'right'})}doc.setTextColor(0)}
+  for(var i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor.apply(doc,C.muted);doc.text(pdfText((L.role==='shop'?APP_SHOP:APP)+' - exported '+new Date().toLocaleString('en-US')),40,H-24);doc.text('Page '+i+' of '+n,W-40,H-24,{align:'right'})}doc.setTextColor(0)}
 function kv(doc,y,pairs){var x=40;doc.setFontSize(10);pairs.forEach(function(p){doc.setTextColor.apply(doc,C.muted);doc.setFont('helvetica','normal');doc.text(pdfText(p[0]),x,y);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.text(pdfText(p[1]||'-'),x,y+14);x+=p[2]||130});return y+34}
 function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.getWidth();
   var top=(e.person?[['Team member',s.member||'(no name)',170]]:[]).concat([['Evaluator',s.by||'-',130],['Date',dayName(s.date)+' '+fmtDate(s.date),150],['Day part',s.part+(s.vt?' ('+s.vt+')':''),s.vt?140:80]]);
@@ -723,12 +727,12 @@ $('x_pdf').onclick=function(){var E=filtered();if(!E.length)return;var doc=newDo
 
 /* ===== Backup ===== */
 $('b_save').onclick=function(){var data={app:'ipos-eval',version:2,exported:new Date().toISOString(),sheets:L.sheets};
-  deliver(new Blob([JSON.stringify(data)],{type:'application/json'}),'TigerTown-evals-backup_'+stamp()+'.json')};
+  deliver(new Blob([JSON.stringify(data)],{type:'application/json'}),'Ops-Portal-backup_'+stamp()+'.json')};
 $('b_load').onclick=function(){$('b_file').value='';$('b_file').click()};
 $('b_file').onchange=function(){var f=this.files&&this.files[0];if(!f)return;var rd=new FileReader();
   rd.onload=function(){try{var p=JSON.parse(rd.result),src=obj(p.sheets),added=0,updated=0;
       Object.keys(src).forEach(function(k){var s=norm(k,src[k]);if(!L.sheets[k]){L.sheets[k]=s;L.dirty[k]=1;added++}else if(L.sheets[k].updated<s.updated){L.sheets[k]=s;L.dirty[k]=1;updated++}});
-      lsave();queueSync();renderHome();renderMgr();setStatus();toast('Restored: '+added+' added, '+updated+' updated.')}catch(e){toast('That file is not a TigerTown backup.')}};
+      lsave();queueSync();renderHome();renderMgr();setStatus();toast('Restored: '+added+' added, '+updated+' updated.')}catch(e){toast('That file is not a '+APP+' backup.')}};
   rd.readAsText(f)};
 
 /* ===== Sync (Google Sheet via Apps Script) ===== */
@@ -785,7 +789,7 @@ setInterval(function(){if(!document.hidden&&Object.keys(L.dirty).length)push();i
 function go(v){if(v==='manager'&&!(MENU()&&MENU().mgr))v='home';view=v;var m=v==='manager';
   $('v_home').hidden=v!=='home';$('v_sheet').hidden=v!=='sheet';$('v_mgr').hidden=!m;
   $('t_eval').classList.toggle('on',!m);$('t_mgr').classList.toggle('on',m);
-  document.body.classList.toggle('shop',v==='sheet'?!!(sh&&sh.type==='shop'):(v==='home'&&L.role==='shop'));document.body.classList.toggle('onhome',v==='home');
+  document.body.classList.toggle('shop',v==='sheet'?!!(sh&&sh.type==='shop'):(v==='home'&&L.role==='shop'));document.body.classList.toggle('onhome',v==='home');brand();
   if(v==='home')renderHome();
   if(v==='sheet'&&!sh){go('home');return}
   if(m){var open_=!!L.mpw;$('mgrlock').hidden=open_;$('mgrbody').hidden=!open_;if(!open_){$('mp_err').textContent='';setTimeout(function(){$('mp_in').focus()},50)}else{pull();$('keycard').hidden=syncOn();renderMgr()}}
@@ -807,3 +811,8 @@ function deepLinks(){if(PEND_OPEN&&L.sheets[PEND_OPEN]){var id=PEND_OPEN;PEND_OP
 deepLinks();
 setStatus();pull();push();setTimeout(function(){vprune();vupload()},3000);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
+/* Update notice: compare the version this screen is running with the newest sw.js on the site. */
+var UPD_AT=0;function checkUpdate(){if(document.hidden||Date.now()-UPD_AT<60000)return;UPD_AT=Date.now();
+  fetch('sw.js?u='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=String(t).match(/tt-evals-v\d+/);if(m&&m[0]!==APP_VER)$('updbar').hidden=false}).catch(function(){})}
+$('updnow').onclick=function(){if(document.querySelector('.vrec')){toast('Finish the video first.');return}try{lsave()}catch(e){}location.reload()};
+document.addEventListener('visibilitychange',checkUpdate);setInterval(checkUpdate,5*60000);setTimeout(checkUpdate,5000);
