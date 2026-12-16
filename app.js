@@ -131,7 +131,7 @@ var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and fre
 var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'101.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
 var SD_SECS=[
 {k:'lab',t:'Labels and dating',items:[
-['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026',0,0,0,0,1]].concat(
+['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026',0,0,0,0,0,null,1,1,'Does every pan of cooling chicken have a label with the date and time?']].concat(
 SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': comprehensive check. Every prepared or opened food item has a date label.',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': comprehensive check, starting with {item}. Every prepared or opened food item has a date label.';r[10]=SD_OPT[r[0]]}r[11]=1;return r}))},
 {k:'clean',t:'Clean storage and floors',items:[
 ['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026'],
@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v78';
+var APP_VER='tt-evals-v79';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -328,11 +328,11 @@ function renderItems(){var h='',T=sh.type;
   $('sections').innerHTML=h;scores();document.querySelectorAll('.vpick').forEach(function(x){vpFill(x.dataset.vp)})}
 /* Date-label questions (SAFE AM/PM): 1) record the area, 2) Yes or No unlocks, 3) on No pick the still(s) that show it and write what was not labeled.
    Someone who only sees the video and stills should be able to tell Yes or No without the evaluator's answer. */
-function labItem(it,id,v){var has=!!(sh.vd&&sh.vd[id]),lock=!has&&!sh.submitted;
-  return'<div class="item lab '+v+'" data-id="'+esc(id)+'" data-lab="1"><div class="q">'+esc(qt(sh,it))+ssTag(it)+'<button type="button" class="qhelp" data-help="lab" aria-label="How to do this check">?</button></div>'+
+function labItem(it,id,v){var has=!!(sh.vd&&sh.vd[id]),lock=!has&&!sh.submitted,q2=it[13]||'Is every item in the area labeled?',lk='Yes and No unlock after the video.'+(it[12]?' Nothing to check? Tap N/A.':'');
+  return'<div class="item lab '+v+'" data-id="'+esc(id)+'" data-lab="1" data-q2="'+esc(q2)+'" data-lk="'+esc(lk)+'"><div class="q">'+esc(qt(sh,it))+ssTag(it)+'<button type="button" class="qhelp" data-help="lab" aria-label="How to do this check">?</button></div>'+
     '<div class="vid" data-vid="'+esc(id)+'">'+vidHtml(id)+'</div>'+
-    '<div class="labstep"'+(sh.submitted?' hidden':'')+'><b>Step 2:</b> '+(lock?'Yes and No unlock after the video.':'Is every item in the area labeled?')+'</div>'+
-    '<div class="opts">'+[['y','Yes'],['n','No']].concat(v==='na'?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'"'+(lock?' disabled':'')+'>'+o[1]+'</button>'}).join('')+'</div>'+
+    '<div class="labstep"'+(sh.submitted?' hidden':'')+'><b>Step 2:</b> '+esc(lock?lk:q2)+'</div>'+
+    '<div class="opts">'+[['y','Yes'],['n','No']].concat(it[12]||v==='na'?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'"'+(lock&&o[0]!=='na'?' disabled':'')+'>'+o[1]+'</button>'}).join('')+'</div>'+
     '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
     (it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
     '<div class="vpw" data-vpw="'+esc(id)+'">'+pickHtml(id)+'</div>'+
@@ -368,7 +368,7 @@ function pickHtml(id){if(sh.a[id]!=='n')return'';
   return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: Tap every still that shows something not labeled.</b> Pick as many as you need (at least 1). Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
 function vidBox(id){var q=id.replace(/"/g,''),row=document.querySelector('.item[data-id="'+q+'"]'),box=document.querySelector('.vid[data-vid="'+q+'"]');if(!box)return;box.innerHTML=vidHtml(id);
   var pw=document.querySelector('.vpw[data-vpw="'+q+'"]');if(pw)pw.innerHTML=pickHtml(id);vpFill(id);
-  if(row&&row.dataset.lab){var lock=!(sh.vd&&sh.vd[id])&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+(lock?'Yes and No unlock after the video.':'Is every item in the area labeled?');
+  if(row&&row.dataset.lab){var lock=!(sh.vd&&sh.vd[id])&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock&&b.dataset.v!=='na'});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+esc(lock?row.dataset.lk:row.dataset.q2);
     var nt=row.querySelector('.note');if(nt){var v=sh.a[id];nt.hidden=!(v==='n'||sh.n[id]);var lb=nt.querySelector('.labnote');if(v==='n'&&!sh.submitted&&!lb)nt.insertAdjacentHTML('afterbegin','<b class="labnote">Step 4: Write what was not labeled (required).</b>');else if(v!=='n'&&lb)lb.remove()}}}
 function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(/"/g,'')+'"] .vpgrid');if(!el)return;var s0=sh;
   vget(s0.id+'|'+id,function(o){if(sh!==s0||!el.isConnected)return;var sn=(o&&o.sn)||[];if(!sn.length){el.textContent='The stills are not on this device. Tap Record again.';return}
