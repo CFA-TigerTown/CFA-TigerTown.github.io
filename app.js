@@ -269,7 +269,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v104';
+var APP_VER='tt-evals-v105';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -740,6 +740,8 @@ var REPORTS=[{f:'r/safe-q4.bin.0|r/safe-q4.bin.1|r/safe-q4.bin.2|r/safe-q4.bin.3
   {f:'r/safe-q3.bin',t:'SAFE Q3: Aug 26, 2026',n:'SAFE-Q3-2026-1882829.pdf'},
   {f:'r/safe-q2.bin',t:'SAFE Q2: Jun 15, 2026',n:'SAFE-Q2-2026-1356729.pdf'},
   {f:'r/safe-q1.bin',t:'SAFE Q1: Mar 24, 2026 (full report, every standard)',n:'SAFE-Q1-2026-719210-full.pdf'},
+  {f:'r/ss-2579749.bin.0|r/ss-2579749.bin.1|r/ss-2579749.bin.2',t:'Smart Shop: Wed lunch, Nov 2026',n:'Smart-Shop-2579749.pdf'},
+  {f:'r/ss-2514198.bin.0|r/ss-2514198.bin.1',t:'Smart Shop: Tue afternoon, Nov 2026',n:'Smart-Shop-2514198.pdf'},
   {f:'r/ss-2217851.bin',t:'Smart Shop: Fri afternoon, Oct 2026',n:'Smart-Shop-2217851.pdf'},
   {f:'r/ss-2385848.bin',t:'Smart Shop: Tue dinner, Oct 2026',n:'Smart-Shop-2385848.pdf'}];
 var REPURL='';
