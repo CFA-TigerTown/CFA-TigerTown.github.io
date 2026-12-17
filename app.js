@@ -126,9 +126,9 @@ boh:{t:'Back of House',short:'Back of House',d:'Food quality and packaging check
 };
 EVALS.shop={t:'Secret Shopper (Drive-thru)',short:'Secret Shopper',d:'Thank you for helping make our team better!',person:true,anon:true,locked:true,pre:'ss',secs:EVALS.ipos.secs.map(function(sec){return{k:sec.k,t:sec.t,items:sec.items.map(function(it){return it.slice(0,4)})}})}; /* no Smart Shop miss tags for shoppers */
 /* SAFE Daily AM (day shift checks behind night) and PM (night shift checks behind day). Same items, only ones missed on SAFE this year.
-   Every "No" shows an "I fixed this myself" box (not on Secret Shopper). Not required; reports say "Not fixed by evaluator" when left blank. Every "No" needs a photo. */
-function fxOn(T){return T!=='shop'}
-function fxTxt(s,id){if(!s||s.a[id]!=='n'||!fxOn(s.type))return '';return s.fx&&s.fx[id]?'Fixed by evaluator':'NOT fixed by evaluator'}
+   On SAFE evals (AM, PM, mock) every "No" shows an "I fixed this myself" box. Other evals: only items with flag [5]=1. Not required; reports say "Not fixed by evaluator" when left blank. Every "No" needs a photo. */
+function fxOn(T){return T==='am'||T==='pm'||T==='mock'}
+function fxTxt(s,id){if(!s||s.a[id]!=='n')return '';if(s.fx&&s.fx[id])return 'Fixed by evaluator';return fxOn(s.type)?'NOT fixed by evaluator':''}
 var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and freezer'],['5','Produce / salad prep'],['7','Boards / cook line / warming units'],['9','Front counter / drive-thru']];
 var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'101.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
 var SD_SECS=[
@@ -181,7 +181,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v93';
+var APP_VER='tt-evals-v94';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -323,7 +323,7 @@ function renderItems(){var h='',T=sh.type;
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div>'+
       '<div class="opts">'+[['y','Yes'],['n','No']].concat(v==='na'?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
-      (fxOn(sh.type)?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
+      (fxOn(sh.type)||it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
       (it[15]?slotsHtml(it,id,v):'')+(EV(T).photo&&!it[7]&&!it[11]&&!it[15]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
       (it[11]?'<div class="vid"'+(v==='y'||v==='n'?'':' hidden')+' data-vid="'+esc(id)+'">'+vidHtml(id)+'</div>':'')+
       '<div class="note"'+(v==='n'||sh.n[id]||needNote(it)?'':' hidden')+'><textarea placeholder="'+(T==='shop'?'Comment (optional)':needNote(it)?'Write it here (item and temp or reading)':'Notes (optional)')+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'})});
@@ -343,7 +343,7 @@ function labItem(it,id,v){var W=LABW[it[14]==='g'?'g':'lab'];var has=!!(sh.vd&&s
     '<div class="labstep"'+(sh.submitted?' hidden':'')+'><b>Step 2:</b> '+esc(lock?lk:q2)+'</div>'+
     '<div class="opts">'+[['y','Yes'],['n','No']].concat(v==='na'?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'"'+(lock&&o[0]!=='na'?' disabled':'')+'>'+o[1]+'</button>'}).join('')+'</div>'+
     '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
-    (fxOn(sh.type)?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
+    (fxOn(sh.type)||it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
     '<div class="vpw" data-vpw="'+esc(id)+'">'+pickHtml(id)+'</div>'+
     '<div class="note"'+(v==='n'||sh.n[id]?'':' hidden')+'>'+(v==='n'&&!sh.submitted?'<b class="labnote">'+esc(W.s4)+'</b>':'')+'<textarea placeholder="'+esc(W.ph)+'" data-note="'+esc(id)+'">'+esc(sh.n[id]||'')+'</textarea></div></div>'}
 /* Required photos of named spots, Yes or No, with an example picture to match. */
