@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v118';
+var APP_VER='tt-evals-v119';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -293,7 +293,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(A).forEach(function(k){if(A[k]==='y'||A[k]==='n'||A[k]==='na')a[k]=A[k]});
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
-  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),ph:str(d.ph,20),vt:str(d.vt,20),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),vd:vdo(d.vd),vpend:d.vpend?1:0,pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,t0:+d.t0||0,created:+d.created||0,updated:+d.updated||0}}
+  return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),ph:str(d.ph,20),vt:str(d.vt,20),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),vd:vdo(d.vd),vpend:d.vpend?1:0,av:str(d.av,30),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,t0:+d.t0||0,created:+d.created||0,updated:+d.updated||0}}
 function vdo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=obj(o[k]);if(!+v.t)return;r[k]={t:+v.t,ext:v.ext==='webm'?'webm':'mp4',sz:+v.sz||0,dur:+v.dur||0,u:str(v.u,300),sn:+v.sn||0,su:str(v.su,300),pick:(Array.isArray(v.pick)?v.pick.filter(function(n){return n>=0&&n<200}).slice(0,30):[]),lost:v.lost?1:0}});return r}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 var MAXPH=12;
@@ -324,7 +324,7 @@ function lsave(){var txt;try{txt=JSON.stringify(L,function(k,v){return PDB&&k===
 function pload(){pdbOpen(function(db){if(!db)return;var tx,got={};try{tx=db.transaction('p','readonly');var st=tx.objectStore('p'),c=st.openCursor();
   c.onsuccess=function(){var cur=c.result;if(cur){got[cur.key]=cur.value;cur['continue']()}else{PDB=db;var re=false;
     Object.keys(got).forEach(function(k){var x=L.sheets[k];if(x&&(!x.p||!Object.keys(x.p).length)){x.p=pho(got[k]);if(k===L.cur)re=true}PSIG[k]=psig(x?x.p:null)===psig(pho(got[k]))?psig(pho(got[k])):''});
-    pruneOld();lsave();if(re&&view==='sheet'&&sh){sh=L.sheets[L.cur];try{renderItems()}catch(e){}}}};c.onerror=function(){}}catch(e){}})}
+    pruneOld();try{reopenOld()}catch(e){}lsave();if(re&&view==='sheet'&&sh){sh=L.sheets[L.cur];try{renderItems()}catch(e){}}}};c.onerror=function(){}}catch(e){}})}
 function setStatus(){try{if(view==='sheet'&&sh&&sh.submitted&&sh.type!=='shop')$('substate').innerHTML=$('substate').innerHTML.replace(/<br>.*$/,'<br>'+sentNote(sh))}catch(e){}var el=$('status'),n=Object.keys(L.sheets).filter(function(k){return answered(L.sheets[k])}).length;
   if(!storeOk){el.className='status warn';el.innerHTML='<b>Not saving</b> · this device could not save (storage full or blocked). Keep the app open until checks say Sent, then reopen it.';return}
   var tip=standalone()?'':' · tip: Share → Add to Home Screen';
@@ -675,7 +675,7 @@ $('submit').onclick=function(){var b=this;
   var r=score(sh),tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]&&shownItem(sh,it)){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   if(!subArmed){subArmed=true;b.textContent=(ans<tot?ans+' of '+tot+' answered. ':'')+(sh.txn.trim()?'':'No transaction #. ')+'Tap again to submit';if(!sh.txn.trim())$('f_txn').classList.add('need');setTimeout(function(){subArmed=false;b.textContent='Submit to store'},4000);return}
   subArmed=false;b.textContent='Submit to store';
-  sh.submitted=Date.now();sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();toast('Submitted. Thank you!')};
+  sh.submitted=Date.now();sh.av=APP_VER;sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();toast('Submitted. Thank you!')};
 function shopHtml(s){var e=EV(s.type),r=score(s),H=function(x){return esc(String(x==null?'':x))};
   var h='<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:24px}h1{background:#1e4e8c;color:#fff;font-size:18px;padding:12px 14px;margin:0 0 14px}'+
   'table{border-collapse:collapse;width:100%;font-size:11px}td,th{border:1px solid #ccd;padding:5px;vertical-align:top;text-align:left}th{background:#1e4e8c;color:#fff}.y{color:#1f7a4d;background:#dff3e7;font-weight:bold;text-align:center}.n{color:#b3203a;background:#fbe3e8;font-weight:bold;text-align:center}.c{text-align:center}.sec td{background:#e5e9ee;font-weight:bold}.kv td{border:none;padding:2px 14px 6px 0}.kv b{font-size:13px}</style></head><body>';
@@ -898,6 +898,10 @@ function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;all
   if(x.it[15]){var ms=(v==='y'||v==='n')?slotMissing(x.id,x.it):null;if(ms)hit={id:x.id,it:x.it,slot:ms};return}
   if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length)hit=x});return hit}
 function shortQ(it){var t=qt(sh,it);return t.length>70?t.slice(0,67)+'…':t}
+function reqMissing(s){var miss=false;allItems(s.type).forEach(function(x){if(miss||!shownItem(s,x.it))return;var v=s.a[x.id],it=x.it;if(v!=='y'&&v!=='n')return;
+  if(it[11]){if(!(s.vd&&s.vd[x.id]))miss=true;return}
+  if(it[15]){it[15].forEach(function(sl){if(!pics(s,x.id+'#'+sl[0]).length)miss=true});return}
+  if((v==='n'||(v==='y'&&it[9]))&&!it[7]&&!pics(s,x.id).length)miss=true});return miss}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
   var open_=null,nophoto=null,novid=null,nonote=null,noslot=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='y'||v==='n')&&x.it[15]&&!noslot){var ms=slotMissing(x.id,x.it);if(ms)noslot={id:x.id,it:x.it,slot:ms}}if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!x.it[15]&&!pics(sh,x.id).length&&!nophoto&&!(x.it[11]&&!(sh.vd&&sh.vd[x.id])))nophoto=x;if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id])&&!novid)novid=x;if(x.it[11]&&v==='n'&&!String(sh.n[x.id]||'').trim()&&!nonote)nonote=x});
@@ -909,10 +913,11 @@ function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   return''}
 $('pdf1').onclick=function(){var b=this;if(!answered(sh)){toast('Answer at least one item first.');return}
   if(sh.type==='shop'||sh.submitted){pdfSheet(sh);return}
+  if(UPD_NEED){forceUpdate();toast('Updating the app first. Your answers are saved.');return}
   var dp=dailyProblem();if(dp){toast(dp);return}
   var tot=0,ans=0;EV(sh.type).secs.forEach(function(x){x.items.forEach(function(it){if(it[2]&&shownItem(sh,it)){tot++;if(sh.a[iid(sh.type,it)])ans++}})});
   if(!subArmed){subArmed=true;b.textContent=(ans<tot?ans+' of '+tot+' answered. ':'')+'Tap again to submit';setTimeout(function(){if(subArmed&&!sh.submitted){subArmed=false;b.textContent='Submit'}},4000);return}
-  subArmed=false;sh.submitted=Date.now();sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();
+  subArmed=false;sh.submitted=Date.now();sh.av=APP_VER;sh.updated=sh.submitted;L.dirty[sh.id]=1;lsave();renderSubmit();setStatus();push();
   try{pdfSheet(sh)}catch(e){}toast('Submitted. This sheet is final.')};
 $('x_pdf').onclick=function(){var E=filtered();if(!E.length)return;var doc=newDoc();if(!doc)return;var t=mType(),e=EV(t),T=stats(t,E),H=doc.internal.pageSize.getHeight();
   var y=pdfHeader(doc,e.t+' Report',filterLabel());
@@ -967,7 +972,7 @@ function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=O
   var sent={};put.forEach(function(x){sent[x.id]=x.updated});
   var heads={};ORDER.forEach(function(t){heads[TABS[t]]=rowHead(t)});
   syncing=true;setStatus();
-  api('POST',{put:put,del:dels,heads:heads,head:rowHead('ipos'),spw:L.spw||''}).then(function(r){syncing=false;
+  api('POST',{put:put,del:dels,heads:heads,head:rowHead('ipos'),spw:L.spw||'',av:APP_VER}).then(function(r){syncing=false;
     if(!r||!r.ok){syncErr=r&&r.error||'error';setStatus();if(syncErr!=='bad_key')setTimeout(push,30000);return}
     syncErr='';(r.saved||[]).forEach(function(k){if(L.sheets[k]&&L.sheets[k].updated===sent[k])delete L.dirty[k]});(r.deleted||[]).forEach(function(k){delete L.dels[k]});
     if(r.mailed&&r.mailed.length)toast('Sent to the store.');Object.keys(r.pdfs||{}).forEach(function(k){if(L.sheets[k]&&r.pdfs[k])L.sheets[k].pdfu=String(r.pdfs[k])});
@@ -1009,7 +1014,7 @@ function gateView(v){if(L.role==='shop')return(v==='manager'||v==='training'||v=
   if(lv===1&&v!=='setups')return'setups';
   if(v==='admin'&&lv<4)return'home';
   return v}
-function authCheck(r){if(r&&r.error==='signed_out'&&empTok()){signOut(true,'You were signed out. Sign in again with your clock-in number.')}else if(r&&r.error==='no_access'){toast('Your access level can’t do that.')}return r}
+function authCheck(r){if(r&&r.error==='update_required'){forceUpdate();return r}if(r&&r.error==='signed_out'&&empTok()){signOut(true,'You were signed out. Sign in again with your clock-in number.')}else if(r&&r.error==='no_access'){toast('Your access level can’t do that.')}return r}
 function purgeLocal(){var lv=LV();if(L.role==='shop'||lv>=3)return;Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!s)return;if((lv<=1&&!L.mine[k])||(s.type==='shop'&&!L.mine[k])){delete L.sheets[k];delete L.dirty[k]}})}
 function whoBar(){var el=$('whobar');if(!el)return;var lv=LV();el.hidden=!lv;if(!lv)return;
   el.innerHTML='Signed in as <b>'+esc(L.me.name)+'</b> · '+esc(L.me.role||'')+' · <a href="#" id="signout">Sign out</a>';$('signout').onclick=function(e){e.preventDefault();signOut()}}
@@ -1068,7 +1073,17 @@ deepLinks();
 setStatus();pull();push();setTimeout(function(){vprune();vupload()},3000);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(function(){})}
 /* Update notice: compare the version this screen is running with the newest sw.js on the site. */
-var UPD_AT=0;function checkUpdate(){if(document.hidden||Date.now()-UPD_AT<60000)return;UPD_AT=Date.now();
-  fetch('sw.js?u='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=String(t).match(/tt-evals-v\d+/);if(m&&m[0]!==APP_VER)$('updbar').hidden=false}).catch(function(){})}
-$('updnow').onclick=function(){if(document.querySelector('.vrec')){toast('Finish the video first.');return}try{lsave()}catch(e){}location.reload()};
-document.addEventListener('visibilitychange',checkUpdate);setInterval(checkUpdate,5*60000);setTimeout(checkUpdate,5000);
+/* Forced updates. A newer version on the site reloads the app at once (answers and photos are saved on the device first).
+   It waits only while the camera or a video is open. The server also refuses saves from an old version ('update_required'). */
+var UPD_AT=0,UPD_NEED=false;function vnum(v){var m=String(v||'').match(/(\d+)$/);return m?+m[1]:0}
+function checkUpdate(force){if(!force&&Date.now()-UPD_AT<60000)return;UPD_AT=Date.now();
+  fetch('sw.js?u='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=String(t).match(/tt-evals-v\d+/);if(m&&vnum(m[0])>vnum(APP_VER))forceUpdate()}).catch(function(){})}
+window.forceUpdate=function(){UPD_NEED=true;if(document.querySelector('.vrec')||(CAM&&Date.now()-CAM<180000)){setTimeout(forceUpdate,15000);return}
+  try{lsave()}catch(e){}var ov=$('updbar');if(ov){ov.hidden=false;ov.innerHTML='<b>Updating the app…</b> Your answers and photos are saved.'}
+  var tried=0;try{tried=+sessionStorage.getItem('tt_upd_try')||0}catch(e){}if(Date.now()-tried<120000){if(ov){ov.hidden=false;ov.innerHTML='<b>Update available.</b> Close the app and open it again.'}return}
+  try{sessionStorage.setItem('tt_upd_try',String(Date.now()))}catch(e){}var go=function(){location.reload()};try{navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update().catch(function(){});setTimeout(go,800)},go)}catch(e){go()}};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate(true)});window.addEventListener('focus',function(){checkUpdate()});setInterval(checkUpdate,60000);setTimeout(function(){checkUpdate(true)},2000);
+/* A sheet submitted on an old version that never reached the server, and that is missing required photos or videos, is opened again to finish.
+   Runs after the photos load from IndexedDB (pload). */
+function reopenOld(){var n=0;Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!s||!s.submitted||s.av||!L.dirty[k]||!EV(s.type)||!EV(s.type).photo)return;if(reqMissing(s)){s.submitted=0;n++}});
+  if(n){lsave();setTimeout(function(){toast(n===1?'One SAFE check is missing required photos or videos. It was opened again: add them, then submit.':n+' SAFE checks are missing required photos or videos. They were opened again.')},1500)}}
