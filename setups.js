@@ -24,6 +24,10 @@ function dlabel(s){var a=String(s).split('-');if(a.length!==3)return s;var d=new
 function hm(m){m=((m%1440)+1440)%1440;var h=Math.floor(m/60),mm=m%60;return (h%12||12)+(mm?':'+String(mm).padStart(2,'0'):'')+(h<12?'a':'p')}
 function t2m(t){var m=String(t||'').match(/^(\d\d):(\d\d)$/);return m?+m[1]*60+ +m[2]:null}
 function tl(t){var m=t2m(t);return m==null?'':hm(m)}
+/* Time picker: a list in 30-minute steps (5:00 AM to 12:00 AM). Keeps an old odd time if a setup already has one. */
+function tsel(attr,val,blank){var o=blank?'<option value="">'+blank+'</option>':'',has=false;
+  for(var m=300;m<=1440;m+=30){var v=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(v===val)has=true;var hh=Math.floor(m/60)%24;o+='<option value="'+v+'"'+(v===val?' selected':'')+'>'+((hh%12)||12)+':'+String(m%60).padStart(2,'0')+(hh<12?' AM':' PM')+'</option>'}
+  if(val&&!has)o='<option value="'+val+'" selected>'+tl(val)+'</option>'+o;return'<select class="sutsel" '+attr+'>'+o+'</select>'}
 function rng(a,b){return a&&b?tl(a)+'–'+tl(b):''}
 function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3)}
 function NK(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim()}
@@ -75,7 +79,7 @@ window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1)return suMine(
     $('su_pwgo').onclick=function(){var pw=$('su_pw').value.trim(),btn=this;if(!pw)return;joinThen('mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(){pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(r){if(!(r&&r.ok&&r.mgr))return false;L.mpw=pw;lsave();suShow();return true})})};
     $('su_pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('su_pwgo').click()});return}
   if(!S.date)S.date=today();
-  if(S.pend)return doSync();
+  if(S.pend){if(window.LV&&LV()<3){S.pend=null;S.err='Only the admin and directors can sync the schedule.';}else return doSync()}
   render();if(!S.db||Date.now()-S.at>30000)load(!!S.db)};
 window.suBack=function(){if(S.view==='list')return false;if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to leave without saving.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}S.view='list';S.cur=null;S.sel=null;S.dirty=false;S.arm='';render();return true};
 
@@ -95,7 +99,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
     h+='<div class="card"><h3>Setups for '+H(dlabel(S.date))+'</h3>'+(list.length?'<div class="trlist">'+list.map(function(x){var n=0;x.pos.forEach(function(p){n+=p.people.length});
       return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
-  h+=syncCard();
+  if(window.LV&&LV()>=3)h+=syncCard();
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('su_retry',function(){load()});
@@ -133,7 +137,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
   '<label>Day<input type="date" id="sn_date" value="'+H(S.date)+'"></label>'+
   '<div class="sumode" role="group" aria-label="Side"><button data-side="foh" class="on">Front of house</button><button data-side="boh">Back of house</button></div>'+
   '<div id="sn_partw" hidden><div class="sumode" role="group" aria-label="Daypart"><button data-part="Breakfast" class="on">Breakfast</button><button data-part="After 10:30">After 10:30</button></div></div>'+
-  '<div class="row"><label>From<input type="time" id="sn_from" step="900"></label><label>To<input type="time" id="sn_to" step="900"></label></div>'+
+  '<div class="row"><label>From'+tsel('id="sn_from"','','Pick')+'</label><label>To'+tsel('id="sn_to"','','Pick')+'</label></div>'+
   '<p class="small" id="sn_err" style="color:var(--bad)"></p><div class="actions"><button class="primary" id="sn_go">Create setup</button></div></div>';
   box.innerHTML=h;var side='foh',part='Breakfast';
   box.querySelectorAll('[data-side]').forEach(function(b){b.onclick=function(){side=b.dataset.side;box.querySelectorAll('[data-side]').forEach(function(x){x.classList.toggle('on',x===b)});$('sn_partw').hidden=side!=='boh'}});
@@ -147,7 +151,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
 /* ---- editor ---- */
 function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">‹ Setups</button></div>';
-  h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From<input type="time" step="900" id="se_from" value="'+H(su.from)+'"></label><label>To<input type="time" step="900" id="se_to" value="'+H(su.to)+'"></label></div></div>';
+  h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
   /* pool */
   h+='<div class="card supool"><div class="trsecthead"><h3 style="margin:0">On the schedule</h3><label class="small suall"><input type="checkbox" id="se_all"'+(S.showAll?' checked':'')+'> Show everyone '+(su.side==='foh'?'FOH':'BOH')+' today</label></div>'+
     '<p class="small" style="margin:4px 0 8px">'+(sel?'Now tap <b>Place here</b> on a position.':'Tap a name, then tap <b>Place here</b> on a position. ⧉ makes a copy so a person can be placed twice.')+'</p><div class="suchips">';
@@ -159,12 +163,12 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;
   h+='<div class="supos">';su.pos.forEach(function(p,i){var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
     h+='<div class="card sucard'+(p.people.length?'':' sunone')+'"><div class="suhead"><b>'+H(p.name)+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
       '<span class="sutools"><button class="sumini" data-ptog="'+i+'" title="Position time">⏱</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
-      ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime"><input type="time" step="900" data-pf="'+i+'" value="'+H(p.from)+'" aria-label="Position from"><span class="small">to</span><input type="time" step="900" data-pt="'+i+'" value="'+H(p.to)+'" aria-label="Position to"></div>':'');
+      ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
       h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-sel="'+i+'.'+j+'"><b>'+H(x.n)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+'</button>'+
         (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time">⏱</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
-        (showT?'<div class="sutime"><input type="time" step="900" data-xf="'+i+'.'+j+'" value="'+H(x.from)+'" aria-label="From"><span class="small">to</span><input type="time" step="900" data-xt="'+i+'.'+j+'" value="'+H(x.to)+'" aria-label="To"></div>':'')+'</div>'+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
+        (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
     if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
     h+='</div>'});
   h+='</div>';
