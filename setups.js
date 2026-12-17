@@ -125,7 +125,7 @@ function bookmarklet(){var f=function(){var P='__PORTAL__';var box=document.quer
     tr.querySelectorAll('td.day-cell').forEach(function(c,i){if(i>6)return;c.querySelectorAll('div.shift[data-id]').forEach(function(s){var id=s.getAttribute('data-id');if(seen[id])return;
       var q=function(x){var e=s.querySelector(x);return e?e.textContent:''};var a=M(q('.inTime')),b=M(q('.outTime'));if(a==null||b==null)return;seen[id]=1;if(b<=a)b+=1440;var j=q('.job').trim(),sc=q('.schedule-title').trim();
       days[keys[i]].push({n:n,j:j+(sc?' ('+sc+')':''),s:a,e:b,sd:/BOH/i.test(j)?'boh':'foh'})})})})};
-  var w=window.open(P+'#setups','_blank');var y0=box.scrollTop,y=0,step=Math.max(200,box.clientHeight*0.7);
+  var w=window.open(P+'#setups','_blank');if(!w){alert('Pop-up blocked. Allow pop-ups for app.hotschedules.com, then click the bookmark again.');return}var y0=box.scrollTop,y=0,step=Math.max(200,box.clientHeight*0.7);
   var tick=function(){box.scrollTop=y;setTimeout(function(){grab();y+=step;if(y<=box.scrollHeight+step)tick();else{box.scrollTop=y0;send()}},180)};
   var sent=false,data=null,send=function(){var n=0;keys.forEach(function(k){n+=days[k].length});data={tt:'hs',week:keys[0],days:days,n:n};
     var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);};
