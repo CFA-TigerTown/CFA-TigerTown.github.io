@@ -22,6 +22,32 @@ ipos:{t:'IPOS (Drive-thru)',short:'IPOS',d:'Order taker standards. One team memb
 ['2.010.40','Order taker gives clear verbal direction on where to go or what happens next (for example: “Continue in this lane all the way around” or something like it)',1,'No clear verbal direction on where to go / what happens next','Tue'],
 ['2.010.21','Order taker offers a fond farewell',1,'No fond farewell','Tue']]}]},
 
+fc:{t:'Front Counter (Register)',short:'Front Counter',d:'Register order taker standards. One team member per sheet.',person:true,pre:'fc',secs:[
+{k:'fc',t:'Front counter register',items:[
+['2.01.2','At least one team member available to take orders in the queue at all times',0,'No team member available'],
+['2.01.31','Conversations between team members stop when the guest approaches the counter or queue',1,'Team members kept talking'],
+['2.010.20','Team member offers a warm welcome',1,'No warm welcome'],
+['2.010.2','Order taker makes eye contact with the guest',1,'No eye contact'],
+['2.010.3','Order taker shares a smile',1,'No smile'],
+['2.010.4','Order taker speaks with a friendly tone of voice',1,'Tone not friendly'],
+['2.03.2','Order taker asks for the guest’s choice of sauce(s)',1,'Did not proactively ask for sauce'],
+['2.03.3','Order taker confirms the order in its entirety',1,'Order not confirmed in full','Tue'],
+['Store','Order taker asks “May I have your name for the order, please?”',1,'Did not use that wording (note what was said, if anything)'],
+['2.010.35','Order taker uses guest’s name in a sentence',1,'Did not use guest’s name','Tue'],
+['2.010.5','Order taker says “My Pleasure” when thanked',1,'Other response or none','Tue & Fri'],
+['4.01.11','Guest receives a payment receipt',1,'No receipt'],
+['2.010.40','Order taker gives clear verbal direction on what happens next (for example: where to wait, “We’ll bring it right out to you,” or which pickup spot to use)',1,'No clear verbal direction on where to go / what happens next','Tue'],
+['2.010.21','Order taker offers a fond farewell',1,'No fond farewell'],
+['2.010.41','Positive impact with words (encourage, appreciate, compliment)',0,'None provided']]},
+{k:'fca',t:'Appearance',items:[
+['2.09.1','Silver (or embroidered) name tag visible on right chest',1,'Name tag not visible'],
+['2.09.8','Wearing a CFA TeamStyle polo',0,'Not in TeamStyle polo'],
+['2.09.2','Polo tucked in and TeamStyle belt worn (excluding team members who may be pregnant)',0,'Not tucked in or no belt'],
+['2.09.5','If present, outerwear is CFA TeamStyle',0,'Outerwear not TeamStyle'],
+['2.09.6','TeamStyle pants, skirt or shorts',0,'Not TeamStyle bottoms'],
+['2.09.4','Cleanly shaven, or facial hair short and neatly groomed (up to 1/2 inch)',0,'Facial hair not groomed'],
+['2.02.1','Black slip-resistant shoes',0,'Not wearing slip-resistant shoes']]}]},
+
 co:{t:'Carry Out & Facilities',short:'Carry Out & Facilities',d:'Front counter, dining room, restrooms and outside.',person:false,pre:'co',secs:[
 {k:'co',t:'Carry Out',items:[
 ['2.01.2','At least one team member available to take orders in the queue at all times',0,'No team member available'],
@@ -175,13 +201,13 @@ var SAFEIT=[];[EVALS.am,EVALS.pm,EVALS.mock,EVALS.fac].forEach(function(e){e.sec
 function ML(it){return SAFEIT.indexOf(it)>=0?'Missed on SAFE':'Missed on Smart Shop'}
 var ORDER=['ipos','co','boh','am','pm','mock','fac','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
-var MENUS={lead:{evals:['ipos','co','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
+var MENUS={lead:{evals:['ipos','fc','co','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v100';
+var APP_VER='tt-evals-v101';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -859,7 +885,7 @@ function queueSync(){if(!syncOn())return;clearTimeout(stimer);stimer=setTimeout(
 function api(method,body){
   if(method==='GET')return fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'k='+encodeURIComponent(L.key)+(L.mpw?'&mp='+encodeURIComponent(L.mpw):'')+'&t='+Date.now(),{cache:'no-store',redirect:'follow'}).then(function(r){return r.json()});
   body.k=L.key;return fetch(SYNC_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json()})}
-var TABS={ipos:'IPOS',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
+var TABS={ipos:'IPOS',fc:'Front Counter',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
   var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml){var po={};Object.keys(s.a).forEach(function(id){if(s.a[id]==='n'){var pa=pics(s,id);if(pa[0]&&pa[0].length<700000)po[id]=pa[0]}});if(Object.keys(po).length)o.photos=po}var vw=s.submitted&&EV(s.type).ml&&!s.pdfu&&vidPending(s).length;if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.vpend=vw?1:0;if(s.submitted&&EV(s.type).ml&&!s.pdfu&&!vw){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
