@@ -111,27 +111,11 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
 
 function syncCard(){return'<div class="card"><h3>Sync from HotSchedules</h3><ol class="small" style="margin:6px 0 10px;padding-left:20px;line-height:1.6">'+
   '<li>On a computer, drag this button to your bookmarks bar (one time): <a id="su_bm" class="btnlink" href="'+H(bookmarklet())+'">Sync to Portal</a></li>'+
-  '<li>Open HotSchedules → <b>Scheduling</b>, on the week you want.</li><li>Click the <b>Sync to Portal</b> bookmark. This page opens and saves that week’s shifts.</li></ol>'+
+  '<li>Open HotSchedules → <b>Scheduling</b>, on the week you want.</li><li>Click the <b>Sync to Portal</b> bookmark. Keep the tab on screen while it reads the week (about 15 seconds).</li><li>Check the count, then click <b>Send to Portal</b>. This page opens and saves the week.</li></ol>'+
   '<p class="small" style="margin:0">Sync again after schedule changes. Each sync replaces that week’s days.</p></div>'}
 
-/* The bookmark: runs on the HotSchedules week page. Scrolls the list so every row loads, reads each shift
-   (name, job, in/out), then opens the portal and hands the week over. Nothing is sent anywhere else. */
-function bookmarklet(){var f=function(){var P='__PORTAL__';var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
-  if(!box||!hm){alert('Open HotSchedules > Scheduling (week view) first.');return}
-  var w0=new Date(+hm[1],+hm[2]-1,+hm[3]),Y=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-  var M=function(t){var m=String(t).match(/(\d{1,2}):(\d\d)\s*([ap])/i);if(!m)return null;var h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return h*60+ +m[2]};
-  var seen={},days={},keys=[];for(var i=0;i<7;i++){var d=new Date(w0);d.setDate(d.getDate()+i);keys.push(Y(d));days[Y(d)]=[]}
-  var grab=function(){document.querySelectorAll('tr[data-schedule-id]').forEach(function(tr){var ne=tr.querySelector('.employee-name');if(!ne)return;var n=ne.textContent.trim();
-    tr.querySelectorAll('td.day-cell').forEach(function(c,i){if(i>6)return;c.querySelectorAll('div.shift[data-id]').forEach(function(s){var id=s.getAttribute('data-id');if(seen[id])return;
-      var q=function(x){var e=s.querySelector(x);return e?e.textContent:''};var a=M(q('.inTime')),b=M(q('.outTime'));if(a==null||b==null)return;seen[id]=1;if(b<=a)b+=1440;var j=q('.job').trim(),sc=q('.schedule-title').trim();
-      days[keys[i]].push({n:n,j:j+(sc?' ('+sc+')':''),s:a,e:b,sd:/BOH/i.test(j)?'boh':'foh'})})})})};
-  var w=window.open(P+'#setups','_blank');if(!w){alert('Pop-up blocked. Allow pop-ups for app.hotschedules.com, then click the bookmark again.');return}var y0=box.scrollTop,y=0,step=Math.max(200,box.clientHeight*0.7);
-  var tick=function(){box.scrollTop=y;setTimeout(function(){grab();y+=step;if(y<=box.scrollHeight+step)tick();else{box.scrollTop=y0;send()}},180)};
-  var sent=false,data=null,send=function(){var n=0;keys.forEach(function(k){n+=days[k].length});data={tt:'hs',week:keys[0],days:days,n:n};
-    var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);};
-    window.addEventListener('message',lis);setTimeout(function(){if(!sent)alert('The portal did not answer. Allow pop-ups for HotSchedules, then try again.')},30000)};
-  tick()};
-  return'javascript:'+encodeURIComponent('('+f.toString().replace('__PORTAL__',PORTAL).replace(/\n\s*/g,'')+')()')}
+/* The bookmark is a small loader for hs-sync.js (on this site), so fixes never need a new bookmark. */
+function bookmarklet(){return"javascript:(function(){var s=document.createElement('script');s.src='"+PORTAL+"hs-sync.js?'+Date.now();document.body.appendChild(s)})()"}
 
 /* Portal side of the hand-off: tell the bookmark we are ready, take the week, save it. */
 if(window.opener&&/#setups/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},HS_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
