@@ -196,5 +196,6 @@ function parseXlsx(buf){var z=new Uint8Array(buf),dv=new DataView(buf),files={},
 function renderLog(box){var lg=(TR.db&&TR.db.log)||[];box.innerHTML='<button class="back" type="button" id="tr_back">‹ All crew</button><div class="card"><h3>Activity</h3>'+(lg.length?'<div class="trlog">'+lg.slice(0,150).map(function(x){return'<div><span class="small">'+fmtD(x.t)+' '+new Date(x.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span> <b>'+H(x.by)+'</b> '+H(x.m)+'</div>'}).join('')+'</div>':'<p class="empty">No changes yet.</p>')+'</div>';
   $('tr_back').onclick=function(){TR.tool='';render()}}
 
+if(typeof view!=='undefined'&&view==='training')setTimeout(function(){trShow()},0);
 window.trBack=function(){if(TR.cur){closeProfile();return true}if(TR.tool){TR.tool='';render();return true}return false};
 })();
