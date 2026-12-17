@@ -19,9 +19,9 @@ function render(){renderCem();var box=$('opsrep');if(!box)return;var lv=window.L
   var R=(O.data&&O.data.reports)||[];
   if(!O.data)h+='<p class="small">'+(O.busy?'Loading reports…':'')+'</p>';
   else if(!R.length)h+='<p class="small">No reports synced from OpsHub yet.'+(lv>=3?' See “Sync from OpsHub” below.':'')+'</p>';
-  else{[['SAFE','EcoSure SAFE (food safety)'],['SMARTSHOP','Smart Shop (guest experience)']].forEach(function(g){var L2=R.filter(function(r){return r.prog===g[0]});if(!L2.length)return;
-      h+='<h4 class="repgrp">'+g[1]+'</h4><div class="opslist">'+L2.map(row).join('')+'</div>'});
-    h+='<p class="small" style="margin:8px 0 0">Synced '+H(new Date(O.data.at).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))+(O.data.by?' by '+H(O.data.by):'')+'. Older saved PDFs are below.</p>'}
+  else{var pg=window.REPK==='ss'?'SMARTSHOP':'SAFE',L2=R.filter(function(r){return r.prog===pg});
+      h+=L2.length?'<div class="opslist" style="margin-top:8px">'+L2.map(row).join('')+'</div>':'<p class="small">No '+(pg==='SAFE'?'EcoSure SAFE':'Smart Shop')+' reports synced yet.</p>';
+    h+='<p class="small" style="margin:8px 0 0">Synced '+H(new Date(O.data.at).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))+(O.data.by?' by '+H(O.data.by):'')+'.</p>'}
   if(lv>=3)h+='<details class="opssync"><summary>Sync from OpsHub</summary><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open OpsHub (<a href="'+OPS_ORIGIN+'/01445/food-safety-report/all-assessments" target="_blank" rel="noopener">Food Safety</a> or <a href="'+OPS_ORIGIN+'/01445/smart-shop" target="_blank" rel="noopener">Smart Shop</a>), signed in.</li><li>Tap your <b>Sync to Portal</b> bookmark (the same one as HotSchedules). It reads every EcoSure SAFE and Smart Shop report from the last 12 months.</li><li>Tap <b>Send to Portal</b>.</li></ol></details>';
   box.innerHTML=h;
   box.querySelectorAll('[data-ops]').forEach(function(b){b.onclick=function(){O.open=O.open===b.dataset.ops?'':b.dataset.ops;render()}})}
@@ -34,8 +34,8 @@ function row(r){var on=O.open===String(r.id),title=r.prog==='SAFE'?(r.round||'SA
   return h+'</div>'}
 
 /* ---- CEM scores (SMG 360) ---- */
-window.cemShow=function(){if(!(window.LV&&LV()>=2))return;if(O.cpend)return doCem();renderCem()};
-function renderCem(){var box=$('cemrep');if(!box)return;var lv=window.LV?LV():0,C=(O.data&&O.data.cem)||[],h='<h4 class="repgrp">CEM scores (guest surveys)</h4>';
+window.cemShow=function(){if(!(window.LV&&LV()>=2))return;if(O.cpend)return doCem();renderCem();if(!O.data&&!O.busy)load()};
+function renderCem(){var box=$('cemrep');if(!box)return;var lv=window.LV?LV():0,C=(O.data&&O.data.cem)||[],h='';
   if(O.cmsg)h+='<p class="small" style="color:var(--ok);margin:0 0 8px"><b>'+H(O.cmsg)+'</b></p>';
   if(O.cerr)h+='<p class="small" style="color:var(--bad);margin:0 0 8px">'+H(O.cerr)+'</p>';
   if(!C.length)h+='<p class="small">'+(O.data?'No CEM scores synced yet.':'')+'</p>';
@@ -45,17 +45,17 @@ function renderCem(){var box=$('cemrep');if(!box)return;var lv=window.LV?LV():0,
     h+='<div class="cemgrid">'+s.tiles.map(function(t){return'<div class="cemt"><b>'+H(t.name)+'</b><div class="v">'+t.cur+'%</div>'+t.cmp.filter(function(c){return!/current/i.test(c.label)}).map(function(c){return'<small class="'+(c.v>0?'up':c.v<0?'dn':'')+'">'+(c.v>0?'+':'')+c.v+'% '+H(c.label.replace(/^vs\.?\s*/i,'vs '))+'</small>'}).join('')+'</div>'}).join('')+'</div>'+
       '<p class="small" style="margin:0">Synced '+H(new Date(s.at).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))+(s.by?' by '+H(s.by):'')+'.</p>'}
   if(lv>=3)h+='<details class="opssync"><summary>Sync CEM scores</summary><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open the <a href="https://360.smg.com/#/dashboard/6824d2b950406414b0ea3e3f?languageiso=en-US&view=dashboard&id=6824d2b950406414b0ea3e3f" target="_blank" rel="noopener">CEM dashboard in SMG 360</a>, signed in, and wait for the scores to load.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>.</li></ol></details>';
-  box.innerHTML=h+'<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">';var sel=$('cem_sel');if(sel)sel.onchange=function(){O.ci=+this.value;renderCem()}}
+  box.innerHTML=h;var sel=$('cem_sel');if(sel)sel.onchange=function(){O.ci=+this.value;renderCem()}}
 function doCem(){var t=O.cpend;O.cpend=null;if(!(window.LV&&LV()>=3)){O.cerr='Only the admin and directors can sync.';renderCem();return}
   O.cmsg='';O.cerr='';var box=$('cemrep');if(box)box.innerHTML='<p class="small">Saving '+t.length+' CEM scores…</p>';
   call({op:'cemsync',tiles:t}).then(function(r){O.ci=0;O.cmsg='Synced '+r.n+' CEM scores.';render()},function(e){O.cerr='Sync failed: '+e.message;renderCem()})}
 if(window.opener&&/#manager/.test(location.hash)){var ctries=0,civ=setInterval(function(){ctries++;try{window.opener.postMessage({tt:'ready'},SMG_ORIGIN)}catch(e){}if(ctries>40)clearInterval(civ)},700);
   window.addEventListener('message',function(e){if(e.origin!==SMG_ORIGIN||!e.data||e.data.tt!=='cem'||!Array.isArray(e.data.tiles))return;clearInterval(civ);O.cpend=e.data.tiles;
-    try{$('mt_rep').click()}catch(x){}if(typeof view!=='undefined'&&view==='manager')cemShow()})}
+    try{setRep('cem')}catch(x){}if(typeof view!=='undefined'&&view==='manager')cemShow()})}
 /* hand-off from the bookmark */
 if(window.opener&&/#manager/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},OPS_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
   window.addEventListener('message',function(e){if(e.origin!==OPS_ORIGIN||!e.data||e.data.tt!=='ops'||!Array.isArray(e.data.reports))return;clearInterval(iv);O.pend=e.data.reports;
-    try{$('mt_rep').click()}catch(x){}if(typeof view!=='undefined'&&view==='manager')orShow()})}
+    try{setRep('safe')}catch(x){}if(typeof view!=='undefined'&&view==='manager')orShow()})}
 function doSync(){var rows=O.pend;O.pend=null;if(!(window.LV&&LV()>=3)){O.err='Only the admin and directors can sync.';render();return}
   O.msg='';O.err='';var box=$('opsrep');if(box)box.innerHTML='<p class="small">Saving '+rows.length+' reports from OpsHub…</p>';
   call({op:'opsync',reports:rows}).then(function(r){O.msg='Synced: '+r.added+' new, '+r.updated+' updated.';render()},function(e){O.err='Sync failed: '+e.message;render()})}

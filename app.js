@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v116';
+var APP_VER='tt-evals-v117';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -747,12 +747,18 @@ var REPORTS=[{f:'r/safe-q4.bin.0|r/safe-q4.bin.1|r/safe-q4.bin.2|r/safe-q4.bin.3
   {f:'r/ss-2217851.bin',t:'Smart Shop: Fri afternoon, Oct 2026',n:'Smart-Shop-2217851.pdf'},
   {f:'r/ss-2385848.bin',t:'Smart Shop: Tue dinner, Oct 2026',n:'Smart-Shop-2385848.pdf'}];
 var REPURL='';
-$('mt_res').onclick=function(){$('mgrbody').classList.remove('reps');this.classList.add('on');$('mt_rep').classList.remove('on')};
-$('mt_rep').onclick=function(){$('mgrbody').classList.add('reps');this.classList.add('on');$('mt_res').classList.remove('on');window.scrollTo(0,0)};
-function renderReps(){if(window.orShow)orShow();if(window.cemShow)cemShow();var el=$('replist');if(!el||el.dataset.done)return;el.dataset.done=1;
-  var grp=function(name,test){return'<h4 class="repgrp">'+name+'</h4><div class="actions">'+REPORTS.map(function(r,i){return test(r)?'<button data-rep="'+i+'">'+esc(r.t)+'</button>':''}).join('')+'</div>'};
-  el.innerHTML=grp('EcoSure SAFE (food safety)',function(r){return /^SAFE/.test(r.t)})+grp('Smart Shop (guest experience)',function(r){return /^Smart Shop/.test(r.t)});
-  el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}
+/* Reports sub-tabs: Results | CEM | EcoSure | Smart Shop */
+window.REPK=window.REPK||'cem';
+function mtOn(id){['mt_res','mt_cem','mt_safe','mt_ss'].forEach(function(x){$(x).classList.toggle('on',x===id)})}
+$('mt_res').onclick=function(){$('mgrbody').classList.remove('reps');mtOn('mt_res')};
+window.setRep=function(k){REPK=k;$('mgrbody').classList.add('reps');mtOn({cem:'mt_cem',safe:'mt_safe',ss:'mt_ss'}[k]);$('repcard').dataset.k=k;
+  $('rep_h').textContent={cem:'CEM scores (guest surveys)',safe:'EcoSure SAFE (food safety)',ss:'Smart Shop (guest experience)'}[k];
+  $('repopen').hidden=true;$('rep_msg').textContent='';window.scrollTo(0,0);renderReps()};
+['mt_cem','mt_safe','mt_ss'].forEach(function(id){$(id).onclick=function(){setRep(this.dataset.rk)}});
+function renderReps(){if(!$('mgrbody').classList.contains('reps'))return;if(window.orShow)orShow();if(window.cemShow)cemShow();var el=$('replist');if(!el)return;
+  var k=REPK,L2=REPORTS.map(function(r,i){return{r:r,i:i}}).filter(function(x){return k==='safe'?/^SAFE/.test(x.r.t):k==='ss'?/^Smart Shop/.test(x.r.t):false});
+  el.innerHTML=L2.length?'<div class="actions">'+L2.map(function(x){return'<button data-rep="'+x.i+'">'+esc(x.r.t)+'</button>'}).join('')+'</div>':'<p class="small">None.</p>';
+  if(!el.dataset.done){el.dataset.done=1;el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}}
 function openRep(i,btn){var r=REPORTS[i],msg=$('rep_msg'),box=$('repopen');if(!window.crypto||!crypto.subtle){msg.textContent='This browser can’t open the reports.';return}
   msg.textContent='Opening '+r.t+'…';box.hidden=true;btn.disabled=true;
   Promise.all(r.f.split('|').map(function(f){return fetch(f,{cache:'no-store'}).then(function(x){if(!x.ok)throw 0;return x.arrayBuffer()})})).then(function(bs){var tot=0;bs.forEach(function(b){tot+=b.byteLength});var u=new Uint8Array(tot),o=0;bs.forEach(function(b){u.set(new Uint8Array(b),o);o+=b.byteLength});var salt=u.slice(0,16),iv=u.slice(16,28);

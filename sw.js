@@ -1,5 +1,5 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v116';
+var VERSION = 'tt-evals-v117';
 var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'admin.js', 'opsrep.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg',
