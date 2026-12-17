@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v112';
+var APP_VER='tt-evals-v113';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -654,7 +654,7 @@ $('reset').onclick=function(){var b=this;if(!clr){clr=true;b.textContent='Tap ag
 
 /* ===== Secret Shopper submit ===== */
 /* Shows whether a submitted sheet has reached the shared sheet (and GroupMe). */
-function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">⚠️ Not sent.</b> This device isn’t connected. Tap Manager view and enter the password to connect.';
+function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">⚠️ Not sent.</b> This device isn’t connected. Sign out, then sign in again with your clock-in number.';
   if(L.dirty[s.id])return'<b style="color:var(--bad)">⏳ Sending…</b> Keep the app open and online until this says Sent.';
   return'<b style="color:var(--ok)">✅ Sent to the team.</b>'}
 function renderSubmit(){var shop=sh.type==='shop',done=!!sh.submitted;
@@ -726,7 +726,7 @@ function renderVer(){var P=all().filter(needsRev).sort(function(a,b){return a.su
     '<div class="small" style="margin:4px 0 0">Time of visit: <b>'+esc(s.vt||'(not given)')+'</b> · Receipt transaction #: <b>'+esc(s.txn||'(not given)')+'</b> · CFA One phone #: <b>'+esc(s.ph||'(not given)')+'</b> · In person in drive-thru and app scanned: <b>'+(s.inperson?'Yes':'Not confirmed')+'</b> · Submitted '+esc(new Date(s.submitted).toLocaleString('en-US'))+'</div>'+
     (a==='no'?'<label style="margin-top:8px">Why not verified? (only you see this)<input data-note="'+esc(s.id)+'" placeholder="Example: not found in POS, ordered in the app"></label>':'')+
     '<div class="actions" style="margin-top:10px"><button class="primary" data-vok="'+esc(s.id)+'">'+(a==='ok'?'Tap again to send to the store':'Verify and send')+'</button><button data-vno="'+esc(s.id)+'">'+(a==='no'?'Tap again: not verified':'Not verified')+'</button><button data-open="'+esc(s.id)+'">Open sheet</button></div></div>'}).join('')}
-function review(id,ok,note){var s=L.sheets[id];if(!s||!syncOn()||!L.mpw){toast('Connect and unlock Manager view first.');return}
+function review(id,ok,note){var s=L.sheets[id];if(!s||!syncOn()||!L.mpw){toast('Sign in first.');return}
   var body={review:{id:id,ok:ok,note:note||''},mp:L.mpw};if(ok)body.review.mail=shopMail(s);
   toast(ok?'Sending to the store…':'Saving…');
   api('POST',body).then(function(r){if(!r||!r.ok){toast(r&&r.error==='need_mgr'?'Manager password needed.':'Could not save. Try again.');return}
@@ -765,7 +765,7 @@ function openRep(i,btn){var r=REPORTS[i],msg=$('rep_msg'),box=$('repopen');if(!w
     box.innerHTML='<a class="btnlink" href="'+REPURL+'" target="_blank" rel="noopener">Open '+esc(r.t)+'</a>'+(share?'<button id="rep_share">Save or share</button>':'');
     box.hidden=false;msg.textContent='';
     if(share)$('rep_share').onclick=function(){navigator.share({files:[file],title:r.t}).catch(function(){})}}).catch(function(){
-    msg.textContent='Could not open the report. Check the connection, then lock and unlock Manager view.'}).then(function(){btn.disabled=false})}
+    msg.textContent='Could not open the report. Check the connection, then sign out and sign in again.'}).then(function(){btn.disabled=false})}
 function renderMgr(){if($('v_mgr').hidden||!L.mpw)return;renderVer();renderReps();
   var t=mType(),e=EV(t),P=pool();
   $('m_memberlbl').hidden=!e.person;$('bymembercard').hidden=!e.person;

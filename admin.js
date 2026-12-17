@@ -37,6 +37,7 @@ function render(){var box=$('v_ad');if(!box||box.hidden)return;
   if(A.locked)h+='<div class="card trwarn"><b>Sign-in is paused.</b> Too many wrong clock-in numbers in 15 minutes. <button id="ad_unlock">Clear the pause now</button></div>';
   h+='<div class="kpis trk"><div class="kpi"><div class="v">'+act.length+'</div><div class="l">People with access</div></div><div class="kpi"><div class="v">'+on+'</div><div class="l">Signed in now</div></div><div class="kpi"><div class="v">'+(by[2]+by[3]+by[4])+'</div><div class="l">Leaders</div></div></div>';
   h+='<div class="card"><div class="actions"><button class="primary" id="ad_add">+ Add person</button><button id="ad_imp">Load clock-in report</button><button id="ad_log">Sign-in activity</button><button id="ad_all" class="'+(A.arm==='all'?'danger':'')+'">'+(A.arm==='all'?'Tap again: sign everyone out':'Sign everyone out')+'</button></div>'+
+    '<p class="small" style="margin:10px 0 0"><b>Sync new hires:</b> on a computer, open <a href="https://tmua.cfahome.com/pos-details" target="_blank" rel="noopener">Manage POS Details</a> and click your <b>Sync to Portal</b> bookmark (the same one you use on HotSchedules). Then click <b>Send to Portal</b>. Don’t have it? <a href="#" id="ad_bm" draggable="true">Drag this to your bookmarks bar</a>. On a phone: <a href="#" id="ad_bmc">copy the bookmark code</a>.</p>'+
     '<p class="small" style="margin:10px 0 0">Levels: '+[1,2,3,4].map(function(l){return'<b>'+LVN[l]+'</b> ('+by[l]+') = '+LVD[l]}).join(' · ')+'</p></div>';
   h+='<div class="card"><div class="row"><label class="wide">Search<input id="ad_q" value="'+H(A.q)+'" placeholder="Name"></label><label>Level<select id="ad_lv"><option value="">All</option>'+[4,3,2,1].map(function(l){return'<option value="'+l+'"'+(A.lvl==l?' selected':'')+'>'+LVN[l]+'</option>'}).join('')+'<option value="off"'+(A.lvl==='off'?' selected':'')+'>Access off</option></select></label></div>';
   if(!A.users)h+='<p class="small">'+(A.busy?'Loading…':'')+'</p>';
@@ -53,6 +54,9 @@ function row(u){var me=L.me&&u.id===L.me.id,ed=A.edit===u.id,s=A.sess[u.id]||0;
 function arm(k){A.arm=k;render();setTimeout(function(){if(A.arm===k){A.arm='';render()}},4000)}
 function done(m){A.msg=m;toast(m);render();setTimeout(function(){if(A.msg===m){A.msg='';render()}},6000)}
 function wire(box){var on=function(id,f){var e=$(id);if(e)e.onclick=f};
+  var bmc="javascript:(function(){var s=document.createElement('script');s.src='https://cfa-tigertown.github.io/hs-sync.js?'+Date.now();document.body.appendChild(s)})()";
+  var ab=$('ad_bm');if(ab){ab.href=bmc;ab.onclick=function(e){e.preventDefault();toast('Drag this link to your bookmarks bar.')}}
+  on('ad_bmc',function(e){e.preventDefault();(navigator.clipboard?navigator.clipboard.writeText(bmc):Promise.reject()).then(function(){toast('Copied. Edit a bookmark and paste it as the address.')},function(){window.prompt('Copy this bookmark code:',bmc)})});
   on('ad_retry',load);on('ad_add',function(){A.tool='add';render()});on('ad_imp',function(){A.tool='import';render()});on('ad_log',function(){A.tool='log';render()});
   on('ad_unlock',function(){call({op:'unlock'}).then(function(){A.locked=false;done('Sign-in pause cleared.')},function(e){toast(e.message)})});
   on('ad_all',function(){if(A.arm!=='all')return arm('all');A.arm='';call({op:'signout',id:'*'}).then(function(r){A.sess={};done('Signed out everyone else ('+r.n+' sessions). They sign in again with their clock-in number.');load()},function(e){toast(e.message)})});

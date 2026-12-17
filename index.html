@@ -199,6 +199,8 @@ body:not(.shop) .status{margin:0 4px 12px}
 body:not(.shop) .tabs{border:0;border-radius:999px;padding:5px;box-shadow:var(--shadow)}
 body:not(.shop) .tabs button{border-radius:999px;font-weight:700}
 body:not(.shop) .tabs button.on{box-shadow:0 4px 12px rgba(221,0,51,.25)}
+/* main menu: each tab is as wide as its word, so the red pill never cuts a word off */
+#tabs{display:flex;gap:4px}#tabs button{flex:1 1 auto;min-width:0;padding:0 10px;white-space:nowrap;font-size:clamp(13px,3.7vw,17px)}#tabs button[hidden]{display:none}
 body:not(.shop) .card,body:not(.shop) .item,body:not(.shop) .bar,body:not(.shop) .kpi{border:0;border-radius:18px;box-shadow:var(--shadow)}
 body:not(.shop) .card{padding:18px}
 body:not(.shop) h3{font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
@@ -320,7 +322,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
   <button id="t_eval" class="on" role="tab">Evaluate</button>
   <button id="t_tr" role="tab">Training</button>
   <button id="t_su" role="tab">Setups</button>
-  <button id="t_mgr" role="tab">Manager</button>
+  <button id="t_mgr" role="tab">Reports</button>
   <button id="t_ad" role="tab" hidden>Admin</button>
 </div>
 
