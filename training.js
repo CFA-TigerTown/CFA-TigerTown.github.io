@@ -25,14 +25,16 @@ function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString
 function NK(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim()}
 function lev(a,b){var m=[],i,j;for(j=0;j<=b.length;j++)m[j]=j;for(i=1;i<=a.length;i++){var p=m[0];m[0]=i;for(j=1;j<=b.length;j++){var t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]}
 function evalList(){var S=window.L&&L.sheets||{};return Object.keys(S).map(function(k){return S[k]}).filter(function(s){return s&&EVALS[s.type]&&EVALS[s.type].person&&String(s.member||'').trim()})}
+function fulls(p){var n=NK(p.name),w=n.split(' '),a=[n];if(p.nick&&w.length>1)a.push(NK(p.nick)+' '+w[w.length-1]);return a}
+function firsts(p){var a=[NK(p.name).split(' ')[0]];if(p.nick)a.push(NK(p.nick));return a}
 function autoMatch(name){var k=NK(name),ppl=TR.db.people;if(!k)return null;
-  var ex=ppl.filter(function(p){return NK(p.name)===k});if(ex.length===1)return{p:ex[0],how:'name'};
-  if(k.indexOf(' ')>0){var cl=ppl.filter(function(p){return lev(NK(p.name),k)<=2});if(cl.length===1)return{p:cl[0],how:'spelling'};return null}
-  var fn=ppl.filter(function(p){return NK(p.name).split(' ')[0]===k});if(fn.length===1)return{p:fn[0],how:'first'};return null}
+  var ex=ppl.filter(function(p){return fulls(p).indexOf(k)>=0});if(ex.length===1)return{p:ex[0],how:'name'};
+  if(k.indexOf(' ')>0){var cl=ppl.filter(function(p){return fulls(p).some(function(f){return lev(f,k)<=2})});if(cl.length===1)return{p:cl[0],how:'spelling'};return null}
+  var fn=ppl.filter(function(p){return firsts(p).indexOf(k)>=0});if(fn.length===1)return{p:fn[0],how:'first'};return null}
 function resolve(s){var lk=TR.db.links||{};if(Object.prototype.hasOwnProperty.call(lk,s.id))return lk[s.id]?{pid:lk[s.id],how:'set'}:{pid:'',how:'none'};
   var m=autoMatch(s.member);return m?{pid:m.p.id,how:m.how}:{pid:null,how:'?'}}
 function evalsFor(pid){return evalList().filter(function(s){return resolve(s).pid===pid}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})}
-function evRow(s){var r=score(s),how=resolve(s).how;return'<button type="button" class="trev" data-ev="'+H(s.id)+'"><span><b>'+H(EV(s.type).short)+'</b> · '+H(fmtDate(s.date))+(s.part?' · '+H(s.part):'')+'<small>'+(s.by?'By '+H(s.by):'')+(NK(s.member)!==NK(TR.edit&&TR.edit.name)?' · written as “'+H(s.member)+'”':'')+(how==='first'?' · <b class="trchk">matched by first name, check</b>':'')+'</small></span><span class="trevpct '+(r.pct==null?'':r.pct>=90?'hi':r.pct>=75?'mid':'lo')+'">'+(r.pct==null?'–':r.pct+'%')+'</span></button>'}
+function evRow(s){var r=score(s),how=resolve(s).how;return'<button type="button" class="trev" data-ev="'+H(s.id)+'"><span><b>'+H(EV(s.type).short)+'</b> · '+H(fmtDate(s.date))+(s.part?' · '+H(s.part):'')+'<small>'+(s.by?'By '+H(s.by):'')+(TR.edit&&fulls(TR.edit).indexOf(NK(s.member))<0?' · written as “'+H(s.member)+'”':'')+(how==='first'?' · <b class="trchk">matched by first name, check</b>':'')+'</small></span><span class="trevpct '+(r.pct==null?'':r.pct>=90?'hi':r.pct>=75?'mid':'lo')+'">'+(r.pct==null?'–':r.pct+'%')+'</span></button>'}
 
 /* ---- server ---- */
 function call(tr){if(!syncOn())return Promise.reject(new Error('This device isn’t connected. Open the pinned GroupMe link first.'));
@@ -61,7 +63,7 @@ function renderList(box){var db=TR.db,h='';
   if(TR.err)h+='<div class="card trerr">'+H(TR.err)+' <button type="button" id="tr_retry">Try again</button></div>';
   if(!db){box.innerHTML=h+'<div class="card"><p class="empty">'+(TR.busy?'Loading…':'No training data yet.')+'</p></div>';bind();return}
   var ppl=db.people.filter(function(p){return TR.show==='all'||(TR.show==='inactive'?p.status==='inactive':p.status!=='inactive')});
-  var q=TR.q.trim().toLowerCase();if(q)ppl=ppl.filter(function(p){return (p.name+' '+p.role).toLowerCase().indexOf(q)>=0});
+  var q=TR.q.trim().toLowerCase();if(q)ppl=ppl.filter(function(p){return (p.name+' '+(p.nick||'')+' '+p.role).toLowerCase().indexOf(q)>=0});
   if(TR.pos)ppl=ppl.filter(function(p){return TR.pos.charAt(0)==='!'?!(Number(p.s[TR.pos.slice(1)])>0):Number(p.s[TR.pos])>0});
   ppl.sort(function(a,b){return a.name.toLowerCase()<b.name.toLowerCase()?-1:1});
   var act=db.people.filter(function(p){return p.status!=='inactive'}),plans=0;act.forEach(function(p){plans+=p.plans.filter(function(x){return x.status!=='done'}).length});
@@ -75,7 +77,7 @@ function renderList(box){var db=TR.db,h='';
   var EVC={},unm=0;evalList().forEach(function(s){var r=resolve(s);if(r.pid)EVC[r.pid]=(EVC[r.pid]||0)+1;else if(r.pid===null)unm++});
   if(unm)h+='<div class="card trwarn"><b>'+unm+' evaluation'+(unm>1?'s':'')+'</b> could not be matched to a person. <button type="button" id="tr_t_match2">Match evaluations</button></div>';
   h+='<div class="trlist">'+ppl.map(function(p){var t=trained(p).length,op=p.plans.filter(function(x){return x.status!=='done'}),pl=op[0];
-    var ne=EVC[p.id]||0;return'<button type="button" class="trrow" data-p="'+H(p.id)+'"><span class="trav">'+H(initials(p.name))+'</span><span class="trmain"><b>'+H(p.name)+'</b><span>'+H(p.role||'Team Member')+(p.status==='inactive'?' · inactive':'')+(ne?' · '+ne+' eval'+(ne>1?'s':''):'')+'</span>'+
+    var ne=EVC[p.id]||0;return'<button type="button" class="trrow" data-p="'+H(p.id)+'"><span class="trav">'+H(initials(p.name))+'</span><span class="trmain"><b>'+H(dname(p))+'</b><span>'+H(p.role||'Team Member')+(p.status==='inactive'?' · inactive':'')+(ne?' · '+ne+' eval'+(ne>1?'s':''):'')+'</span>'+
       '<span class="trbar" title="Positions trained"><i style="width:'+(db.positions.length?Math.round(100*t/db.positions.length):0)+'%"></i></span></span><span class="trside"><b>'+t+'/'+db.positions.length+'</b><span>trained</span>'+(pl?'<span class="trplan">'+op.length+' plan'+(op.length>1?'s':'')+' · '+planPct(pl)+'%</span>':'')+'</span></button>'}).join('')+'</div>';
   box.innerHTML=h;bind();
   var qi=$('tr_q');qi.oninput=function(){TR.q=this.value;var pos=this.selectionStart;renderList(box);var n=$('tr_q');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
@@ -84,19 +86,20 @@ function renderList(box){var db=TR.db,h='';
   $('tr_t_imp').onclick=function(){TR.tool='import';render();scrollTo(0,0)};$('tr_t_log').onclick=function(){TR.tool='log';render();scrollTo(0,0)};
   $('tr_t_match').onclick=function(){TR.tool='match';render();scrollTo(0,0)};var m2=$('tr_t_match2');if(m2)m2.onclick=$('tr_t_match').onclick;$('tr_ref').onclick=function(){load(true)};
   box.querySelectorAll('.trrow').forEach(function(b){b.onclick=function(){openProfile(b.dataset.p)}})}
+function dname(p){var f=String(p.name||'').split(/\s+/)[0];return p.nick&&NK(p.nick)!==NK(f)?p.name+' (“'+p.nick+'”)':p.name}
 function initials(n){return String(n||'?').trim().split(/\s+/).map(function(w){return w.charAt(0)}).slice(0,2).join('').toUpperCase()}
 function bind(){var r=$('tr_retry');if(r)r.onclick=function(){load()}}
 
 /* ---- profile ---- */
 function openProfile(id){var p=id?TR.db.people.filter(function(x){return x.id===id})[0]:null;
-  TR.cur=id||'new';TR.edit=p?JSON.parse(JSON.stringify(p)):{id:'',name:'',role:'',hire:'',phone:'',status:'active',notes:'',s:{},plans:[]};
+  TR.cur=id||'new';TR.edit=p?JSON.parse(JSON.stringify(p)):{id:'',name:'',nick:'',role:'',hire:'',phone:'',status:'active',notes:'',s:{},plans:[]};
   TR.db.positions.forEach(function(x){if(TR.edit.s[x]===undefined)TR.edit.s[x]=0});TR.dirty=false;render();scrollTo(0,0)}
 function closeProfile(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.cur=null;TR.edit=null;TR.dirty=false;render();scrollTo(0,0)}
 function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
   h+='<button class="back" type="button" id="tr_back">‹ All crew</button>';
-  h+='<div class="card trprof"><div class="trprofhead"><span class="trav big">'+H(initials(p.name||'?'))+'</span><div><div class="evtitle" style="margin:0">'+H(p.name||'New person')+'</div><div class="small" style="margin:2px 0 0">'+H(p.role||'Team Member')+(p.hire?' · hired '+fmtYmd(p.hire):'')+(p.status==='inactive'?' · inactive':'')+'</div></div></div>'+
+  h+='<div class="card trprof"><div class="trprofhead"><span class="trav big">'+H(initials(p.name||'?'))+'</span><div><div class="evtitle" style="margin:0">'+H(p.name?dname(p):'New person')+'</div><div class="small" style="margin:2px 0 0">'+H(p.role||'Team Member')+(p.hire?' · hired '+fmtYmd(p.hire):'')+(p.status==='inactive'?' · inactive':'')+'</div></div></div>'+
     (isNew?'':'<div class="trstats"><div><b>'+trained(p).length+'</b><span>positions trained</span></div><div><b>'+p.plans.filter(function(x){return x.status!=='done'}).length+'</b><span>open plans</span></div><div><b>'+(p.upd?fmtD(p.upd):'–')+'</b><span>last change</span></div></div>')+'</div>';
-  h+='<div class="card"><h3>Details</h3><div class="row"><label class="wide">Full name<input data-f="name" value="'+H(p.name)+'" autocomplete="off" autocapitalize="words"></label><label>Role<input data-f="role" list="tr_roles" value="'+H(p.role)+'" placeholder="Team Member" autocomplete="off"></label></div>'+
+  h+='<div class="card"><h3>Details</h3><div class="row"><label class="wide">Full name<input data-f="name" value="'+H(p.name)+'" autocomplete="off" autocapitalize="words"></label><label>Goes by<input data-f="nick" value="'+H(p.nick||'')+'" placeholder="Nickname, if any" autocomplete="off"></label><label>Role<input data-f="role" list="tr_roles" value="'+H(p.role)+'" placeholder="Team Member" autocomplete="off"></label></div>'+
     '<datalist id="tr_roles"><option>Team Member</option><option>Trainer</option><option>Team Leader</option><option>Senior Manager</option><option>Manager</option><option>Director</option></datalist>'+
     '<div class="row" style="margin-top:10px"><label>Hire date<input data-f="hire" type="date" value="'+H(p.hire)+'"></label><label>Phone<input data-f="phone" type="tel" value="'+H(p.phone)+'" autocomplete="off"></label><label>Status<select data-f="status"><option value="active"'+(p.status!=='inactive'?' selected':'')+'>Active</option><option value="inactive"'+(p.status==='inactive'?' selected':'')+'>Inactive (hidden from the bot)</option></select></label></div>'+
     '<label class="wide" style="margin-top:10px">Manager notes<textarea data-f="notes" placeholder="Strengths, goals, things to work on">'+H(p.notes)+'</textarea></label></div>';
@@ -221,7 +224,7 @@ function renderMatch(box){var groups={},ppl=TR.db.people.slice().sort(function(a
   var G=Object.keys(groups).map(function(k){return groups[k]}),ord={'?':0,first:1,spelling:2,set:3,none:4};G.sort(function(a,b){return ord[a.how]-ord[b.how]||a.name.localeCompare(b.name)});
   var lbl={'?':'<b style="color:var(--bad)">Needs a match</b>',first:'Matched by first name, check',spelling:'Matched by close spelling, check',set:'Matched by a manager',none:'Marked not on the list'};
   var h='<button class="back" type="button" id="tr_back">‹ All crew</button><div class="card"><h3>Match evaluations</h3><p class="small" style="margin:0 0 10px">Evaluations list the team member by the name the evaluator typed. Exact full names match on their own. Pick the right person for the rest. Secret shoppers often only see a first name.</p>'+
-    (G.length?G.map(function(g,i){return'<div class="trmatch"><div><b>“'+H(g.name)+'”</b> <span class="small">· '+g.ids.length+' eval'+(g.ids.length>1?'s':'')+' · '+H(Object.keys(g.types).join(', '))+'</span><div class="small">'+lbl[g.how]+'</div></div><select data-g="'+i+'"><option value="?"'+(g.pid===null?' selected':'')+'>Choose a person…</option>'+ppl.map(function(p){return'<option value="'+H(p.id)+'"'+(g.pid===p.id?' selected':'')+'>'+H(p.name)+(p.status==='inactive'?' (inactive)':'')+'</option>'}).join('')+'<option value=""'+(g.pid===''?' selected':'')+'>Not on the list / unknown</option></select></div>'}).join(''):'<p class="empty">Every evaluation is matched by full name.</p>')+
+    (G.length?G.map(function(g,i){return'<div class="trmatch"><div><b>“'+H(g.name)+'”</b> <span class="small">· '+g.ids.length+' eval'+(g.ids.length>1?'s':'')+' · '+H(Object.keys(g.types).join(', '))+'</span><div class="small">'+lbl[g.how]+'</div></div><select data-g="'+i+'"><option value="?"'+(g.pid===null?' selected':'')+'>Choose a person…</option>'+ppl.map(function(p){return'<option value="'+H(p.id)+'"'+(g.pid===p.id?' selected':'')+'>'+H(dname(p))+(p.status==='inactive'?' (inactive)':'')+'</option>'}).join('')+'<option value=""'+(g.pid===''?' selected':'')+'>Not on the list / unknown</option></select></div>'}).join(''):'<p class="empty">Every evaluation is matched by full name.</p>')+
     '</div><div class="trsave"><div class="actions"><button class="primary" type="button" id="tr_msv">Save matches</button><button type="button" id="tr_mcx">Cancel</button></div></div>';
   box.innerHTML=h;$('tr_back').onclick=$('tr_mcx').onclick=function(){TR.tool='';render()};
   $('tr_msv').onclick=function(){var btn=this,links={},n=0;box.querySelectorAll('[data-g]').forEach(function(el){var g=G[+el.dataset.g],v=el.value;if(v==='?')return;
