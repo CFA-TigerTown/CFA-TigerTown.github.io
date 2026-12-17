@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v119';
+var APP_VER='tt-evals-v120';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -898,10 +898,12 @@ function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;all
   if(x.it[15]){var ms=(v==='y'||v==='n')?slotMissing(x.id,x.it):null;if(ms)hit={id:x.id,it:x.it,slot:ms};return}
   if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length)hit=x});return hit}
 function shortQ(it){var t=qt(sh,it);return t.length>70?t.slice(0,67)+'…':t}
-function reqMissing(s){var miss=false;allItems(s.type).forEach(function(x){if(miss||!shownItem(s,x.it))return;var v=s.a[x.id],it=x.it;if(v!=='y'&&v!=='n')return;
-  if(it[11]){if(!(s.vd&&s.vd[x.id]))miss=true;return}
-  if(it[15]){it[15].forEach(function(sl){if(!pics(s,x.id+'#'+sl[0]).length)miss=true});return}
-  if((v==='n'||(v==='y'&&it[9]))&&!it[7]&&!pics(s,x.id).length)miss=true});return miss}
+/* Every photo and video a SAFE check needs ('p:<photo key>' / 'v:<video key>'). Same rules as dailyProblem. Sent with each save; the server checks it. */
+function reqKeys(s){var r=[];allItems(s.type).forEach(function(x){if(!shownItem(s,x.it))return;var v=s.a[x.id],it=x.it;if(v!=='y'&&v!=='n')return;
+  if(it[11]){r.push('v:'+x.id);return}
+  if(it[15]){it[15].forEach(function(sl){r.push('p:'+x.id+'#'+sl[0])});return}
+  if((v==='n'||(v==='y'&&it[9]))&&!it[7])r.push('p:'+x.id)});return r}
+function reqMissing(s){return reqKeys(s).some(function(k){var id=k.slice(2);return k.charAt(0)==='v'?!(s.vd&&s.vd[id]):!pics(s,id).length})}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
   var open_=null,nophoto=null,novid=null,nonote=null,noslot=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='y'||v==='n')&&x.it[15]&&!noslot){var ms=slotMissing(x.id,x.it);if(ms)noslot={id:x.id,it:x.it,slot:ms}}if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!x.it[15]&&!pics(sh,x.id).length&&!nophoto&&!(x.it[11]&&!(sh.vd&&sh.vd[x.id])))nophoto=x;if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id])&&!novid)novid=x;if(x.it[11]&&v==='n'&&!String(sh.n[x.id]||'').trim()&&!nonote)nonote=x});
@@ -966,7 +968,7 @@ function api(method,body){
 var TABS={ipos:'IPOS',fc:'Front Counter',fcr:'FC Runner',dte:'DT Expo',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
-  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml){var po={};Object.keys(s.a).forEach(function(id){if(s.a[id]==='n'){var pa=pics(s,id);if(pa[0]&&pa[0].length<700000)po[id]=pa[0]}});if(Object.keys(po).length)o.photos=po}var vw=s.submitted&&EV(s.type).ml&&!s.pdfu&&vidPending(s).length;if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.vpend=vw?1:0;if(s.submitted&&EV(s.type).ml&&!s.pdfu&&!vw){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
+  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.submitted&&EV(s.type).photo)o.rq=reqKeys(s);if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml){var po={};Object.keys(s.a).forEach(function(id){if(s.a[id]==='n'){var pa=pics(s,id);if(pa[0]&&pa[0].length<700000)po[id]=pa[0]}});if(Object.keys(po).length)o.photos=po}var vw=s.submitted&&EV(s.type).ml&&!s.pdfu&&vidPending(s).length;if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.vpend=vw?1:0;if(s.submitted&&EV(s.type).ml&&!s.pdfu&&!vw){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
   ids.forEach(function(k){if(!keep(L.sheets[k]))delete L.dirty[k]});
   if(!put.length&&!dels.length){lsave();setStatus();return}
   var sent={};put.forEach(function(x){sent[x.id]=x.updated});
@@ -974,7 +976,9 @@ function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=O
   syncing=true;setStatus();
   api('POST',{put:put,del:dels,heads:heads,head:rowHead('ipos'),spw:L.spw||'',av:APP_VER}).then(function(r){syncing=false;
     if(!r||!r.ok){syncErr=r&&r.error||'error';setStatus();if(syncErr!=='bad_key')setTimeout(push,30000);return}
-    syncErr='';(r.saved||[]).forEach(function(k){if(L.sheets[k]&&L.sheets[k].updated===sent[k])delete L.dirty[k]});(r.deleted||[]).forEach(function(k){delete L.dels[k]});
+    syncErr='';if(r.media&&r.media.length){var nre=0;r.media.forEach(function(k){var x=L.sheets[k];if(x&&x.submitted&&reqMissing(x)){x.submitted=0;delete x.av;x.updated=Date.now();nre++}});
+      if(nre){lsave();if(view==='sheet'&&sh&&r.media.indexOf(sh.id)>=0){try{renderFields();renderItems();renderSubmit()}catch(e){}}toast('A SAFE check is missing required photos or videos. It was opened again: add them, then submit.')}}
+    (r.saved||[]).forEach(function(k){if(L.sheets[k]&&L.sheets[k].updated===sent[k])delete L.dirty[k]});(r.deleted||[]).forEach(function(k){delete L.dels[k]});
     if(r.mailed&&r.mailed.length)toast('Sent to the store.');Object.keys(r.pdfs||{}).forEach(function(k){if(L.sheets[k]&&r.pdfs[k])L.sheets[k].pdfu=String(r.pdfs[k])});
     if(r.late&&r.late.length){r.late.forEach(function(k){delete L.dirty[k];var x=L.sheets[k];if(x){x.late=1}});lsave();toast('Not accepted: secret shopper visits must be dated today and submitted the same day.');try{renderSubmit()}catch(e){}}
     if(r.rejected&&r.rejected.length){r.rejected.forEach(function(k){delete L.dirty[k];delete L.dels[k]});var sub=r.rejected.some(function(k){return L.sheets[k]&&L.sheets[k].submitted});if(!sub&&L.spw){L.spw='';renderHome()}toast(sub?'That sheet was already submitted, so it can’t be changed.':'Secret Shopper changes need the password. They were not saved.');setTimeout(pull,500)}
