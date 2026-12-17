@@ -13,7 +13,9 @@ function show(h){ui.innerHTML='<div style="font-weight:800;color:#dd0033;margin-
   document.getElementById('tthsx').onclick=function(e){e.preventDefault();ui.remove()}}
 function btn(id,t){return'<button id="'+id+'" style="margin-top:10px;width:100%;padding:12px;border:0;border-radius:10px;background:#dd0033;color:#fff;font-weight:800;font-size:16px;cursor:pointer">'+t+'</button>'}
 if(/(^|\.)tmua\.cfahome\.com$/.test(location.hostname))return posSync();
-if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open HotSchedules (Scheduling) or Team Member User Administration (Manage POS Details), then click the bookmark.');return}
+if(/^report\.opshub\.cfahome\.com$/.test(location.hostname))return opsSync();
+if(/(^|\.)smg\.com$/.test(location.hostname))return cemSync();
+if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports) or Team Member User Administration (Manage POS Details).');return}
 var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
 if(!window.__ttGrid){apiSync(function(){if(!box||!hm){show('Could not read the schedule. Sign in to HotSchedules again, then tap the bookmark again.');return}window.__ttGrid=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)});return}
 window.__ttGrid=0;
@@ -85,6 +87,78 @@ function apiSync(fallback){
       window.addEventListener('message',lis);show('Opening the portal…');
       setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as a manager, then tap the bookmark again.')},30000)}
   }).catch(function(){fallback()})}
+
+/* ---- SMG 360 (CEM dashboard): every score tile on the open dashboard: name, date range, current %, comparisons. ---- */
+function cemParse(text){var L=String(text).replace(/\t/g,'\n').split('\n').map(function(x){return x.replace(/\s+/g,' ').trim()}).filter(String),tiles=[],seen={};
+  var pct=function(x){var m=String(x).match(/^([+\-−]?\d+(?:\.\d+)?)\s*%$/);return m?parseFloat(m[1].replace('−','-')):null};
+  var rng=/^\d{1,2}\/\d{1,2}\/\d{2,4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{2,4}$/;
+  for(var i=0;i<L.length;i++){if(L[i]!=='Comparisons')continue;
+    var big=pct(L[i-1]),name=L[i-2]||'',range='';if(big==null||!name||pct(name)!=null)continue;
+    for(var k=i-2;k>=Math.max(0,i-8);k--){if(rng.test(L[k])){range=L[k];break}}
+    var cmp=[],j=i+1;while(j+1<L.length&&cmp.length<6){var v=pct(L[j+1]);if(v==null||pct(L[j])!=null)break;cmp.push({label:L[j],v:v});j+=2}
+    var key=name+'|'+range;if(seen[key])continue;seen[key]=1;tiles.push({name:name,range:range,cur:big,cmp:cmp})}
+  return tiles}
+function cemSync(){show('Reading the CEM dashboard…<br><small>Keep this tab open.</small>');
+  var sc=[document.scrollingElement].concat([].slice.call(document.querySelectorAll('*')).filter(function(e){return e.scrollHeight>e.clientHeight+100&&/auto|scroll/.test(getComputedStyle(e).overflowY)}));
+  var n=0;(function step(){sc.forEach(function(e){try{e.scrollTop=e.scrollTop+Math.max(300,e.clientHeight*0.8)}catch(x){}});if(++n<12)return setTimeout(step,250);
+    setTimeout(function(){sc.forEach(function(e){try{e.scrollTop=0}catch(x){}});var tiles=cemParse(document.body.innerText);
+      if(!tiles.length){show('No score tiles found. Open the CEM dashboard in SMG 360, wait for it to load, then tap the bookmark again.');return}
+      show('<b>'+tiles.length+' CEM scores</b>'+(tiles[0].range?' for '+tiles[0].range:'')+'.<div style="font-size:13px;margin-top:6px;max-height:35vh;overflow:auto">'+tiles.map(function(t){return t.name+': <b>'+t.cur+'%</b>'}).join('<br>')+'</div>'+btn('tthsgo','Send to Portal'));
+      document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#manager','_blank');
+        if(!w){show('Pop-up blocked. Allow pop-ups for SMG, then tap the bookmark again.');return}
+        var data={tt:'cem',tiles:tiles,url:location.href.split('?')[0]},sent=false;
+        var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+          show('Sent '+tiles.length+' CEM scores to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+        window.addEventListener('message',lis);show('Opening the portal…');
+        setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}},800)})()}
+
+/* ---- OpsHub (report.opshub.cfahome.com): EcoSure SAFE + Smart Shop reports from the last 12 months.
+   For each report: date, daypart, round, counts by area, and every non-compliant item (code, question, answer). ---- */
+function opsSync(){
+  var get=function(u){return fetch(u,{credentials:'include',headers:{Accept:'application/json'}}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
+  var loc=(location.pathname.match(/\/(\d{5})\//)||[])[1]||'01445',cut=new Date(Date.now()-365*864e5).toISOString();
+  var base='/api/v3/assessments/summaries?sort=inspectionTimestamp&sort=desc&locationNumbers='+loc+'&states=PUBLISHED&styles=LIVE&';
+  show('Finding EcoSure SAFE and Smart Shop reports…');
+  Promise.all([get(base+'programs=SAFE&size=20'),get(base+'programs=SMARTSHOP&size=60')]).then(function(rs){
+    var list=[];rs.forEach(function(r){(r.content||[]).forEach(function(a){var gi=a.generalInfo||{},nm=((a.questionnaire||{}).displayName||{}).en||'';
+      if(String(gi.inspectionTimestamp||a.submittedTimestamp||'')<cut)return;if(/feedback/i.test(nm))return;list.push(a.assessmentId)})});
+    if(!list.length){show('No reports found from the last 12 months. Make sure you are signed in to OpsHub, then tap the bookmark again.');return}
+    var out=[],i=0,busy=0,failed=0;
+    function one(id){return get('/api/v3/assessment?id='+id).then(function(a){out.push(compact(a))},function(){failed++})}
+    function next(){if(i>=list.length){if(!busy)done();return}var id=list[i++];busy++;show('Reading report '+Math.min(i,list.length)+' of '+list.length+'…<br><small>Keep this tab open.</small>');
+      one(id).then(function(){busy--;next()})}
+    for(var k=0;k<3;k++)next();
+    function done(){if(done.x)return;done.x=1;out.sort(function(a,b){return String(b.date).localeCompare(String(a.date))});
+      var safe=out.filter(function(r){return r.prog==='SAFE'}).length,ss=out.length-safe;
+      show('<b>'+out.length+' reports</b>: '+safe+' EcoSure SAFE, '+ss+' Smart Shop (last 12 months).'+(failed?'<div style="color:#b00;font-size:13px;margin-top:6px">'+failed+' could not be read.</div>':'')+
+        '<div style="font-size:13px;margin-top:6px">Newest: '+(out[0]?(out[0].prog==='SAFE'?'SAFE ':'Smart Shop ')+String(out[0].date).slice(0,10):'')+'</div>'+btn('tthsgo','Send to Portal'));
+      document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#manager','_blank');
+        if(!w){show('Pop-up blocked. Allow pop-ups for OpsHub, then tap the bookmark again.');return}
+        var data={tt:'ops',reports:out,n:out.length},sent=false;
+        var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+          show('Sent '+out.length+' reports to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+        window.addEventListener('message',lis);show('Opening the portal…');
+        setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}}
+  }).catch(function(){show('Could not read OpsHub. Make sure you are signed in, then tap the bookmark again.')});
+  function txt(o){return o&&typeof o==='object'?(o.en||''):String(o||'')}
+  function compact(a){var M={},OP={};
+    (function walk(o,cat,d){if(!o||typeof o!=='object'||d>60)return;if(Array.isArray(o)){o.forEach(function(x){walk(x,cat,d+1)});return}
+      if(o.elementType==='CATEGORY'&&o.category)cat=txt(o.category.displayName)||cat;
+      if(o.assessmentElementId&&o.elementType)M[o.assessmentElementId]={q:o.question,cat:cat};
+      if(o.optionId&&o.text)OP[o.optionId]=txt(o.text);
+      for(var k in o)walk(o[k],cat,d+1)})(a.elements,'',0);
+    var n={c:0,nc:0,i:0},cats={},f=[];
+    Object.keys(a.responses||{}).forEach(function(k){var r=a.responses[k],m=M[r.assessmentElementId]||{},cat=(m.cat||'').trim(),s=r.complianceStatus;
+      if(s==='COMPLIANT')n.c++;else if(s==='NONCOMPLIANT')n.nc++;else n.i++;
+      if(s==='COMPLIANT'||s==='NONCOMPLIANT'){cats[cat]=cats[cat]||{name:cat,c:0,nc:0};cats[cat][s==='COMPLIANT'?'c':'nc']++}
+      if(s==='NONCOMPLIANT'&&m.q){var ans=(r.multipleChoiceResponses||[]).map(function(x){return(OP[x.multipleChoiceOptionId]||'')+(x.textEntry?' ('+x.textEntry+')':'')}).filter(String).join('; ');
+        if(r.notes||r.comment)ans+=(ans?' · ':'')+String(r.notes||r.comment);
+        f.push({code:m.q.internalId||'',q:txt(m.q.questionText),a:ans,cat:cat,risk:m.q.riskLevel||''})}});
+    f.sort(function(x,y){return String(x.code).localeCompare(String(y.code),undefined,{numeric:true})});
+    var gi=a.generalInfo||{},prog=((a.program||{}).internalId==='SAFE')?'SAFE':'SMARTSHOP';
+    return{id:a.assessmentId,prog:prog,name:txt((a.questionnaire||{}).displayName),date:gi.inspectionTimestamp||a.submittedTimestamp||'',part:gi.dayPart||'',round:gi.round||'',temp:gi.temperatureRange||'',
+      n:n,cats:Object.keys(cats).map(function(k){return cats[k]}),f:f}}
+}
 
 /* ---- Team Member User Administration > Manage POS Details: name, employee group, clock-in number.
    The list shows 50 at a time, so this reads a page, clicks Next, and repeats until the last page. ---- */

@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v115';
+var APP_VER='tt-evals-v116';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -749,7 +749,7 @@ var REPORTS=[{f:'r/safe-q4.bin.0|r/safe-q4.bin.1|r/safe-q4.bin.2|r/safe-q4.bin.3
 var REPURL='';
 $('mt_res').onclick=function(){$('mgrbody').classList.remove('reps');this.classList.add('on');$('mt_rep').classList.remove('on')};
 $('mt_rep').onclick=function(){$('mgrbody').classList.add('reps');this.classList.add('on');$('mt_res').classList.remove('on');window.scrollTo(0,0)};
-function renderReps(){var el=$('replist');if(!el||el.dataset.done)return;el.dataset.done=1;
+function renderReps(){if(window.orShow)orShow();if(window.cemShow)cemShow();var el=$('replist');if(!el||el.dataset.done)return;el.dataset.done=1;
   var grp=function(name,test){return'<h4 class="repgrp">'+name+'</h4><div class="actions">'+REPORTS.map(function(r,i){return test(r)?'<button data-rep="'+i+'">'+esc(r.t)+'</button>':''}).join('')+'</div>'};
   el.innerHTML=grp('EcoSure SAFE (food safety)',function(r){return /^SAFE/.test(r.t)})+grp('Smart Shop (guest experience)',function(r){return /^Smart Shop/.test(r.t)});
   el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}
