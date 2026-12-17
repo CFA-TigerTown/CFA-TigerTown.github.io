@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v90';
+var APP_VER='tt-evals-v91';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -406,7 +406,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   unzoom();
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
   ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>'+LABW[labKind(id)].tip+'</div>'+
-    '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button>'+
+    '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button><button class="vtorch" type="button" hidden aria-pressed="false" aria-label="Turn the flashlight on or off">🔦 Light</button>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
   var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),dn=ov.querySelector('.vdone'),tm=ov.querySelector('.vtime'),vst=ov.querySelector('.vstate'),stream=null,rec=null,parts=[],snaps=[],acc=0,seg=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
@@ -423,13 +423,19 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
     var now=Date.now();if(calm>=3&&df>=VNEW&&now-lastSnap>=VGAP){snap();lastSnap=now;lastG=g;calm=0}}catch(e){}}
   var snapBusy=0;function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);snapBusy++;ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180);
     c.toBlob(function(bl){snapBusy--;if(!bl)return;snaps.push(bl);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'')},'image/jpeg',0.8)}catch(e){}}
-  function end(){done=true;clearInterval(tick);clearInterval(steady);try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
+  /* Flashlight: shown only when the camera reports a torch it can control (most phones; not most iPads). */
+  var tb=ov.querySelector('.vtorch'),torchOn=false;
+  function vtrack(){return stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null}
+  function torchCheck(){var t=vtrack();try{var c=t&&t.getCapabilities?t.getCapabilities():{};if(c&&c.torch)tb.hidden=false}catch(e){}}
+  function torchSet(on){var t=vtrack();if(!t)return;t.applyConstraints({advanced:[{torch:on}]}).then(function(){torchOn=on;tb.classList.toggle('on',on);tb.setAttribute('aria-pressed',on?'true':'false');tb.textContent=on?'🔦 Light off':'🔦 Light'},function(){if(on)toast('This device could not turn on the light.')})}
+  tb.onclick=function(){torchSet(!torchOn)};
+  function end(){done=true;clearInterval(tick);clearInterval(steady);try{if(torchOn){var t_=vtrack();t_&&t_.applyConstraints({advanced:[{torch:false}]})['catch'](function(){})}}catch(e){}try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
   function finish(){if(rec&&rec.state!=='inactive'){if(seg){acc+=(Date.now()-seg)/1000;seg=0}try{rec.stop()}catch(e){}}}
   ov.querySelector('.vx').onclick=function(){if(rec&&rec.state!=='inactive'){done=true;try{rec.stop()}catch(e){}}end()};
   dn.onclick=finish;
   ov.querySelector('.vsnapbtn').onclick=function(){if(rec&&rec.state==='recording'&&snaps.length<VSNAPS){snap();lastSnap=Date.now();lastG=null}};
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30}},audio:false}).then(function(st){
-    if(done){st.getTracks().forEach(function(t){t.stop()});return}stream=st;vel.srcObject=st;var p=vel.play();if(p&&p['catch'])p['catch'](function(){});go_.disabled=false},
+    if(done){st.getTracks().forEach(function(t){t.stop()});return}stream=st;vel.srcObject=st;var p=vel.play();if(p&&p['catch'])p['catch'](function(){});go_.disabled=false;torchCheck();setTimeout(torchCheck,800)},
     function(){end();toast('Camera not allowed. Allow camera access for this app in Settings, then try again.')});
   go_.onclick=function(){
     if(rec){if(rec.state==='recording'){if(!rec.pause){finish();return}try{rec.pause()}catch(e){finish();return}acc+=(Date.now()-seg)/1000;seg=0;go_.textContent='▶ Resume';go_.classList.remove('on');ov.querySelector('.vsnapbtn').hidden=true;state('⏸ Paused. Not recording. Tap Resume when you are ready.','pause')}
