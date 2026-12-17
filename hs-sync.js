@@ -26,7 +26,7 @@ function grab(){document.querySelectorAll('tr[data-schedule-id]').forEach(functi
   tr.querySelectorAll('td.day-cell').forEach(function(c,i){if(i>6)return;c.querySelectorAll('div.shift[data-id]').forEach(function(s){var id=s.getAttribute('data-id');if(seen[id])return;
     var q=function(x){var e=s.querySelector(x);return e?e.textContent:''};var a=M(q('.inTime')),b=M(q('.outTime'));if(a==null||b==null)return;seen[id]=1;if(b<=a)b+=1440;
     var j=q('.job').trim(),sc=q('.schedule-title').trim();days[keys[i]].push({n:n,j:j+(sc?' ('+sc+')':''),s:a,e:b,sd:/BOH/i.test(j)?'boh':'foh'})})})})}
-var total=document.querySelectorAll('tr[data-schedule-id]').length;
+var total=document.querySelectorAll('tr[data-schedule-id]:not(.subheader-row)').length; /* section header rows are not people */
 show('Reading the week of '+label+'…<br><small>Keep this tab open and on screen.</small><div id="tthsp" style="height:8px;background:#eee;border-radius:8px;margin-top:10px;overflow:hidden"><i style="display:block;height:100%;width:0;background:#dd0033"></i></div>');
 var y0=box.scrollTop,y=0,step=Math.max(150,box.clientHeight*0.5),pass=0;
 function bar(){var b=document.querySelector('#tthsp i');if(b)b.style.width=Math.min(100,Math.round(100*y/Math.max(1,box.scrollHeight)))+'%'}
