@@ -18,6 +18,22 @@ function todayYmd(){var d=new Date();return d.getFullYear()+'-'+String(d.getMont
 function planPct(pl){var n=pl.steps.length;if(!n)return pl.status==='done'?100:0;return Math.round(100*pl.steps.filter(function(s){return s.done}).length/n)}
 function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)}
 
+/* ---- evaluations linked to people ----
+   Each person-evaluation (IPOS, DT Expo, Front Counter, FC Runner, Secret Shopper) is matched to a profile:
+   1) a link a manager set (Match evaluations), else 2) exact full name, else 3) close full-name spelling,
+   else 4) a first name only one person has (flagged "check"). */
+function NK(s){return String(s||'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim()}
+function lev(a,b){var m=[],i,j;for(j=0;j<=b.length;j++)m[j]=j;for(i=1;i<=a.length;i++){var p=m[0];m[0]=i;for(j=1;j<=b.length;j++){var t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]}
+function evalList(){var S=window.L&&L.sheets||{};return Object.keys(S).map(function(k){return S[k]}).filter(function(s){return s&&EVALS[s.type]&&EVALS[s.type].person&&String(s.member||'').trim()})}
+function autoMatch(name){var k=NK(name),ppl=TR.db.people;if(!k)return null;
+  var ex=ppl.filter(function(p){return NK(p.name)===k});if(ex.length===1)return{p:ex[0],how:'name'};
+  if(k.indexOf(' ')>0){var cl=ppl.filter(function(p){return lev(NK(p.name),k)<=2});if(cl.length===1)return{p:cl[0],how:'spelling'};return null}
+  var fn=ppl.filter(function(p){return NK(p.name).split(' ')[0]===k});if(fn.length===1)return{p:fn[0],how:'first'};return null}
+function resolve(s){var lk=TR.db.links||{};if(Object.prototype.hasOwnProperty.call(lk,s.id))return lk[s.id]?{pid:lk[s.id],how:'set'}:{pid:'',how:'none'};
+  var m=autoMatch(s.member);return m?{pid:m.p.id,how:m.how}:{pid:null,how:'?'}}
+function evalsFor(pid){return evalList().filter(function(s){return resolve(s).pid===pid}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})}
+function evRow(s){var r=score(s),how=resolve(s).how;return'<button type="button" class="trev" data-ev="'+H(s.id)+'"><span><b>'+H(EV(s.type).short)+'</b> · '+H(fmtDate(s.date))+(s.part?' · '+H(s.part):'')+'<small>'+(s.by?'By '+H(s.by):'')+(NK(s.member)!==NK(TR.edit&&TR.edit.name)?' · written as “'+H(s.member)+'”':'')+(how==='first'?' · <b class="trchk">matched by first name, check</b>':'')+'</small></span><span class="trevpct '+(r.pct==null?'':r.pct>=90?'hi':r.pct>=75?'mid':'lo')+'">'+(r.pct==null?'–':r.pct+'%')+'</span></button>'}
+
 /* ---- server ---- */
 function call(tr){if(!syncOn())return Promise.reject(new Error('This device isn’t connected. Open the pinned GroupMe link first.'));
   tr.by=byName();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?'Wrong access key. Open the pinned GroupMe link again.':(e||'Something went wrong.'))}
@@ -36,6 +52,7 @@ function render(){var box=$('v_tr');if(!box||box.hidden||!L.mpw)return;
   if(TR.tool==='positions')return renderPositions(box);
   if(TR.tool==='import')return renderImport(box);
   if(TR.tool==='log')return renderLog(box);
+  if(TR.tool==='match')return renderMatch(box);
   renderList(box)}
 
 /* ---- list ---- */
@@ -52,17 +69,20 @@ function renderList(box){var db=TR.db,h='';
   h+='<div class="card"><div class="row"><label class="wide">Search<input id="tr_q" type="search" placeholder="Name or role" value="'+H(TR.q)+'" autocomplete="off"></label>'+
     '<label>Position<select id="tr_pos"><option value="">All positions</option>'+db.positions.map(function(x){return'<option value="'+H(x)+'"'+(TR.pos===x?' selected':'')+'>Trained: '+H(x)+'</option>'}).join('')+db.positions.map(function(x){return'<option value="!'+H(x)+'"'+(TR.pos==='!'+x?' selected':'')+'>Not trained: '+H(x)+'</option>'}).join('')+'</select></label>'+
     '<label>Show<select id="tr_show"><option value="active"'+(TR.show==='active'?' selected':'')+'>Active</option><option value="inactive"'+(TR.show==='inactive'?' selected':'')+'>Inactive</option><option value="all"'+(TR.show==='all'?' selected':'')+'>Everyone</option></select></label></div>'+
-    '<div class="actions" style="margin-top:12px"><button class="primary" type="button" id="tr_add">+ Add person</button><button type="button" id="tr_t_pos">Positions</button><button type="button" id="tr_t_imp">Import spreadsheet</button><button type="button" id="tr_t_log">Activity</button><button type="button" id="tr_ref">'+(TR.busy?'Refreshing…':'Refresh')+'</button></div></div>';
+    '<div class="actions" style="margin-top:12px"><button class="primary" type="button" id="tr_add">+ Add person</button><button type="button" id="tr_t_pos">Positions</button><button type="button" id="tr_t_imp">Import spreadsheet</button><button type="button" id="tr_t_match">Match evaluations</button><button type="button" id="tr_t_log">Activity</button><button type="button" id="tr_ref">'+(TR.busy?'Refreshing…':'Refresh')+'</button></div></div>';
   h+='<div class="small" style="margin:0 6px 8px">'+ppl.length+' '+(ppl.length===1?'person':'people')+(TR.at?' · updated '+new Date(TR.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'')+'</div>';
   if(!ppl.length)h+='<div class="card"><p class="empty">'+(db.people.length?'Nobody matches.':'No one yet. Tap Import spreadsheet to bring in the crew, or + Add person.')+'</p></div>';
+  var EVC={},unm=0;evalList().forEach(function(s){var r=resolve(s);if(r.pid)EVC[r.pid]=(EVC[r.pid]||0)+1;else if(r.pid===null)unm++});
+  if(unm)h+='<div class="card trwarn"><b>'+unm+' evaluation'+(unm>1?'s':'')+'</b> could not be matched to a person. <button type="button" id="tr_t_match2">Match evaluations</button></div>';
   h+='<div class="trlist">'+ppl.map(function(p){var t=trained(p).length,op=p.plans.filter(function(x){return x.status!=='done'}),pl=op[0];
-    return'<button type="button" class="trrow" data-p="'+H(p.id)+'"><span class="trav">'+H(initials(p.name))+'</span><span class="trmain"><b>'+H(p.name)+'</b><span>'+H(p.role||'Team Member')+(p.status==='inactive'?' · inactive':'')+'</span>'+
+    var ne=EVC[p.id]||0;return'<button type="button" class="trrow" data-p="'+H(p.id)+'"><span class="trav">'+H(initials(p.name))+'</span><span class="trmain"><b>'+H(p.name)+'</b><span>'+H(p.role||'Team Member')+(p.status==='inactive'?' · inactive':'')+(ne?' · '+ne+' eval'+(ne>1?'s':''):'')+'</span>'+
       '<span class="trbar" title="Positions trained"><i style="width:'+(db.positions.length?Math.round(100*t/db.positions.length):0)+'%"></i></span></span><span class="trside"><b>'+t+'/'+db.positions.length+'</b><span>trained</span>'+(pl?'<span class="trplan">'+op.length+' plan'+(op.length>1?'s':'')+' · '+planPct(pl)+'%</span>':'')+'</span></button>'}).join('')+'</div>';
   box.innerHTML=h;bind();
   var qi=$('tr_q');qi.oninput=function(){TR.q=this.value;var pos=this.selectionStart;renderList(box);var n=$('tr_q');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
   $('tr_pos').onchange=function(){TR.pos=this.value;render()};$('tr_show').onchange=function(){TR.show=this.value;render()};
   $('tr_add').onclick=function(){openProfile(null)};$('tr_t_pos').onclick=function(){TR.tool='positions';render();scrollTo(0,0)};
-  $('tr_t_imp').onclick=function(){TR.tool='import';render();scrollTo(0,0)};$('tr_t_log').onclick=function(){TR.tool='log';render();scrollTo(0,0)};$('tr_ref').onclick=function(){load(true)};
+  $('tr_t_imp').onclick=function(){TR.tool='import';render();scrollTo(0,0)};$('tr_t_log').onclick=function(){TR.tool='log';render();scrollTo(0,0)};
+  $('tr_t_match').onclick=function(){TR.tool='match';render();scrollTo(0,0)};var m2=$('tr_t_match2');if(m2)m2.onclick=$('tr_t_match').onclick;$('tr_ref').onclick=function(){load(true)};
   box.querySelectorAll('.trrow').forEach(function(b){b.onclick=function(){openProfile(b.dataset.p)}})}
 function initials(n){return String(n||'?').trim().split(/\s+/).map(function(w){return w.charAt(0)}).slice(0,2).join('').toUpperCase()}
 function bind(){var r=$('tr_retry');if(r)r.onclick=function(){load()}}
@@ -82,6 +102,7 @@ function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
     '<label class="wide" style="margin-top:10px">Manager notes<textarea data-f="notes" placeholder="Strengths, goals, things to work on">'+H(p.notes)+'</textarea></label></div>';
   h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Position ratings</h3><button type="button" class="back" id="tr_leg">0–10 guide</button></div><p class="small" style="margin:4px 0 10px">0 = not trained. 1–10 = trained (10 = can train others).</p><div class="trgrid">'+
     db.positions.map(function(x){var v=Number(p.s[x])||0;return'<label class="trpos '+lvl(v)+'"><span>'+H(x)+'</span><select data-s="'+H(x)+'">'+LEG.map(function(m,i){return'<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+(i===0?' · not trained':'')+'</option>'}).join('')+'</select></label>'}).join('')+'</div></div>';
+  if(!isNew){var EVS=evalsFor(p.id);h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Evaluations ('+EVS.length+')</h3></div>'+(EVS.length?'<div class="trevs">'+EVS.map(evRow).join('')+'</div>':'<p class="small" style="margin:8px 0 0">No evaluations yet. IPOS, Drive-Thru Expo, Front Counter, FC Runner and Secret Shopper evals of this person show here.</p>')+'</div>'}
   h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Training plans</h3><button type="button" id="tr_np">+ New plan</button></div>';
   if(!p.plans.length)h+='<p class="small" style="margin:8px 0 0">No plans yet. A plan is a list of steps with due dates. Checking off a step that names a position marks that position trained.</p>';
   p.plans.forEach(function(pl,pi){var pct=planPct(pl),od=pl.due&&pl.status!=='done'&&pl.due<todayYmd();
@@ -96,6 +117,7 @@ function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
   box.innerHTML=h;
   function mark(){TR.dirty=true;var m=$('tr_msg');if(m)m.textContent='You have unsaved changes.'}
   $('tr_back').onclick=closeProfile;$('tr_cx').onclick=closeProfile;
+  box.querySelectorAll('[data-ev]').forEach(function(el){el.onclick=function(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.dirty=false;if(pick(el.dataset.ev)!==false){location.hash='';go('sheet')}}});
   $('tr_leg').onclick=function(){alertBox('Rating guide (0–10)',LEG.map(function(m,i){return i+' – '+m}).join('\n'))};
   box.querySelectorAll('[data-f]').forEach(function(el){el.oninput=el.onchange=function(){p[el.dataset.f]=el.value;mark()}});
   box.querySelectorAll('[data-s]').forEach(function(el){el.onchange=function(){p.s[el.dataset.s]=Number(el.value);el.parentNode.className='trpos '+lvl(el.value);mark()}});
@@ -191,6 +213,22 @@ function parseXlsx(buf){var z=new Uint8Array(buf),dv=new DataView(buf),files={},
         var t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0],val=v?v.textContent:'';if(t==='s')val=ss[+val]||'';else if(t==='inlineStr'){var is=c.getElementsByTagName('t')[0];val=is?is.textContent:''}else if(val!==''&&!isNaN(+val))val=+val;row[col]=val});
       out[ri]=row});
     return out.filter(Boolean)})}
+
+/* ---- match evaluations to people ---- */
+function renderMatch(box){var groups={},ppl=TR.db.people.slice().sort(function(a,b){return a.name.toLowerCase()<b.name.toLowerCase()?-1:1});
+  evalList().forEach(function(s){var r=resolve(s),k=s.member.trim();if(r.how==='name'||r.how==='set'&&NK((TR.db.people.filter(function(p){return p.id===r.pid})[0]||{}).name)===NK(k))return;
+    var g=groups[k]||(groups[k]={name:k,ids:[],how:r.how,pid:r.pid,types:{}});g.ids.push(s.id);g.types[EV(s.type).short]=1;if(r.how==='set'||r.how==='none'){g.how=r.how;g.pid=r.pid}});
+  var G=Object.keys(groups).map(function(k){return groups[k]}),ord={'?':0,first:1,spelling:2,set:3,none:4};G.sort(function(a,b){return ord[a.how]-ord[b.how]||a.name.localeCompare(b.name)});
+  var lbl={'?':'<b style="color:var(--bad)">Needs a match</b>',first:'Matched by first name, check',spelling:'Matched by close spelling, check',set:'Matched by a manager',none:'Marked not on the list'};
+  var h='<button class="back" type="button" id="tr_back">‹ All crew</button><div class="card"><h3>Match evaluations</h3><p class="small" style="margin:0 0 10px">Evaluations list the team member by the name the evaluator typed. Exact full names match on their own. Pick the right person for the rest. Secret shoppers often only see a first name.</p>'+
+    (G.length?G.map(function(g,i){return'<div class="trmatch"><div><b>“'+H(g.name)+'”</b> <span class="small">· '+g.ids.length+' eval'+(g.ids.length>1?'s':'')+' · '+H(Object.keys(g.types).join(', '))+'</span><div class="small">'+lbl[g.how]+'</div></div><select data-g="'+i+'"><option value="?"'+(g.pid===null?' selected':'')+'>Choose a person…</option>'+ppl.map(function(p){return'<option value="'+H(p.id)+'"'+(g.pid===p.id?' selected':'')+'>'+H(p.name)+(p.status==='inactive'?' (inactive)':'')+'</option>'}).join('')+'<option value=""'+(g.pid===''?' selected':'')+'>Not on the list / unknown</option></select></div>'}).join(''):'<p class="empty">Every evaluation is matched by full name.</p>')+
+    '</div><div class="trsave"><div class="actions"><button class="primary" type="button" id="tr_msv">Save matches</button><button type="button" id="tr_mcx">Cancel</button></div></div>';
+  box.innerHTML=h;$('tr_back').onclick=$('tr_mcx').onclick=function(){TR.tool='';render()};
+  $('tr_msv').onclick=function(){var btn=this,links={},n=0;box.querySelectorAll('[data-g]').forEach(function(el){var g=G[+el.dataset.g],v=el.value;if(v==='?')return;
+      if(v===g.pid&&(g.how==='set'||g.how==='none'))return;g.ids.forEach(function(id){links[id]=v;n++})});
+    if(!n){toast('No changes.');return}
+    if(!byName()){var nm=prompt('Your name (for the change log):','');if(!nm)return;L.trBy=nm.trim();lsave()}
+    btn.disabled=true;call({op:'link',links:links}).then(function(){toast('Saved '+n+' match'+(n>1?'es':'')+'.');render()},function(e){btn.disabled=false;toast(e.message)})}}
 
 /* ---- activity ---- */
 function renderLog(box){var lg=(TR.db&&TR.db.log)||[];box.innerHTML='<button class="back" type="button" id="tr_back">‹ All crew</button><div class="card"><h3>Activity</h3>'+(lg.length?'<div class="trlog">'+lg.slice(0,150).map(function(x){return'<div><span class="small">'+fmtD(x.t)+' '+new Date(x.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span> <b>'+H(x.by)+'</b> '+H(x.m)+'</div>'}).join('')+'</div>':'<p class="empty">No changes yet.</p>')+'</div>';
