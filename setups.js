@@ -136,7 +136,7 @@ function bookmarklet(){var f=function(){var P='__PORTAL__';var box=document.quer
 /* Portal side of the hand-off: tell the bookmark we are ready, take the week, save it. */
 if(window.opener&&/#setups/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},HS_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
   window.addEventListener('message',function(e){if(e.origin!==HS_ORIGIN||!e.data||e.data.tt!=='hs')return;clearInterval(iv);S.pend=e.data;if(e.data.week)S.date=pickDate(e.data);
-    if(window.view==='setups'||location.hash==='#setups')suShow()})}
+    if((typeof view!=='undefined'&&view==='setups')||location.hash==='#setups')suShow()})}
 function pickDate(d){var t=today();return d.days&&d.days[t]!==undefined?t:d.week}
 function doSync(){var d=S.pend,box=$('v_su');if(!d)return render();box.innerHTML='<div class="card"><h3>Syncing schedule…</h3><p class="small">'+d.n+' shifts from HotSchedules, week of '+H(dlabel(d.week))+'.</p></div>';
   var days={};Object.keys(d.days||{}).forEach(function(k){if(/^\d{4}-\d\d-\d\d$/.test(k)&&Array.isArray(d.days[k]))days[k]=d.days[k]});
@@ -226,4 +226,6 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
     call({op:'setup',setup:su}).then(function(r){su.id=r.id;S.dirty=false;S.date=su.date;toast('Setup saved.');S.view='list';S.cur=null;S.sel=null;render();window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
+/* cold load straight to #setups: app.js ran go('setups') before this file loaded */
+if(typeof view!=='undefined'&&view==='setups')suShow();
 })();
