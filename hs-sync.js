@@ -7,12 +7,16 @@
 var P='https://cfa-tigertown.github.io/';
 var old=document.getElementById('tths');if(old)old.remove();
 var ui=document.createElement('div');ui.id='tths';
-ui.style.cssText='position:fixed;right:20px;top:70px;z-index:2147483647;width:340px;background:#fff;border:3px solid #dd0033;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.3);font:15px/1.4 -apple-system,Segoe UI,Arial,sans-serif;color:#222;padding:16px';
+ui.style.cssText='position:fixed;right:10px;top:70px;z-index:2147483647;width:340px;max-width:calc(100vw - 20px);box-sizing:border-box;background:#fff;border:3px solid #dd0033;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.3);font:15px/1.4 -apple-system,Segoe UI,Arial,sans-serif;color:#222;padding:16px';
 document.body.appendChild(ui);
 function show(h){ui.innerHTML='<div style="font-weight:800;color:#dd0033;margin-bottom:6px">Sync to Portal</div>'+h+'<div style="text-align:right;margin-top:10px"><a href="#" id="tthsx" style="color:#777;font-size:13px">Close</a></div>';
   document.getElementById('tthsx').onclick=function(e){e.preventDefault();ui.remove()}}
 function btn(id,t){return'<button id="'+id+'" style="margin-top:10px;width:100%;padding:12px;border:0;border-radius:10px;background:#dd0033;color:#fff;font-weight:800;font-size:16px;cursor:pointer">'+t+'</button>'}
+if(/(^|\.)tmua\.cfahome\.com$/.test(location.hostname))return posSync();
+if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open HotSchedules (Scheduling) or Team Member User Administration (Manage POS Details), then click the bookmark.');return}
 var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
+if(!window.__ttGrid){apiSync(function(){if(!box||!hm){show('Could not read the schedule. Sign in to HotSchedules again, then tap the bookmark again.');return}window.__ttGrid=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)});return}
+window.__ttGrid=0;
 if(!box||!hm){show('Open HotSchedules → <b>Scheduling</b> (week view) first. Then click the bookmark again.');return}
 var w0=new Date(+hm[1],+hm[2]-1,+hm[3]);
 function Y(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -48,4 +52,67 @@ function done(){grab();var got=nSeen;
     window.addEventListener('message',lis);show('Opening the portal…');
     setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are unlocked as a manager in the portal, then click the bookmark again.')},30000)}}
 tick();
+
+/* ---- HotSchedules, any page (works on a phone): read 2 weeks of shifts from HotSchedules' own data feed.
+   Starts on the week open in Scheduling, or this week. Only our store's shifts. Falls back to the grid if the feed fails. ---- */
+function apiSync(fallback){
+  var hm2=location.hash.match(/week\/(\d{4})-(\d\d)-(\d\d)/),d0;
+  if(hm2)d0=new Date(+hm2[1],+hm2[2]-1,+hm2[3]);else{d0=new Date();d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-d0.getDay())}
+  var Y=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  var L=function(d){return(d.getMonth()+1)+'/'+d.getDate()};
+  var keys=[];for(var i=0;i<14;i++){var d=new Date(d0);d.setDate(d.getDate()+i);keys.push(Y(d))}
+  var dEnd=new Date(d0);dEnd.setDate(dEnd.getDate()+14);
+  show('Reading the schedule for '+L(d0)+'–'+L(new Date(dEnd-864e5))+'…');
+  var get=function(u){return fetch(u,{credentials:'include',headers:{Accept:'application/json'}}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
+  Promise.all([get('/hs/spring/client/employee/?active=true'),get('/hs/spring/client/jobs/'),get('/hs/spring/client/roles/'),
+    get('/hs/spring/scheduling/shift/?start='+encodeURIComponent(keys[0]+'T00:00')+'&end='+encodeURIComponent(Y(dEnd)+'T00:00'))]).then(function(r){
+    var E={},J={},R={},cc={},own=0;(r[0]||[]).forEach(function(e){E[e.id]=e});(r[1]||[]).forEach(function(x){J[x.id]=x.jobName||''});(r[2]||[]).forEach(function(x){R[x.id]=x.roleName||''});
+    var sh=(r[3]||[]).filter(function(s){return s&&E[s.ownerId]&&s.scheduled!==false});
+    sh.forEach(function(s){cc[s.clientId]=(cc[s.clientId]||0)+1});Object.keys(cc).forEach(function(k){if(!own||cc[k]>cc[own])own=k});
+    var days={};keys.forEach(function(k){days[k]=[]});var n=0,f=0;
+    sh.forEach(function(s){if(String(s.clientId)!==String(own)||!days[s.startDate])return;var t=String(s.startTime||'').match(/^(\d\d):(\d\d)/);if(!t)return;
+      var a=+t[1]*60+ +t[2],b=a+(+s.duration||0);if(b<=a)return;var e=E[s.ownerId],nm=(e.displayFullName||((e.nickname||e.firstname||'')+' '+(e.lastname||''))).trim();
+      var j=J[s.jobId]||'',ro=R[s.roleId]||'',sd=/BOH/i.test(j)||(!/FOH/i.test(j)&&/back of house/i.test(ro))?'boh':'foh';
+      days[s.startDate].push({n:nm,j:j+(ro?' ('+ro+')':''),s:a,e:b,sd:sd});n++;if(sd==='foh')f++});
+    if(!n){fallback();return}
+    var rows=keys.map(function(k,i){var d=new Date(d0);d.setDate(d.getDate()+i);return'<tr><td>'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+L(d)+'</td><td style="text-align:right">'+days[k].length+'</td></tr>'}).join('');
+    show(L(d0)+'–'+L(new Date(dEnd-864e5))+': <b>'+n+' shifts</b> ('+f+' FOH, '+(n-f)+' BOH).<div style="max-height:40vh;overflow:auto"><table style="width:100%;font-size:13px;margin-top:6px">'+rows+'</table></div>'+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#setups','_blank');
+      if(!w){show('Pop-up blocked. Allow pop-ups for HotSchedules, then tap the bookmark again.');return}
+      var data={tt:'hs',week:keys[0],days:days,n:n},sent=false;
+      var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+        show('Sent '+n+' shifts to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as a manager, then tap the bookmark again.')},30000)}
+  }).catch(function(){fallback()})}
+
+/* ---- Team Member User Administration > Manage POS Details: name, employee group, clock-in number.
+   The list shows 50 at a time, so this reads a page, clicks Next, and repeats until the last page. ---- */
+function posSync(){
+  if(!/pos-details/.test(location.pathname)){show('Open <b>POS → Manage POS Details</b> first, then click the bookmark again.');return}
+  var nextBtn=function(){return document.querySelector('button[aria-label="Go to next page"]')};
+  var firstBtn=function(){return document.querySelector('button[aria-label="Go to first page"]')};
+  var total=function(){var m=(document.body.innerText.match(/\d+\s*[–-]\s*\d+\s+of\s+(\d+)/)||[]);return m[1]?+m[1]:0};
+  if(!document.querySelector('tbody tr')||!total()){show('Pick the store (01445) and wait for the list to load, then click the bookmark again.');return}
+  var got={},rows=[],sig='',tries=0;
+  function read(){var s='';document.querySelectorAll('tbody tr').forEach(function(tr){var td=tr.querySelectorAll('td');if(td.length<4)return;
+    var n=td[1].textContent.trim(),g=td[2].textContent.trim(),p=td[3].textContent.replace(/\D/g,'');s+=p+',';if(!n||p.length<4||got[p])return;got[p]=1;rows.push([n,g,p])});return s}
+  function bar(){show('Reading the POS list… '+rows.length+' of '+total()+'<br><small>Keep this tab open and on screen.</small>')}
+  function step(){var s=read();bar();var nb=nextBtn();if(!nb||nb.disabled){finish();return}
+    sig=s;nb.click();tries=0;wait()}
+  function wait(){setTimeout(function(){var s='';document.querySelectorAll('tbody tr').forEach(function(tr){var td=tr.querySelectorAll('td');if(td.length>3)s+=td[3].textContent.replace(/\D/g,'')+','});
+    if(s&&s!==sig)return step();if(++tries>40){show('The next page did not load. Click the bookmark again.');return}wait()},250)}
+  function finish(){var T=total(),miss=T-rows.length,f=firstBtn();if(f&&!f.disabled)f.click();
+    var g={};rows.forEach(function(r){g[r[1]]=(g[r[1]]||0)+1});
+    show('POS list: <b>'+rows.length+' people</b>'+(T?' (the page says '+T+')':'')+'.<div style="font-size:13px;margin-top:6px">'+Object.keys(g).map(function(k){return k+': '+g[k]}).join(' · ')+'</div>'+
+      (miss>0?'<div style="color:#b00;font-size:13px;margin-top:6px">'+miss+' were not read. Click the bookmark again.</div>':'')+
+      '<div style="font-size:13px;margin-top:6px">New hires are added to the portal. Nobody is removed.</div>'+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#admin','_blank');
+      if(!w){show('Pop-up blocked. Allow pop-ups for tmua.cfahome.com, then click the bookmark again.');return}
+      var data={tt:'pos',rows:rows,n:rows.length},sent=false;
+      var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+        show('Sent '+rows.length+' people to the portal ✓<br><small>Check the portal tab for new hires. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin, then click the bookmark again.')},30000)}}
+  var f=firstBtn();if(f&&!f.disabled){f.click();setTimeout(step,1200)}else step()}
 })();

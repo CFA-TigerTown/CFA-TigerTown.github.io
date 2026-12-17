@@ -1,7 +1,8 @@
 /* ===== Admin (level 4 only): people, access levels, clock-in numbers, sign-ins =====
    Every action is checked on the server too (Training.gs auAdmin_). */
 (function(){
-var A={users:null,log:[],sess:{},q:'',lvl:'',busy:false,err:'',arm:'',edit:'',tool:'',locked:false,fails:0,msg:''};
+var POS_ORIGIN='https://tmua.cfahome.com';
+var A={pos:null,posRes:null,users:null,log:[],sess:{},q:'',lvl:'',busy:false,err:'',arm:'',edit:'',tool:'',locked:false,fails:0,msg:''};
 var LVN={1:'Team Member',2:'Manager',3:'Director',4:'Admin'};
 var LVD={1:'Setups they are on (view only)',2:'Everything except Secret Shopper',3:'Everything, including Secret Shopper',4:'Everything + this Admin tab'};
 function H(s){return esc(s)}
@@ -10,9 +11,24 @@ function call(o){o.tok=L.tok;return authCall(o).then(function(r){if(r&&r.error==
 function load(){if(A.busy)return;A.busy=true;A.err='';render();
   Promise.all([call({op:'users'}),call({op:'sessions'})]).then(function(rs){A.busy=false;A.locked=!!rs[0].locked;A.fails=rs[0].fails||0;A.sess=rs[1].sessions||{};render()},function(e){A.busy=false;A.err=e.message;render()})}
 function ago(t){if(!t)return'never';var m=Math.round((Date.now()-t)/60000);if(m<1)return'just now';if(m<60)return m+' min ago';var h=Math.round(m/60);if(h<48)return h+' h ago';return Math.round(h/24)+' days ago'}
-window.adShow=function(){if(!window.LV||LV()<4){$('v_ad').innerHTML='';return}render();if(!A.users)load()};
+window.adShow=function(){if(!window.LV||LV()<4){$('v_ad').innerHTML=A.pos?'<div class="card">Sign in as the admin to finish the POS sync.</div>':'';return}if(A.pos)return doPos();render();if(!A.users)load()};
+/* POS sync hand-off: the Sync to Portal bookmark on Manage POS Details opens this page and sends the list. */
+if(window.opener&&/#admin/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},POS_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
+  window.addEventListener('message',function(e){if(e.origin!==POS_ORIGIN||!e.data||e.data.tt!=='pos'||!Array.isArray(e.data.rows))return;clearInterval(iv);A.pos=e.data.rows;if(typeof view!=='undefined'&&view==='admin')adShow()})}
+function doPos(){var rows=A.pos;A.pos=null;var box=$('v_ad');box.innerHTML='<div class="card"><h3>POS sync…</h3><p class="small">Checking '+rows.length+' people from Manage POS Details.</p></div>';
+  call({op:'syncpos',rows:rows.map(function(r){return[String(r[0]).slice(0,80),String(r[1]).slice(0,40),String(r[2]).replace(/\D/g,'').slice(0,8)]})}).then(function(r){A.posRes=r;A.tool='pos';render();load()},function(e){A.err='POS sync failed: '+e.message;render()})}
+function renderPos(box){var r=A.posRes||{},li=function(a){return a&&a.length?'<ul class="small" style="margin:4px 0 0;padding-left:20px">'+a.map(function(x){return'<li>'+H(typeof x==='string'?x:x.name+(x.group?' ('+x.group+')':''))+'</li>'}).join('')+'</ul>':'<p class="small" style="margin:2px 0 0">None.</p>'};
+  var h=back()+'<div class="card"><h3>POS sync</h3><p class="small" style="margin:0 0 8px">'+(r.total||0)+' people on the POS list.</p>'+
+    '<b>New hires added ('+(r.added||[]).length+')</b>'+li(r.added)+(r.trAdded?'<p class="small" style="margin:4px 0 0">'+r.trAdded+' new Training profile'+(r.trAdded===1?'':'s')+' made.</p>':'')+
+    '<div style="margin-top:12px"><b>New clock-in number ('+(r.reset||[]).length+')</b>'+li(r.reset)+'</div>'+
+    '<div style="margin-top:12px"><b>Job changed ('+(r.moved||[]).length+')</b>'+li(r.moved)+'</div>'+
+    '<div style="margin-top:12px"><b>Not on the POS list anymore ('+(r.gone||[]).length+')</b>'+li(r.gone)+
+    ((r.gone||[]).length?'<div class="actions" style="margin-top:8px"><button id="ap_off" class="'+(A.arm==='off'?'danger':'')+'">'+(A.arm==='off'?'Tap again to turn off '+r.gone.length:'Turn off their access')+'</button></div>':'')+'</div>'+
+    ((r.skipped||[]).length?'<p class="small" style="margin-top:10px;color:#a86b00">Skipped (no usable number): '+H(r.skipped.join(', '))+'</p>':'')+'</div>';
+  box.innerHTML=h;wireBack();var b=$('ap_off');if(b)b.onclick=function(){if(A.arm!=='off')return arm('off');A.arm='';b.disabled=true;
+    call({op:'bulkoff',ids:r.gone.map(function(x){return x.id})}).then(function(x){A.posRes.gone=[];done('Access turned off for '+x.n+' people.')},function(e){b.disabled=false;toast(e.message)})}}
 function render(){var box=$('v_ad');if(!box||box.hidden)return;
-  if(A.tool==='add')return renderAdd(box);if(A.tool==='import')return renderImport(box);if(A.tool==='log')return renderLog(box);
+  if(A.tool==='add')return renderAdd(box);if(A.tool==='import')return renderImport(box);if(A.tool==='log')return renderLog(box);if(A.tool==='pos')return renderPos(box);
   var U=A.users||[],act=U.filter(function(u){return u.active}),by={1:0,2:0,3:0,4:0};act.forEach(function(u){by[u.lvl]++});
   var on=Object.keys(A.sess).length;
   var h='<div class="trhead"><h2 style="margin:0">Admin</h2><p class="small" style="margin:2px 0 0">Who can sign in, and what they can see.</p></div>';
@@ -58,9 +74,9 @@ function renderAdd(box){box.innerHTML=back()+'<div class="card"><h3>Add person</
   $('aa_g').onchange=function(){$('aa_l').value=/Manager|Leader/.test(this.value)?'2':'1'};
   $('aa_go').onclick=function(){var b=this,n=$('aa_n').value.trim(),num=$('aa_num').value.replace(/\D/g,'');if(!n||num.length<4){$('aa_err').textContent='Enter the name and a 4 to 8 digit clock-in number.';return}
     b.disabled=true;call({op:'user',user:{name:n,group:$('aa_g').value,num:num,lvl:+$('aa_l').value}}).then(function(){A.tool='';done(n+' can sign in now.')},function(e){b.disabled=false;$('aa_err').textContent=e.message})}}
-/* Paste the text of the HotSchedules "PIN Report" (Full Name, Employee Group, Clock-In PIN). New people are added; existing people get their number and job updated. */
+/* Paste the text of the clock-in PIN report from Team Member User Administration (POS > Manage POS Details > Export PDF) (Full Name, Employee Group, Clock-In PIN). New people are added; existing people get their number and job updated. */
 function parse(t){var out=[];String(t).split(/\r?\n/).forEach(function(l){var m=l.match(/^\s*(.+?)\s+(Team Leader|Manager|Cashier|Team Member)\s+(\d{4,8})\s*$/);if(m)out.push([m[1].trim(),m[2],m[3]])});return out}
-function renderImport(box){box.innerHTML=back()+'<div class="card"><h3>Load clock-in report</h3><p class="small" style="margin:0 0 8px">Open the HotSchedules <b>PIN Report</b>, select all the text, copy it, and paste it here. New people are added as Team Member or Manager (by job). Existing people get their new number. Nobody is removed.</p>'+
+function renderImport(box){box.innerHTML=back()+'<div class="card"><h3>Load clock-in report</h3><p class="small" style="margin:0 0 8px"><b>Faster:</b> on a computer, open Team Member User Administration → POS → <b>Manage POS Details</b> and click your <b>Sync to Portal</b> bookmark. It reads every page and adds new hires.</p><p class="small" style="margin:0 0 8px">Or: in Team Member User Administration → POS → Manage POS Details, tap <b>Export PDF</b>. Open the PDF, select all the text, copy it, and paste it here. New people are added as Team Member or Manager (by job). Existing people get their new number. Nobody is removed.</p>'+
   '<textarea id="ai_t" rows="8" placeholder="Waters, Levi   Manager   123456"></textarea><p class="small" id="ai_p"></p><div class="actions"><button class="primary" id="ai_go" disabled>Load</button></div></div>';wireBack();
   var rows=[];$('ai_t').oninput=function(){rows=parse(this.value);$('ai_p').textContent=rows.length?rows.length+' people found.':'No rows found yet.';$('ai_go').disabled=!rows.length};
   $('ai_go').onclick=function(){var b=this;b.disabled=true;call({op:'import',rows:rows}).then(function(r){A.tool='';done('Clock-in report: '+r.added+' added, '+r.updated+' updated'+(r.skipped.length?', skipped: '+r.skipped.join('; '):'')+'.')},function(e){b.disabled=false;toast(e.message)})}}

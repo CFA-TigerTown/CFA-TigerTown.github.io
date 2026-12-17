@@ -38,7 +38,7 @@ function evRow(s){var r=score(s),how=resolve(s).how;return'<button type="button"
 
 /* ---- server ---- */
 function call(tr){if(!syncOn())return Promise.reject(new Error('This device isn’t connected. Open the pinned GroupMe link first.'));
-  tr.by=byName();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?'Wrong access key. Open the pinned GroupMe link again.':(e||'Something went wrong.'))}
+  tr.by=byName();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?(window.LV&&LV()?'Sign-in problem. Sign out, then sign in again.':'Wrong access key. Open the pinned GroupMe link again.'):(e||'Something went wrong.'))}
     if(r.db){TR.db=r.db;TR.at=Date.now();trSaveLocal()}return r})}
 function load(quiet){if(TR.busy)return;TR.busy=true;TR.err='';if(!quiet)render();
   call({op:'get'}).then(function(){TR.busy=false;render()},function(e){TR.busy=false;TR.err=e.message;render()})}

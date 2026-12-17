@@ -31,7 +31,7 @@ function by(){return String(L.trBy||'').trim()}
 
 /* ---- server ---- */
 function call(tr){if(!syncOn())return Promise.reject(new Error('This device isn’t connected. Open the pinned GroupMe link first.'));
-  tr.by=by();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?'Wrong access key. Open the pinned GroupMe link again.':(e||'Something went wrong.'))}
+  tr.by=by();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?(window.LV&&LV()?'Sign-in problem. Sign out, then sign in again.':'Wrong access key. Open the pinned GroupMe link again.'):(e||'Something went wrong.'))}
     if(r.db){S.db=r.db;S.at=Date.now();saveLocal()}return r})}
 function load(quiet){if(S.busy)return;S.busy=true;S.err='';if(!quiet)render();
   call({op:'get'}).then(function(){S.busy=false;render()},function(e){S.busy=false;S.err=e.message;render()})}
@@ -107,12 +107,14 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   box.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){var x=S.db.setups.filter(function(s){return s.id===b.dataset.copy})[0];if(!x)return;var c=JSON.parse(JSON.stringify(x));c.id='';c.extra=c.extra||[];c.add=c.add||[];c.pos.forEach(function(p){p.id=uid()});S.cur=c;S.view='edit';S.sel=null;S.dirty=true;S.msg='';render();toast('Copy made. Change the time frame, then save.');window.scrollTo(0,0)}});
   box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){var id=b.dataset.del;if(S.arm!=='del'+id){S.arm='del'+id;render();setTimeout(function(){if(S.arm==='del'+id){S.arm='';render()}},4000);return}
     S.arm='';b.disabled=true;call({op:'setupdel',id:id}).then(function(){toast('Setup deleted.');render()},function(e){toast(e.message);render()})}});
+  var bc=$('su_bmcopy');if(bc)bc.onclick=function(){var t=bookmarklet();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Now edit your bookmark and paste it as the address.')},function(){window.prompt('Copy this bookmark code:',t)})};
   var bm=$('su_bm');if(bm)bm.onclick=function(e){e.preventDefault();toast('Drag this button to your bookmarks bar. Then use it on the HotSchedules Scheduling page.')}}
 
-function syncCard(){return'<div class="card"><h3>Sync from HotSchedules</h3><ol class="small" style="margin:6px 0 10px;padding-left:20px;line-height:1.6">'+
-  '<li>On a computer, drag this button to your bookmarks bar (one time): <a id="su_bm" class="btnlink" href="'+H(bookmarklet())+'">Sync to Portal</a></li>'+
-  '<li>Open HotSchedules → <b>Scheduling</b>, on the week you want.</li><li>Click the <b>Sync to Portal</b> bookmark. Keep the tab on screen while it reads the week (about 15 seconds).</li><li>Check the count, then click <b>Send to Portal</b>. This page opens and saves the week.</li></ol>'+
-  '<p class="small" style="margin:0">Sync again after schedule changes. Each sync replaces that week’s days.</p></div>'}
+function syncCard(){return'<div class="card"><h3>Sync from HotSchedules</h3>'+
+  '<p class="small" style="margin:6px 0 4px"><b>On a computer</b> (one time): drag this button to your bookmarks bar: <a id="su_bm" class="btnlink" href="'+H(bookmarklet())+'">Sync to Portal</a></p>'+
+  '<p class="small" style="margin:10px 0 4px"><b>On a phone</b> (one time, Safari): bookmark any page, then edit that bookmark: name it <b>Sync to Portal</b> and paste this as its address. <button id="su_bmcopy" type="button">Copy bookmark code</button></p>'+
+  '<ol class="small" style="margin:8px 0 10px;padding-left:20px;line-height:1.6"><li>Sign in to HotSchedules (on a phone: app.hotschedules.com in Safari, any page).</li><li>Tap the <b>Sync to Portal</b> bookmark. It reads 2 weeks: the week open in Scheduling, or this week, plus the next week.</li><li>Check the counts, then tap <b>Send to Portal</b>. This page opens and saves them.</li></ol>'+
+  '<p class="small" style="margin:0">Sync again after schedule changes. Each sync replaces those days.</p></div>'}
 
 /* The bookmark is a small loader for hs-sync.js (on this site), so fixes never need a new bookmark. */
 function bookmarklet(){return"javascript:(function(){var s=document.createElement('script');s.src='"+PORTAL+"hs-sync.js?'+Date.now();document.body.appendChild(s)})()"}
@@ -124,7 +126,7 @@ if(window.opener&&/#setups/.test(location.hash)){var tries=0,iv=setInterval(func
 function pickDate(d){var t=today();return d.days&&d.days[t]!==undefined?t:d.week}
 function doSync(){var d=S.pend,box=$('v_su');if(!d)return render();box.innerHTML='<div class="card"><h3>Syncing schedule…</h3><p class="small">'+d.n+' shifts from HotSchedules, week of '+H(dlabel(d.week))+'.</p></div>';
   var days={};Object.keys(d.days||{}).forEach(function(k){if(/^\d{4}-\d\d-\d\d$/.test(k)&&Array.isArray(d.days[k]))days[k]=d.days[k]});
-  S.pend=null;call({op:'sched',days:days}).then(function(r){S.msg='Synced '+r.shifts+' shifts for the week of '+dlabel(d.week)+'.';S.view='list';render()},function(e){S.err='Sync failed: '+e.message;S.view='list';render()})}
+  S.pend=null;call({op:'sched',days:days}).then(function(r){S.msg='Synced '+r.shifts+' shifts on '+r.days+' days, starting '+dlabel(d.week)+'.';S.view='list';render()},function(e){S.err='Sync failed: '+e.message;S.view='list';render()})}
 
 /* ---- new setup form ---- */
 function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">New setup</h2><button class="back" id="su_cancel">Cancel</button></div><div class="card">'+
