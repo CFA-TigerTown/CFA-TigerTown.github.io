@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v87';
+var APP_VER='tt-evals-v88';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -450,7 +450,7 @@ function showHelp(){if(document.querySelector('.hmodal'))return;unzoom();var m=d
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
   '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, close enough to see if each one has a label.</li>'+
   '<li><b>Stills save as you go.</b> When you slow down for a moment, the screen flashes and a still saves. Normal hand shake is fine. Tap 📸 Snap to log a still of anything not compliant.</li>'+
-  '<li><b>Pause to move.</b> Tap Pause to open a door or move to the next spot. Tap Resume there. Tap Done at the end.</li>'+
+  '<li><b>Pause to skip dead time.</b> Tap Pause before you open a door, walk to the next spot or do anything that is not part of the check, so the video only shows the items. Tap Resume when you are ready. Tap Done at the end.</li>'+
   '<li><b>Answer.</b> Yes = every item is labeled. No = something is not.</li>'+
   '<li><b>If No:</b> tap every still that shows a problem (🔍 to zoom), then write what was not labeled and where.</li></ol>'+
   '<p class="hwhy">Why: a leader should be able to watch your video and stills and know the answer without seeing yours.</p></div>';
