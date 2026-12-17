@@ -179,7 +179,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on an October Smart Shop (Tue = Tuesday dinner, Fri = Friday afternoon).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v86';
+var APP_VER='tt-evals-v87';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -374,7 +374,7 @@ function srcOf(x){return typeof x==='string'?x:(x&&x.size?URL.createObjectURL(x)
 function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(/"/g,'')+'"] .vpgrid');if(!el)return;var s0=sh;
   vget(s0.id+'|'+id,function(o){if(sh!==s0||!el.isConnected)return;var sn=(o&&o.sn)||[];if(!sn.length){el.textContent='The stills are not on this device. Tap Record again.';return}
     var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){var src=srcOf(u);return'<div class="vpcell"><button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+src+'" alt="" loading="lazy" decoding="async"><span>'+(i+1)+'</span></button><button type="button" class="vpz" data-vpz="'+src+'" aria-label="Zoom in on still '+(i+1)+'">🔍</button></div>'}).join('')})}
-/* Full-size view of a still, to read the labels. Tap the picture to switch between fit and close-up. */
+/* Full-size view of a still, to check the labels. Tap the picture to switch between fit and close-up. */
 function zoomStill(src){var m=document.createElement('div');m.className='zmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Still, full size');
   m.innerHTML='<div class="zbar"><span>Tap the picture to zoom in or out. Drag to move.</span><button type="button" class="hx" aria-label="Close">✕</button></div><div class="zbox"><img src="'+src+'" alt="Still, full size"></div>';document.body.appendChild(m);
   var img=m.querySelector('img');img.onclick=function(){m.classList.toggle('big')};function close(){m.remove();document.removeEventListener('keydown',k)}function k(e){if(e.key==='Escape')close()}m.querySelector('.hx').onclick=close;document.addEventListener('keydown',k);m.querySelector('.hx').focus()}
@@ -393,7 +393,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('This device can’t record video in the app. Update it or use another device.');return}
   unzoom();
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
-  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to read the labels. Slow down for a moment on each shelf: a still saves each time. Tap Snap to log anything not compliant. Tap Pause for doors or walking.</div>'+
+  ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>Pan slowly over every item, close enough to see if each one has a label. Slow down for a moment and a still saves. Tap Snap to log anything not compliant. Tap Pause for doors or walking.</div>'+
     '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
@@ -448,8 +448,8 @@ function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);r
 /* "?" on a date-label question: a short how-to with an animation. */
 function showHelp(){if(document.querySelector('.hmodal'))return;unzoom();var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+HELP_ANIM+
-  '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, top to bottom, close enough to read the labels.</li>'+
-  '<li><b>Slow down on each shelf.</b> When you slow down for a moment, the screen flashes and a still saves. Normal hand shake is fine. 2 or 3 per shelf is normal. Tap 📸 Snap to log a still of anything not compliant.</li>'+
+  '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. Pan slowly over every item, close enough to see if each one has a label.</li>'+
+  '<li><b>Stills save as you go.</b> When you slow down for a moment, the screen flashes and a still saves. Normal hand shake is fine. Tap 📸 Snap to log a still of anything not compliant.</li>'+
   '<li><b>Pause to move.</b> Tap Pause to open a door or move to the next spot. Tap Resume there. Tap Done at the end.</li>'+
   '<li><b>Answer.</b> Yes = every item is labeled. No = something is not.</li>'+
   '<li><b>If No:</b> tap every still that shows a problem (🔍 to zoom), then write what was not labeled and where.</li></ol>'+
@@ -465,7 +465,7 @@ var HELP_ANIM='<div class="hanim" aria-hidden="true"><svg viewBox="0 0 320 190" 
   '<g class="hph"><g class="hdim"><rect x="20" y="55" width="130" height="38" rx="6" fill="none" stroke="#1b2430" stroke-width="3.5"/><rect class="hfl" x="22" y="57" width="126" height="34" rx="4" fill="#ffffff" opacity="0"/></g></g>'+
   '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">⏸ Paused: moving</text>'+
   [1,2,3,4,5,6,7,8].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">📸 '+n+'</text>'}).join('')+
-  '<text x="20" y="176" font-size="12.5" fill="#1b2430">Slow down on each shelf to save a still.</text></g>'+
+  '<text x="20" y="176" font-size="12.5" fill="#1b2430">Slow down for a moment to save a still.</text></g>'+
   '<g class="hs2"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f6f7f9"/>'+
   '<rect x="24" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="89" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#1f7a4d">Yes</text>'+
   '<rect class="hno" x="166" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="231" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#b3203a">No</text>'+
@@ -740,7 +740,7 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
   y=doc.lastAutoTable.finalY+18;
   var vids=[];e.secs.forEach(function(sec){sec.items.forEach(function(it){var id=iid(s.type,it);if(it[11]&&s.vd&&s.vd[id]&&(s.a[id]==='y'||s.a[id]==='n'))vids.push([it,id])})});
   if(vids.length){doc.addPage();y=50;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(0,0,0);doc.text('Videos',40,y);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor.apply(doc,C.muted);
-    var sub_=doc.splitTextToSize(pdfText('Tap Play video to watch, or See all sharp stills to read the labels. Both are deleted after 60 days (or sooner if storage is full). The stills below stay.'),W-80);doc.text(sub_,40,y+14);doc.setTextColor(0,0,0);y+=20+sub_.length*11;
+    var sub_=doc.splitTextToSize(pdfText('Tap Play video to watch, or See all sharp stills to check the labels. Both are deleted after 60 days (or sooner if storage is full). The stills below stay.'),W-80);doc.text(sub_,40,y+14);doc.setTextColor(0,0,0);y+=20+sub_.length*11;
     var PHv=doc.internal.pageSize.getHeight(),sw=Math.floor((W-80-24)/4);
     vids.forEach(function(x){var it=x[0],id=x[1],v=s.vd[id],st=pics(s,id+'#v'),sh_=0;st.forEach(function(u){try{var pr=doc.getImageProperties(u);sh_=Math.max(sh_,Math.round(sw*pr.height/pr.width))}catch(er){}});
       doc.setFontSize(9);doc.setFont('helvetica','bold');var cap=doc.splitTextToSize(pdfText(qt(s,it)+'  ['+(s.a[id]==='n'?'No':'Yes')+']'),W-80),need=cap.length*11+8+sh_+24;
