@@ -26,7 +26,7 @@ h1{font-size:22px;margin:6px 0 2px}
 .status{font-size:13px;color:var(--muted);margin:0 0 12px}
 .status b{color:var(--ok)}
 .status.warn b{color:var(--bad)}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
 .tabs button{border:0;min-height:44px;font-weight:600;background:transparent;color:var(--muted)}
 .tabs button.on{background:var(--accent);color:var(--accentfg)}
 .recrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.recrow .pbtn{margin:0}.qhelp{width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px;border-radius:50%;border:2px solid var(--accent);background:var(--card);color:var(--accent);font-weight:800;font-size:16px;line-height:1;padding:0;vertical-align:middle}.labstep{font-size:14px;color:var(--muted);margin:8px 0 6px}.labstep b{color:var(--text)}.item.lab .opts button:disabled{opacity:.4}.labnote{display:block;font-size:14px;margin:6px 0}.note textarea.need{border-color:var(--bad);background:var(--badbg)}.hmodal{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}.hcard{background:var(--card);color:var(--text);border-radius:16px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:16px 18px}.hhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.hhead h3{margin:0;font-size:18px}.hx{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:18px}.hanim{margin:10px 0;border-radius:12px;overflow:hidden}.hsteps{margin:8px 0;padding-left:20px;font-size:15px;line-height:1.4}.hsteps li{margin-bottom:6px}.hwhy{font-size:14px;color:var(--muted);margin:6px 0 0}.hanim .hs1{animation:hs1 14s infinite}.hanim .hs2{opacity:0;animation:hs2 14s infinite}@keyframes hs1{0%,56%{opacity:1}59%,97%{opacity:0}100%{opacity:1}}@keyframes hs2{0%,57%{opacity:0}60%,96%{opacity:1}99%,100%{opacity:0}}.hanim .hph{animation:hph 14s infinite}.hanim .hfl{animation:hfl 14s infinite}.hanim .hc{opacity:0}.hanim .hno{animation:hno 14s infinite}@keyframes hno{0%,65%{fill:#fff;stroke:#c9d0d8}67%,100%{fill:#fbe3e8;stroke:#b3203a}}.hanim .hst{opacity:0;animation:hst 14s infinite}@keyframes hst{0%,69%{opacity:0}72%,100%{opacity:1}}.hanim .hpk{animation:hpk 14s infinite}@keyframes hpk{0%,77%{stroke:#e8e2d9}79%,100%{stroke:#b3203a}}.hanim .hnote{opacity:0;animation:hnote 14s infinite}@keyframes hnote{0%,83%{opacity:0}86%,100%{opacity:1}}.hanim .hrec{animation:hrec 14s infinite}.hanim .hpau{opacity:0;animation:hpau 14s infinite}.hanim .hdim{animation:hdim 14s infinite}@keyframes hrec{0%,29%{opacity:1}30%,40%{opacity:0}41%,100%{opacity:1}}@keyframes hpau{0%,29%{opacity:0}30%,40%{opacity:1}41%,100%{opacity:0}}@keyframes hdim{0%,29%{opacity:1}30%,40%{opacity:.35}41%,100%{opacity:1}}.vrec .vstate{position:absolute;left:16px;right:16px;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);text-align:center;font-weight:800;font-size:16px;padding:8px 12px;border-radius:10px}.vrec .vstate.off{background:rgba(0,0,0,.65);color:#fff}.vrec .vstate.rec{background:#d22;color:#fff}.vrec .vstate.pause{background:#fff4cc;color:#3d3000}.vrec.paused video{opacity:.35}.vrec .vsnapbtn{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 80px);min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #fff;background:rgba(0,0,0,.55);color:#fff;font-weight:800;font-size:16px}.vrec .vtorch{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 182px);min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #fff;background:rgba(0,0,0,.55);color:#fff;font-weight:800;font-size:16px}.vrec .vtorch.on{background:#ffd84d;color:#111;border-color:#ffd84d}.vrec .vdone{background:#fff;color:#111}.vrec .vtop{max-height:40vh;overflow:auto}@keyframes hph{0%,3%{transform:translate(0,-6px)}28%{transform:translate(0,40px)}30%{transform:translate(0,40px)}40%{transform:translate(154px,-6px)}42%{transform:translate(154px,-6px)}57%,100%{transform:translate(154px,40px)}}@keyframes hfl{5%{opacity:0}6%{opacity:.9}7%{opacity:0}11%{opacity:0}12%{opacity:.9}13%{opacity:0}17%{opacity:0}18%{opacity:.9}19%{opacity:0}23%{opacity:0}24%{opacity:.9}25%{opacity:0}43%{opacity:0}44%{opacity:.9}45%{opacity:0}47%{opacity:0}48%{opacity:.9}49%{opacity:0}51%{opacity:0}52%{opacity:.9}53%{opacity:0}55%{opacity:0}56%{opacity:.9}57%{opacity:0}}.hanim .hc1{animation:hc1 14s infinite}@keyframes hc1{0%,5%{opacity:0}6%,11%{opacity:1}12%,100%{opacity:0}}.hanim .hc2{animation:hc2 14s infinite}@keyframes hc2{0%,11%{opacity:0}12%,17%{opacity:1}18%,100%{opacity:0}}.hanim .hc3{animation:hc3 14s infinite}@keyframes hc3{0%,17%{opacity:0}18%,23%{opacity:1}24%,100%{opacity:0}}.hanim .hc4{animation:hc4 14s infinite}@keyframes hc4{0%,23%{opacity:0}24%,43%{opacity:1}44%,100%{opacity:0}}.hanim .hc5{animation:hc5 14s infinite}@keyframes hc5{0%,43%{opacity:0}44%,47%{opacity:1}48%,100%{opacity:0}}.hanim .hc6{animation:hc6 14s infinite}@keyframes hc6{0%,47%{opacity:0}48%,51%{opacity:1}52%,100%{opacity:0}}.hanim .hc7{animation:hc7 14s infinite}@keyframes hc7{0%,51%{opacity:0}52%,55%{opacity:1}56%,100%{opacity:0}}.hanim .hc8{animation:hc8 14s infinite}@keyframes hc8{0%,55%{opacity:0}56%,57%{opacity:1}58%,100%{opacity:0}}@media (prefers-reduced-motion:reduce){.hanim{display:none}}
@@ -243,6 +243,35 @@ body:not(.shop) .kpi .v{color:var(--navy)}
 body:not(.shop) .track i{background:var(--accent)}
 body:not(.shop) .toast{background:#2b1e19;color:#fff;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 body:not(.shop) #submit{min-height:56px;font-size:18px}
+.trhead{margin:4px 4px 12px}
+.kpis.trk{grid-template-columns:repeat(3,1fr)}.kpis.trk .kpi{padding:10px 12px}.kpis.trk .v{font-size:24px}
+.trerr{border-left:6px solid var(--bad)!important;color:var(--bad)}
+.trlist{display:grid;gap:10px}
+.trrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;min-height:72px;border-radius:16px;border:1.5px solid var(--line);background:var(--card)}
+.trrow:active{border-color:var(--accent)}
+.trav{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--badbg);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+.trav.big{flex-basis:60px;width:60px;height:60px;font-size:20px}
+.trmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.trmain b{font-size:17px}.trmain>span{font-size:13px;color:var(--muted)}
+.trbar,.trpbar{display:block;height:6px;border-radius:6px;background:var(--barbg);overflow:hidden;margin-top:4px}.trbar i,.trpbar i{display:block;height:100%;background:var(--accent);border-radius:6px}.trpbar i{background:var(--ok)}
+.trside{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:12px;color:var(--muted);white-space:nowrap}.trside b{font-size:16px;color:var(--text)}
+.trplan{margin-top:3px;padding:1px 8px;border-radius:99px;background:var(--okbg);color:var(--ok);font-weight:700}
+.trprofhead{display:flex;align-items:center;gap:14px}
+.trstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.trstats div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}.trstats b{display:block;font-size:20px}.trstats span{font-size:12px;color:var(--muted)}
+.trsecthead{display:flex;justify-content:space-between;align-items:center;gap:10px}.trsecthead .back{min-height:36px;font-size:14px}
+.trgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.trpos{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);font-size:13px;font-weight:700;color:var(--text)}
+.trpos select{min-height:40px;padding:6px 10px;font-weight:600}
+.trpos.lo{border-color:#e0a31a;background:rgba(224,163,26,.08)}.trpos.mid{border-color:#2f7fbf;background:rgba(47,127,191,.08)}.trpos.hi{border-color:var(--ok);background:var(--okbg)}.trpos.z{color:var(--muted)}
+.trplancard{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}.trplancard.done{opacity:.75}
+.trsteps{display:flex;flex-direction:column;gap:8px}
+.trstep{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:12px;background:var(--bg)}.trstep.on .trstepmain>input{text-decoration:line-through;color:var(--muted)}
+.trstep>input[type=checkbox]{-webkit-appearance:checkbox;appearance:auto;width:26px;height:26px;min-height:0;flex:0 0 26px;margin:10px 0 0;padding:0;accent-color:#1d7a4c}
+.trstepmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.trstepmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.trstepmeta select,.trstepmeta input{width:auto;flex:1 1 140px;min-height:40px;padding:6px 10px}
+.trx{min-height:40px;width:40px;padding:0;flex:0 0 40px}
+.trsave{position:sticky;bottom:0;z-index:5;background:var(--card);border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 14px);box-shadow:0 -6px 20px rgba(0,0,0,.08);margin:0 -2px}
+.trposrow{display:flex;gap:6px;margin-bottom:6px}.trposrow input{flex:1}.trposrow button{min-height:46px;width:46px;padding:0}
+.trlog{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.trpre{white-space:pre-wrap;font:15px/1.5 inherit;margin:10px 0 0}
 input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}
 </style>
 </head>
@@ -258,7 +287,8 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 
 <div class="tabs" role="tablist" id="tabs">
   <button id="t_eval" class="on" role="tab">Evaluate</button>
-  <button id="t_mgr" role="tab">Manager view</button>
+  <button id="t_tr" role="tab">Training</button>
+  <button id="t_mgr" role="tab">Manager</button>
 </div>
 
 <!-- HOME: pick an evaluation -->
@@ -344,6 +374,8 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 </section>
 
 <!-- MANAGER -->
+<section id="v_tr" hidden></section>
+
 <section id="v_mgr" hidden>
 <div class="card" id="mgrlock" hidden>
   <h3>Manager password</h3>
@@ -416,5 +448,6 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="app.js"></script>
+<script src="training.js"></script>
 </body>
 </html>
