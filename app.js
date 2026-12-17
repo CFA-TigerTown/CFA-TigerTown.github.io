@@ -264,12 +264,13 @@ function ML(it){return SAFEIT.indexOf(it)>=0?'Missed on SAFE':'Missed on Smart S
 var ORDER=['ipos','co','boh','am','pm','mock','fac','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
 var MENUS={lead:{evals:['ipos','dte','fc','fcr','co','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
+  tm:{evals:[],mgr:false,title:'',sw:''},
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v110';
+var APP_VER='tt-evals-v111';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -307,7 +308,7 @@ function who(s){var e=EV(s.type);if(e.anon)return 'Secret shopper'+(s.member?' �
 
 /* ===== Storage (this device) ===== */
 var KEY='ipos_eval_v1',L={sheets:{},cur:null,mine:{},dirty:{},dels:{},key:'',sid:'',spw:'',mpw:'',lastSync:0},storeOk=true;
-function lload(){try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);Object.keys(obj(p.sheets)).forEach(function(k){L.sheets[k]=norm(k,p.sheets[k])});L.cur=p.cur||null;L.mine=obj(p.mine);L.dirty=obj(p.dirty);L.dels=obj(p.dels);L.key=str(p.key,200);L.sid=str(p.sid,200);L.spw=str(p.spw,200);L.mpw=str(p.mpw,200);L.role=MENUS[p.role]?p.role:'';L.lastSync=+p.lastSync||0;L.trBy=str(p.trBy,60)}}catch(e){storeOk=false}}
+function lload(){try{var r=localStorage.getItem(KEY);if(r){var p=JSON.parse(r);Object.keys(obj(p.sheets)).forEach(function(k){L.sheets[k]=norm(k,p.sheets[k])});L.cur=p.cur||null;L.mine=obj(p.mine);L.dirty=obj(p.dirty);L.dels=obj(p.dels);L.key=str(p.key,200);L.sid=str(p.sid,200);L.spw=str(p.spw,200);L.mpw=str(p.mpw,200);L.role=MENUS[p.role]?p.role:'';L.lastSync=+p.lastSync||0;L.trBy=str(p.trBy,60);L.tok=str(p.tok,200);L.me=(p.me&&typeof p.me==='object')?p.me:null;L.dev=str(p.dev,40)}}catch(e){storeOk=false}}
 /* Photos are kept in IndexedDB (room for hundreds of MB). localStorage only holds the text (about 5 MB on iPad).
    When localStorage was full, saves failed without notice and a reopened app lost the newest answers and photos. */
 var PDB=null,PSIG={};
@@ -342,7 +343,7 @@ function mine(){return Object.keys(L.sheets).filter(function(k){return L.mine[k]
 var SUB0='';
 function applyRole(){var M=MENU();if(!SUB0)SUB0=$('subline').innerHTML;
   $('subline').innerHTML=(M&&M.sub)?esc(M.sub):SUB0;
-  $('t_mgr').hidden=!(M&&M.mgr);$('t_tr').hidden=!(M&&M.mgr);$('t_su').hidden=!(M&&M.mgr);$('tabs').hidden=!(M&&M.mgr);
+  var lv=LV();$('t_eval').hidden=lv<2;$('t_mgr').hidden=lv<2;$('t_tr').hidden=lv<2;$('t_su').hidden=lv<1;$('t_ad').hidden=lv<4;$('tabs').hidden=lv<1;$('switchrole').hidden=lv>=1;whoBar();
   $('rolecard').hidden=!!M;$('evalcard').hidden=!M;
   if(M){$('menutitle').textContent=M.title;$('switchrole').textContent=M.sw}}
 /* Full mock SAFE is weekly (Monday to Sunday). */
@@ -691,7 +692,7 @@ function shopMail(s){var e=EV(s.type),out={subject:'Secret Shopper - '+fmtDate(s
 
 /* ===== Manager lock ===== */
 function mgrLock(silent){L.mpw='';if(window.trClear)trClear();if(view==='training'||view==='setups'){var vv=view;setTimeout(function(){go(vv)},0)}Object.keys(L.sheets).forEach(function(k){if(!L.mine[k]){delete L.sheets[k];delete L.dirty[k]}});lsave();if(view==='manager')go('manager');if(!silent)toast('Manager view is locked on this device.')}
-$('mgr_lock').onclick=function(){mgrLock(false)};
+$('mgr_lock').onclick=function(){signOut()};
 $('mp_go').onclick=function(){var pw=$('mp_in').value.trim(),btn=this;if(!pw)return;
   joinThen('mp='+encodeURIComponent(pw),$('mp_err'),btn,function(){pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('mp_err'),btn,function(r){if(!(r&&r.ok&&r.mgr))return false;
     L.mpw=pw;lsave();$('mp_in').value='';go('manager');return true})})};
@@ -699,7 +700,8 @@ $('mp_in').addEventListener('keydown',function(e){if(e.key==='Enter')$('mp_go').
 
 /* ===== Manager view ===== */
 var open={};
-$('m_type').innerHTML=ORDER.map(function(t){return'<option value="'+t+'">'+esc(EVALS[t].t)+'</option>'}).join('');
+function mTypes(){var cur=$('m_type').value;$('m_type').innerHTML=ORDER.filter(function(t){return t!=='shop'||LV()===0||LV()>=3}).map(function(t){return'<option value="'+t+'">'+esc(EVALS[t].t)+'</option>'}).join('');if(cur&&$('m_type').querySelector('option[value="'+cur+'"]'))$('m_type').value=cur}
+mTypes();
 function mType(){return $('m_type').value||'ipos'}
 function pool(){var t=mType();return all().filter(function(s){return s.type===t&&answered(s)})}
 function opts(sel,vals,lbl){var cur=sel.value;sel.innerHTML='<option value="">'+lbl+'</option>'+vals.map(function(v){return'<option'+(v===cur?' selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>'}).join('');if(vals.indexOf(cur)<0)sel.value=''}
@@ -941,14 +943,15 @@ $('b_file').onchange=function(){var f=this.files&&this.files[0];if(!f)return;var
 /* ===== Sync (Google Sheet via Apps Script) ===== */
 var SYNC_URL='',syncing=false,syncErr='',stimer=null;
 function syncUrl(){var c=String(window.IPOS_SYNC_URL||'').trim();return c||(L.sid?'https://script.google.com/macros/s/'+L.sid+'/exec':'')}
-function syncOn(){SYNC_URL=syncUrl();return !!(SYNC_URL&&L.key)}
+function syncOn(){SYNC_URL=syncUrl();return !!(SYNC_URL&&(empTok()||L.key))}
 function readKey(v){v=String(v||'').trim();var m=v.match(/[?&#]k=([A-Za-z0-9_-]+)/);return m?m[1]:(/^[A-Za-z0-9_-]{6,}$/.test(v)?v:'')}
 function readSid(v){var m=String(v||'').match(/[?&#]s=([A-Za-z0-9_-]{20,})/)||String(v||'').match(/macros\/s\/([A-Za-z0-9_-]{20,})/);return m?m[1]:''}
 function takeKeyFromUrl(later){var rm=(location.search+location.hash).match(/[?&#]as=(shop|lead)\b/);if(rm&&!later&&MENUS[rm[1]]&&L.role!==rm[1]){L.role=rm[1];lsave()}if(rm){try{var q=new URLSearchParams(location.search);q.delete('as');var qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash.replace(/([#&])as=(shop|lead)&?/,'$1').replace(/[#&]$/,''))}catch(e){}}var k=readKey(location.search)||readKey(location.hash),d=readSid(location.search)||readSid(location.hash);if(d&&d!==L.sid){L.sid=d;syncErr='';lsave()}if(k&&k!==L.key){L.key=k;syncErr='';lsave()}}
 function queueSync(){if(!syncOn())return;clearTimeout(stimer);stimer=setTimeout(push,1200)}
 function api(method,body){
-  if(method==='GET')return fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'k='+encodeURIComponent(L.key)+(L.mpw?'&mp='+encodeURIComponent(L.mpw):'')+'&t='+Date.now(),{cache:'no-store',redirect:'follow'}).then(function(r){return r.json()});
-  body.k=L.key;return fetch(SYNC_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json()})}
+  var tk=empTok();
+  if(method==='GET')return fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+(tk?'tok='+encodeURIComponent(tk):'k='+encodeURIComponent(L.key))+'&t='+Date.now(),{cache:'no-store',redirect:'follow'}).then(function(r){return r.json()}).then(authCheck);
+  if(tk){body.tok=tk;delete body.k;delete body.mp}else body.k=L.key;return fetch(SYNC_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json()}).then(authCheck)}
 var TABS={ipos:'IPOS',fc:'Front Counter',fcr:'FC Runner',dte:'DT Expo',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
@@ -967,7 +970,7 @@ function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=O
     lsave();setStatus();if(Object.keys(L.dirty).length)queueSync();vupload()},
   function(){syncing=false;syncErr='offline';setStatus();setTimeout(push,30000)})}
 var pulling=false;
-function pull(){if(!syncOn()||pulling)return;pulling=true;
+function pull(){if(!syncOn()||pulling||LV()===1)return;pulling=true;
   api('GET').then(function(r){pulling=false;
     if(!r||!r.ok){syncErr=r&&r.error||'error';setStatus();return}
     syncErr=Object.keys(L.dirty).length?syncErr:'';
@@ -977,7 +980,7 @@ function pull(){if(!syncOn()||pulling)return;pulling=true;
     var curChanged=false;
     (r.items||[]).forEach(function(it){if(gone[it.id])return;var loc=L.sheets[it.id];if(loc&&it.data&&it.data.mailed&&!loc.mailed){loc.mailed=1}
       if(!loc||(+it.updated>loc.updated&&!L.dirty[it.id]&&!(it.id===L.cur&&CAM&&Date.now()-CAM<180000))){var np=norm(it.id,it.data);if(loc&&loc.p&&!Object.keys(np.p).length){np.p=loc.p;np.fx=Object.keys(np.fx).length?np.fx:(loc.fx||{})}L.sheets[it.id]=np;L.sheets[it.id].updated=+it.updated||L.sheets[it.id].updated;if(it.id===L.cur)curChanged=true}});
-    L.lastSync=Date.now();lsave();
+    purgeLocal();L.lastSync=Date.now();lsave();
     if(curChanged&&view==='sheet'){var ae=document.activeElement;sh=L.sheets[L.cur];if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))){renderFields();renderItems()}}
     if(view==='home')renderHome();renderMgr();setStatus();push();deepLinks()},
   function(){pulling=false;syncErr='offline';setStatus()})}
@@ -988,10 +991,49 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)pull
 setInterval(function(){if(!document.hidden)pull()},60000);
 setInterval(function(){if(!document.hidden&&Object.keys(L.dirty).length)push();if(!document.hidden)vupload()},15000);
 
+/* ===== Sign-in with clock-in numbers =====
+   Employees sign in with their clock-in number. The server gives back a session token and their level:
+   1 Team Member/Cashier (Setups they are on, view only) · 2 Manager/Team Leader (all but Secret Shopper)
+   3 Director (all) · 4 Admin (all + Admin tab). Secret shoppers keep their own link and password (no sign-in).
+   Every request is checked on the server, so hiding a button here is only for looks. */
+function LV(){return(L.role!=='shop'&&L.tok&&L.me)?(+L.me.lvl||0):0}
+function empTok(){return L.role!=='shop'&&L.tok?L.tok:''}
+function gateView(v){if(L.role==='shop')return(v==='manager'||v==='training'||v==='setups'||v==='admin'||v==='login')?'home':v;
+  var lv=LV();if(!lv)return'login';if(v==='login')v='home';
+  if(lv===1&&v!=='setups')return'setups';
+  if(v==='admin'&&lv<4)return'home';
+  return v}
+function authCheck(r){if(r&&r.error==='signed_out'&&empTok()){signOut(true,'You were signed out. Sign in again with your clock-in number.')}else if(r&&r.error==='no_access'){toast('Your access level can’t do that.')}return r}
+function purgeLocal(){var lv=LV();if(L.role==='shop'||lv>=3)return;Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!s)return;if((lv<=1&&!L.mine[k])||(s.type==='shop'&&!L.mine[k])){delete L.sheets[k];delete L.dirty[k]}})}
+function whoBar(){var el=$('whobar');if(!el)return;var lv=LV();el.hidden=!lv;if(!lv)return;
+  el.innerHTML='Signed in as <b>'+esc(L.me.name)+'</b> · '+esc(L.me.role||'')+' · <a href="#" id="signout">Sign out</a>';$('signout').onclick=function(e){e.preventDefault();signOut()}}
+function devId(){if(!L.dev){L.dev=Math.random().toString(36).slice(2,12)+Date.now().toString(36);lsave()}return L.dev}
+function authCall(o){SYNC_URL=syncUrl();if(!SYNC_URL)return Promise.reject(new Error('No server set.'));
+  return fetch(SYNC_URL,{method:'POST',body:JSON.stringify({auth:o}),redirect:'follow'}).then(function(r){return r.json()})}
+function signIn(me,tok,rk){L.tok=tok;L.me=me;L.role=me.lvl>=2?'lead':'tm';L.mpw=me.lvl>=2?String(rk||''):'';L.trBy=me.name;L.spw='';
+  try{localStorage.removeItem('tt_training_v1');localStorage.removeItem('tt_setups_v1')}catch(e){}purgeLocal();lsave()}
+function signOut(silent,msg){var t=L.tok;if(t&&!silent)authCall({op:'logout',tok:t}).catch(function(){});
+  L.tok='';L.me=null;L.mpw='';L.role='lead';if(window.trClear)trClear();
+  Object.keys(L.sheets).forEach(function(k){if(!L.mine[k]){delete L.sheets[k];delete L.dirty[k]}});lsave();
+  try{sessionStorage.setItem('tt_lmsg',msg||'Signed out.')}catch(e){}location.hash='';location.reload()}
+function authRefresh(){if(!empTok())return;authCall({op:'me',tok:L.tok}).then(function(r){if(!r)return;if(r.error==='signed_out'){signOut(true,'You were signed out. Sign in again with your clock-in number.');return}
+  if(r.ok&&r.me){var was=L.me&&L.me.lvl,role=r.me.lvl>=2?'lead':'tm';L.me=r.me;L.mpw=r.me.lvl>=2?String(r.rk||''):'';L.trBy=r.me.name;var ch=was!==r.me.lvl||L.role!==role;L.role=role;purgeLocal();lsave();if(ch){location.reload();return}whoBar()}}).catch(function(){})}
+function showLogin(){var m='';try{m=sessionStorage.getItem('tt_lmsg')||'';sessionStorage.removeItem('tt_lmsg')}catch(e){}
+  $('li_msg').textContent=m;$('li_err').textContent='';setTimeout(function(){try{$('li_num').focus()}catch(e){}},60)}
+$('li_go').onclick=function(){var n=$('li_num').value.replace(/\D/g,''),btn=this,err=$('li_err');if(n.length<4){err.textContent='Enter your clock-in number.';return}
+  if(navigator.onLine===false){err.textContent='You need to be online to sign in.';return}
+  btn.disabled=true;err.textContent='Checking…';var slow=setTimeout(function(){err.textContent='Still checking… the server can be slow to wake up.'},6000);
+  authCall({op:'login',num:n,dev:devId()}).then(function(r){clearTimeout(slow);btn.disabled=false;
+    if(r&&r.ok&&r.tok){signIn(r.me,r.tok,r.rk);$('li_num').value='';location.hash=r.me.lvl===1?'setups':'';location.reload();return}
+    var e=r&&r.error;err.textContent=e==='locked'?'Too many wrong numbers. Wait 15 minutes, then try again.':e==='inactive'?'Your access is turned off. Talk to a manager.':'That clock-in number didn’t work. Check it and try again.'},
+  function(){clearTimeout(slow);btn.disabled=false;err.textContent='Couldn’t reach the server. Check your signal and try again.'})};
+$('li_num').addEventListener('keydown',function(e){if(e.key==='Enter')$('li_go').click()});
+$('li_shop').onclick=function(e){e.preventDefault();L.role='shop';lsave();location.hash='';go('home')};
+
 /* ===== Views ===== */
-function go(v){if((v==='manager'||v==='training'||v==='setups')&&!(MENU()&&MENU().mgr))v='home';view=v;var m=v==='manager',tr=v==='training',su=v==='setups';
-  $('v_home').hidden=v!=='home';$('v_sheet').hidden=v!=='sheet';$('v_mgr').hidden=!m;$('v_tr').hidden=!tr;$('v_su').hidden=!su;
-  $('t_eval').classList.toggle('on',!m&&!tr&&!su);$('t_mgr').classList.toggle('on',m);$('t_tr').classList.toggle('on',tr);$('t_su').classList.toggle('on',su);if(tr&&window.trShow)trShow();if(su&&window.suShow)suShow();
+function go(v){v=gateView(v);view=v;try{applyRole()}catch(e){}$('status').hidden=v==='login'||LV()===1;if(v==='login'){$('tabs').hidden=true;$('whobar').hidden=true}if(v==='manager')mTypes();var m=v==='manager',tr=v==='training',su=v==='setups',ad=v==='admin',lg=v==='login';
+  $('v_home').hidden=v!=='home';$('v_sheet').hidden=v!=='sheet';$('v_mgr').hidden=!m;$('v_tr').hidden=!tr;$('v_su').hidden=!su;$('v_ad').hidden=!ad;$('v_login').hidden=!lg;
+  $('t_eval').classList.toggle('on',!m&&!tr&&!su&&!ad);$('t_mgr').classList.toggle('on',m);$('t_tr').classList.toggle('on',tr);$('t_su').classList.toggle('on',su);$('t_ad').classList.toggle('on',ad);if(tr&&window.trShow)trShow();if(su&&window.suShow)suShow();if(ad&&window.adShow)adShow();if(lg)showLogin();
   document.body.classList.toggle('shop',v==='sheet'?!!(sh&&sh.type==='shop'):(v==='home'&&L.role==='shop'));var wasHome=document.body.classList.contains('onhome');if(v==='home'&&!wasHome&&window.nextQuote&&window.__qShown)window.nextQuote();window.__qShown=1;document.body.classList.toggle('onhome',v==='home');brand();
   if(v==='home')renderHome();
   if(v==='sheet'&&!sh){go('home');return}
@@ -1001,7 +1043,8 @@ $('t_eval').onclick=function(){location.hash='evaluate';go('home')};
 $('t_mgr').onclick=function(){location.hash='manager';go('manager')};
 $('t_tr').onclick=function(){if(view==='training'&&window.trBack&&trBack())return;location.hash='training';go('training')};
 $('t_su').onclick=function(){if(view==='setups'&&window.suBack&&suBack())return;location.hash='setups';go('setups')};
-window.addEventListener('hashchange',function(){takeKeyFromUrl(true);if(location.hash==='#manager')go('manager');else if(location.hash==='#training')go('training');else if(location.hash==='#setups')go('setups');else if(view==='manager'||view==='training'||view==='setups')go('home')});
+$('t_ad').onclick=function(){location.hash='admin';go('admin')};
+window.addEventListener('hashchange',function(){takeKeyFromUrl(true);if(location.hash==='#manager')go('manager');else if(location.hash==='#training')go('training');else if(location.hash==='#setups')go('setups');else if(location.hash==='#admin')go('admin');else if(view==='manager'||view==='training'||view==='setups'||view==='admin')go('home')});
 
 $('roles').addEventListener('click',function(e){var b=e.target.closest('button[data-role]');if(!b)return;L.role=b.dataset.role;lsave();go('home')});
 $('switchrole').onclick=function(){L.role=L.role==='shop'?'lead':'shop';$('lockcard').hidden=true;lsave();if(location.hash)history.replaceState(null,'',location.pathname+location.search);go('home')};
@@ -1011,7 +1054,7 @@ lload();pload();takeKeyFromUrl();
 if(!L.role){L.role='lead';lsave()}
 /* drop empty sheets left over from older versions */
 Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!keep(s)&&k!==L.cur){delete L.sheets[k];delete L.mine[k];delete L.dirty[k]}});lsave();
-go(location.hash==='#manager'?'manager':location.hash==='#training'?'training':location.hash==='#setups'?'setups':'home');
+purgeLocal();go(location.hash==='#manager'?'manager':location.hash==='#training'?'training':location.hash==='#setups'?'setups':location.hash==='#admin'?'admin':'home');authRefresh();
 var PEND_OPEN='',PEND_NEW='';(function(){try{var q=new URLSearchParams(location.search);PEND_OPEN=(q.get('open')||'').slice(0,60);PEND_NEW=q.get('new')||'';if(PEND_OPEN||PEND_NEW){q.delete('open');q.delete('new');var qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash)}}catch(e){}})();
 function deepLinks(){if(PEND_OPEN&&L.sheets[PEND_OPEN]){var id=PEND_OPEN;PEND_OPEN='';if(pick(id)!==false)go('sheet')}
   if(PEND_NEW&&EVALS[PEND_NEW]&&MENU()&&MENU().evals.indexOf(PEND_NEW)>=0){var t=PEND_NEW;PEND_NEW='';add(t)}}

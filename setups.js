@@ -71,7 +71,7 @@ function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.d
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
 /* ---- view entry ---- */
-window.suShow=function(){var box=$('v_su');if(!L.mpw){box.innerHTML='<div class="card"><h3>Setups</h3><p class="small" style="margin:0 0 10px">Setups are for managers. Unlock with the manager password.</p><div class="row"><label class="wide">Manager password<input id="su_pw" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="primary" id="su_pwgo">Unlock</button></div><p class="small" id="su_pwerr" style="color:var(--bad)"></p></div>';
+window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1)return suMine(box);if(!L.mpw){box.innerHTML='<div class="card"><h3>Setups</h3><p class="small" style="margin:0 0 10px">Setups are for managers. Unlock with the manager password.</p><div class="row"><label class="wide">Manager password<input id="su_pw" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="primary" id="su_pwgo">Unlock</button></div><p class="small" id="su_pwerr" style="color:var(--bad)"></p></div>';
     $('su_pwgo').onclick=function(){var pw=$('su_pw').value.trim(),btn=this;if(!pw)return;joinThen('mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(){pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(r){if(!(r&&r.ok&&r.mgr))return false;L.mpw=pw;lsave();suShow();return true})})};
     $('su_pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('su_pwgo').click()});return}
   if(!S.date)S.date=today();
@@ -210,6 +210,26 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
     call({op:'setup',setup:su}).then(function(r){su.id=r.id;S.dirty=false;S.date=su.date;toast('Setup saved.');S.view='list';S.cur=null;S.sel=null;render();window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
+/* ---- Team Members: the setups they are on (view only) ---- */
+var MY={at:0,list:null,err:'',busy:false};
+function suMine(box){var h='<div class="trhead"><h2 style="margin:0">My setups</h2><p class="small" style="margin:2px 0 0">Where you are placed, and the rest of the setup. Tap Refresh for changes.</p></div>';
+  if(MY.err)h+='<div class="card trerr">'+H(MY.err)+'</div>';
+  if(!MY.list)h+='<div class="card"><p class="small">'+(MY.busy?'Loading…':'')+'</p></div>';
+  else if(!MY.list.length)h+='<div class="card"><p style="margin:0">You are not on a setup yet. Check back closer to your shift.</p></div>';
+  else MY.list.forEach(function(su){var me=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.me)me.push(p.name+(x.from&&x.to?' ('+rng(x.from,x.to)+')':p.from&&p.to?' ('+rng(p.from,p.to)+')':''))})});
+    h+='<div class="card"><h3 style="margin:0 0 2px">'+H(dlabel(su.date))+' · '+(su.side==='foh'?'Front of house':'Back of house')+(su.part?' · '+H(su.part):'')+'</h3><p class="small" style="margin:0 0 10px">'+H(rng(su.from,su.to))+'</p>'+
+      '<div class="card mine" style="margin:0 0 10px;padding:10px 14px">You: <b>'+H(me.join(', '))+'</b></div><div class="supos">'+
+      su.pos.filter(function(p){return p.people.length}).map(function(p){var isMe=p.people.some(function(x){return x.me});
+        return'<div class="card sucard'+(isMe?' mine':'')+'" style="padding:10px 14px!important"><div class="suhead"><b>'+H(p.name)+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
+        p.people.map(function(x){return'<div class="small" style="font-size:15px;margin-top:4px">'+(x.me?'<b>'+H(x.n)+' (you)</b>':H(x.n))+(x.from&&x.to?' · '+H(rng(x.from,x.to)):'')+'</div>'}).join('')+'</div>'}).join('')+'</div>'+
+      (su.notes?'<p class="small" style="margin:10px 0 0"><b>Notes:</b> '+H(su.notes)+'</p>':'')+'</div>'});
+  h+='<div class="actions" style="margin:4px"><button id="my_ref">Refresh</button></div>';
+  box.innerHTML=h;$('my_ref').onclick=function(){MY.at=0;loadMine(box)};
+  if(!MY.list||Date.now()-MY.at>60000)loadMine(box)}
+function loadMine(box){if(MY.busy)return;MY.busy=true;MY.err='';
+  authCall({op:'mysetups',tok:L.tok}).then(function(r){MY.busy=false;if(r&&r.error==='signed_out'){authCheck(r);return}if(!r||!r.ok){MY.err='Could not load setups. Try again.';}else{MY.list=r.setups||[];MY.at=Date.now()}if(!$("v_su").hidden)suMine(box)},
+    function(){MY.busy=false;MY.err='Couldn’t reach the server. Check your signal.';if(!$("v_su").hidden)suMine(box)})}
+
 /* cold load straight to #setups: app.js ran go('setups') before this file loaded */
 if(typeof view!=='undefined'&&view==='setups')suShow();
 })();

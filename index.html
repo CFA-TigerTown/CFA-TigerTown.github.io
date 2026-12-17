@@ -249,6 +249,13 @@ body:not(.shop) .track i{background:var(--accent)}
 body:not(.shop) .toast{background:#2b1e19;color:#fff;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 body:not(.shop) #submit{min-height:56px;font-size:18px}
 .su3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}.su3 label{margin:0}.su3 input{padding-left:8px;padding-right:4px;font-size:15px}
+.whobar{margin:-4px 4px 10px;font-size:13px;color:var(--muted)}.whobar a{color:var(--accent);font-weight:700}
+.logincard{max-width:440px;margin:10px auto}.logincard input{font-size:22px!important;letter-spacing:.2em;text-align:center}.logincard input::placeholder{letter-spacing:normal;font-size:16px}
+.mine{background:var(--okbg)!important;border-color:var(--ok)!important}.mine b{color:var(--ok)}
+.adrow{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.adrow:first-child{border-top:0}
+.adrow .adname b{font-size:16px}.adrow .adname small{display:block;color:var(--muted);font-size:12px}.adrow select{width:auto;min-height:38px;font-size:14px!important}
+.adacts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.adacts button{min-height:34px;font-size:13px;padding:4px 10px}.adacts .danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+.adoff{opacity:.55}.adlvl{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--bg)}
 .sumode{display:flex;gap:8px;margin:12px 0}.sumode button{flex:1}.sumode button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .surow{display:flex;flex-direction:column;gap:6px}.suacts{display:flex;gap:8px;justify-content:flex-end}.suacts button{min-height:36px;font-size:14px}.suacts .danger{background:var(--bad);color:#fff;border-color:var(--bad)}
 .supool{position:sticky;top:0;z-index:4;max-height:45vh;overflow:auto}.suall{display:flex;align-items:center;gap:6px;margin:0}.suall input{width:18px;height:18px;min-height:0;margin:0;appearance:auto;-webkit-appearance:checkbox}
@@ -307,13 +314,27 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <header class="ssbrand"><div class="ss-eyebrow">Chick-fil-A TigerTown</div><div class="ss-title">Secret Shopper</div><div class="ss-sub">Your honest answers go straight to the store and help our team grow.</div></header>
 <div id="updbar" class="updbar" hidden><b>Update available.</b> Close the app and open it again to get it. <button id="updnow" type="button">Update now</button></div>
 <p class="status" id="status"></p>
+<p class="whobar" id="whobar" hidden></p>
 
 <div class="tabs" role="tablist" id="tabs">
   <button id="t_eval" class="on" role="tab">Evaluate</button>
   <button id="t_tr" role="tab">Training</button>
   <button id="t_su" role="tab">Setups</button>
   <button id="t_mgr" role="tab">Manager</button>
+  <button id="t_ad" role="tab" hidden>Admin</button>
 </div>
+
+<!-- SIGN IN -->
+<section id="v_login" hidden>
+<div class="card logincard">
+  <h3>Sign in</h3>
+  <p class="small" id="li_msg" style="margin:0 0 8px"></p>
+  <label>Clock-in number<input id="li_num" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8" placeholder="Your clock-in number"></label>
+  <div class="actions" style="margin-top:12px"><button class="primary" id="li_go">Sign in</button></div>
+  <p class="small" id="li_err" style="color:var(--bad);min-height:1.2em"></p>
+  <p class="small" style="margin:10px 0 0">Use the same number you clock in with. <a href="#" id="li_shop">Secret shopper? Tap here.</a></p>
+</div>
+</section>
 
 <!-- HOME: pick an evaluation -->
 <section id="v_home">
@@ -400,6 +421,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <!-- MANAGER -->
 <section id="v_tr" hidden></section>
 <section id="v_su" hidden></section>
+<section id="v_ad" hidden></section>
 
 <section id="v_mgr" hidden>
 <div class="card" id="mgrlock" hidden>
@@ -463,7 +485,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
     <input type="file" id="b_file" accept=".json,application/json" hidden>
   </div>
   <p class="small">When connected, all evaluations are kept in your Google Sheet. A backup file is an extra copy you can keep in Files or iCloud Drive. Restoring adds sheets from the file and keeps the ones already here.</p>
-  <button class="back" id="mgr_lock" style="margin-top:6px">🔒 Lock Manager view on this device</button>
+  <button class="back" id="mgr_lock" style="margin-top:6px">Sign out on this device</button>
 </div>
 </div>
 </section>
@@ -475,5 +497,6 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <script src="app.js"></script>
 <script src="training.js"></script>
 <script src="setups.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>
