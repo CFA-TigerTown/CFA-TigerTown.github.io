@@ -154,11 +154,11 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
   /* pool */
   h+='<div class="card supool"><div class="trsecthead"><h3 style="margin:0">On the schedule</h3><label class="small suall"><input type="checkbox" id="se_all"'+(S.showAll?' checked':'')+'> Show everyone '+(su.side==='foh'?'FOH':'BOH')+' today</label></div>'+
-    '<p class="small" style="margin:4px 0 8px">'+(sel?'Now tap <b>Place here</b> on a position.':'Tap a name, then tap <b>Place here</b> on a position. ⧉ makes a copy so a person can be placed twice.')+'</p><div class="suchips">';
+    (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<p class="small" style="margin:4px 0 6px">Tap a name, then <b>Place here</b> on a position. Swipe for more names. ⧉ = place twice.</p>')+'<div class="suchips">';
   var any=false;P.forEach(function(p){var left=total(su,p.k)-placed(su,p.k);if(left<=0)return;any=true;var on=sel&&sel.from==='pool'&&sel.k===p.k;
     h+='<span class="suchip'+(on?' on':'')+'"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+(left>1?' ×'+left:'')+'</b><small>'+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button>'+((su.extra||[]).some(function(x){return x.k===p.k})&&left>0?'<button class="sumini" data-puncopy="'+H(p.k)+'" title="Remove a copy" aria-label="Remove a copy">−</button>':'')+'</span>'});
   if(!any)h+='<p class="small" style="margin:0">'+(shifts(su.date).length?'Everyone is placed.':'No schedule for this day. Sync from HotSchedules, or add people below.')+'</p>';
-  h+='</div><div class="row" style="margin-top:8px"><label class="wide">Add someone not on the schedule<input id="se_addn" list="se_ppl" placeholder="Name"></label><button id="se_add">Add</button></div><datalist id="se_ppl">'+(S.db?S.db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join(''):'')+'</datalist></div>';
+  h+='</div></div><div class="card"><div class="row"><label class="wide">Add someone not on the schedule<input id="se_addn" list="se_ppl" placeholder="Name"></label><button id="se_add">Add</button></div><datalist id="se_ppl">'+(S.db?S.db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join(''):'')+'</datalist></div>';
   /* positions */
   h+='<div class="supos">';su.pos.forEach(function(p,i){var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
     h+='<div class="card sucard'+(p.people.length?'':' sunone')+'"><div class="suhead"><b>'+H(p.name)+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
@@ -186,6 +186,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_date').onchange=function(){su.date=this.value||su.date;chg();render()};
   $('se_from').onchange=function(){su.from=this.value;chg();render()};
   $('se_to').onchange=function(){su.to=this.value;chg();render()};
+  var sx=$('se_selx');if(sx)sx.onclick=function(){S.sel=null;render()};
   $('se_all').onchange=function(){S.showAll=this.checked;render()};
   q('[data-pk]').forEach(function(b){b.onclick=function(){var k=b.dataset.pk;if(S.sel&&S.sel.from==='pool'&&S.sel.k===k)S.sel=null;else{var p=pool(su).filter(function(x){return x.k===k})[0];S.sel={from:'pool',k:k,n:p?p.n:k}}render()}});
   q('[data-pcopy]').forEach(function(b){b.onclick=function(){var k=b.dataset.pcopy,p=pool(su).filter(function(x){return x.k===k})[0];su.extra.push({k:k,n:p?p.n:k});chg();render();toast('Copy made. Each spot will need a time frame.')}});
