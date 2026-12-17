@@ -19,7 +19,7 @@ function render(){renderCem();var box=$('opsrep');if(!box)return;var lv=window.L
   var R=(O.data&&O.data.reports)||[];
   if(!O.data)h+='<p class="small">'+(O.busy?'Loading reports…':'')+'</p>';
   else if(!R.length)h+='<p class="small">No reports synced from OpsHub yet.'+(lv>=3?' See “Sync from OpsHub” below.':'')+'</p>';
-  else{var pg=window.REPK==='ss'?'SMARTSHOP':'SAFE',L2=R.filter(function(r){return r.prog===pg});
+  else{var pg=window.REPK==='ss'?'SMARTSHOP':'SAFE',L2=R.filter(function(r){return r.prog===pg});if(pg==='SAFE')h+=safeDash(L2,O.data.scores||[]);else if(L2.length)h+='<h4 class="repgrp">Each Smart Shop</h4>';
       h+=L2.length?'<div class="opslist" style="margin-top:8px">'+L2.map(row).join('')+'</div>':'<p class="small">No '+(pg==='SAFE'?'EcoSure SAFE':'Smart Shop')+' reports synced yet.</p>';
     h+='<p class="small" style="margin:8px 0 0">Synced '+H(new Date(O.data.at).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))+(O.data.by?' by '+H(O.data.by):'')+'.</p>'}
   if(lv>=3)h+='<details class="opssync"><summary>Sync from OpsHub</summary><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open OpsHub (<a href="'+OPS_ORIGIN+'/01445/food-safety-report/all-assessments" target="_blank" rel="noopener">Food Safety</a> or <a href="'+OPS_ORIGIN+'/01445/smart-shop" target="_blank" rel="noopener">Smart Shop</a>), signed in.</li><li>Tap your <b>Sync to Portal</b> bookmark (the same one as HotSchedules). It reads every EcoSure SAFE and Smart Shop report from the last 12 months.</li><li>Tap <b>Send to Portal</b>.</li></ol></details>';
@@ -32,6 +32,21 @@ function row(r){var on=O.open===String(r.id),title=r.prog==='SAFE'?(r.round||'SA
       (r.f.length?Object.keys(cats).map(function(k){return'<h5>'+H(k)+'</h5>'+cats[k].map(function(x){return'<div class="opsf"><div><b>'+H(x.code)+'</b>'+(x.risk==='HIGH'?' <span class="opsrisk">High risk</span>':'')+' '+H(x.q)+'</div>'+(x.a?'<div class="small">'+H(x.a)+'</div>':'')+'</div>'}).join('')}).join(''):'<p class="small">No non-compliant items.</p>')+
       '<p class="small" style="margin:10px 0 0"><a href="'+H(link(r.id))+'" target="_blank" rel="noopener">Open the full report on OpsHub</a> (needs a CFA sign-in)</p></div>'}
   return h+'</div>'}
+
+/* ---- EcoSure dashboard: newest round's level, risk counts, top focus areas, level by round ---- */
+function lvCls(n){return n<=1?'l1':n<=4?'l2':n<=7?'l5':n<=9?'l8':'l10'}
+function lvName(n){return n>=2&&n<=4?'Good':n===8||n===9?'Unsatisfactory':''}
+function lvChip(n){return n?'<span class="lvchip '+lvCls(n)+'">'+n+(lvName(n)?' · '+lvName(n):'')+'</span>':'—'}
+function safeDash(L2,S){var r=L2[0];if(!r)return'';var h='<div class="sdbox">';
+  h+='<div class="sdtop"><div><b>'+H(r.round||'SAFE')+'</b><small>'+H(d(r.date))+(r.part?' · '+H(r.part):'')+'</small><small>'+(r.tot||r.n.nc)+' responses'+(r.prevLvl?' · previous round '+lvChip(r.prevLvl):'')+'</small></div>'+
+     (r.lvl?'<div class="sdlv '+lvCls(r.lvl)+'"><span>'+r.lvl+'</span><small>'+H(lvName(r.lvl)||'Level')+'</small></div>':'')+'</div>';
+  if(r.risk){var k=['immediate','high','medium','low'],tn=0,tr=0;h+='<table class="sdt"><tr><th>Risk</th><th>New</th><th>Repeat</th><th>Total</th></tr>'+k.map(function(x){var v=r.risk[x];tn+=v.n;tr+=v.r;return'<tr><td>'+x.charAt(0).toUpperCase()+x.slice(1)+'</td><td>'+v.n+'</td><td'+(v.r?' class="bad"':'')+'>'+v.r+'</td><td><b>'+(v.n+v.r)+'</b></td></tr>'}).join('')+'<tr><td><b>All</b></td><td>'+tn+'</td><td>'+tr+'</td><td><b>'+(tn+tr)+'</b></td></tr></table>'}
+  if(r.top&&r.top.length)h+='<h5>Top focus areas</h5>'+r.top.map(function(t){return'<div class="opsf"><div><b>'+H(t.code)+'</b> <span class="opsrisk">'+H(String(t.risk||'').toLowerCase())+'</span> '+H(t.q)+'</div><div class="small">'+H(t.cat)+'</div></div>'}).join('');
+  var sc=S.slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))}).slice(-8);
+  if(sc.length>1){var W=320,Hh=150,px=function(i){return 24+i*(W-40)/(sc.length-1)},py=function(l){return 12+(l-1)*(Hh-36)/9};
+    h+='<h5>Level by round <small style="font-weight:400">(1 is best, 10 is worst)</small></h5><svg viewBox="0 0 '+W+' '+Hh+'" class="sdsvg"><polyline fill="none" stroke="#33475b" stroke-width="2" points="'+sc.map(function(x,i){return px(i)+','+py(x.lvl)}).join(' ')+'"/>'+
+      sc.map(function(x,i){return'<circle cx="'+px(i)+'" cy="'+py(x.lvl)+'" r="10" class="'+lvCls(x.lvl)+'"/><text x="'+px(i)+'" y="'+(py(x.lvl)+4)+'" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">'+x.lvl+'</text><text x="'+px(i)+'" y="'+(Hh-4)+'" text-anchor="middle" font-size="9" fill="#777">'+H(String(x.round).replace('-20','-'))+'</text>'}).join('')+'</svg>'}
+  return h+'</div><h4 class="repgrp">Each EcoSure SAFE visit</h4>'}
 
 /* ---- CEM scores (SMG 360) ---- */
 window.cemShow=function(){if(!(window.LV&&LV()>=2))return;if(O.cpend)return doCem();renderCem();if(!O.data&&!O.busy)load()};
@@ -54,9 +69,9 @@ if(window.opener&&/#manager/.test(location.hash)){var ctries=0,civ=setInterval(f
     try{setRep('cem')}catch(x){}if(typeof view!=='undefined'&&view==='manager')cemShow()})}
 /* hand-off from the bookmark */
 if(window.opener&&/#manager/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},OPS_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
-  window.addEventListener('message',function(e){if(e.origin!==OPS_ORIGIN||!e.data||e.data.tt!=='ops'||!Array.isArray(e.data.reports))return;clearInterval(iv);O.pend=e.data.reports;
+  window.addEventListener('message',function(e){if(e.origin!==OPS_ORIGIN||!e.data||e.data.tt!=='ops'||!Array.isArray(e.data.reports))return;clearInterval(iv);O.pend=e.data.reports;O.pscores=Array.isArray(e.data.scores)?e.data.scores:null;
     try{setRep('safe')}catch(x){}if(typeof view!=='undefined'&&view==='manager')orShow()})}
 function doSync(){var rows=O.pend;O.pend=null;if(!(window.LV&&LV()>=3)){O.err='Only the admin and directors can sync.';render();return}
   O.msg='';O.err='';var box=$('opsrep');if(box)box.innerHTML='<p class="small">Saving '+rows.length+' reports from OpsHub…</p>';
-  call({op:'opsync',reports:rows}).then(function(r){O.msg='Synced: '+r.added+' new, '+r.updated+' updated.';render()},function(e){O.err='Sync failed: '+e.message;render()})}
+  call({op:'opsync',reports:rows,scores:O.pscores||undefined}).then(function(r){O.msg='Synced: '+r.added+' new, '+r.updated+' updated.';render()},function(e){O.err='Sync failed: '+e.message;render()})}
 })();

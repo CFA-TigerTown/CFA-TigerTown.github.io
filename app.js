@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v117';
+var APP_VER='tt-evals-v118';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -755,7 +755,7 @@ window.setRep=function(k){REPK=k;$('mgrbody').classList.add('reps');mtOn({cem:'m
   $('rep_h').textContent={cem:'CEM scores (guest surveys)',safe:'EcoSure SAFE (food safety)',ss:'Smart Shop (guest experience)'}[k];
   $('repopen').hidden=true;$('rep_msg').textContent='';window.scrollTo(0,0);renderReps()};
 ['mt_cem','mt_safe','mt_ss'].forEach(function(id){$(id).onclick=function(){setRep(this.dataset.rk)}});
-function renderReps(){if(!$('mgrbody').classList.contains('reps'))return;if(window.orShow)orShow();if(window.cemShow)cemShow();var el=$('replist');if(!el)return;
+function renderReps(){if(!$('mgrbody').classList.contains('reps'))return;if(window.orShow)orShow();if(window.cemShow)cemShow();if(REPK==='ss'&&window.ssdShow)ssdShow();var el=$('replist');if(!el)return;
   var k=REPK,L2=REPORTS.map(function(r,i){return{r:r,i:i}}).filter(function(x){return k==='safe'?/^SAFE/.test(x.r.t):k==='ss'?/^Smart Shop/.test(x.r.t):false});
   el.innerHTML=L2.length?'<div class="actions">'+L2.map(function(x){return'<button data-rep="'+x.i+'">'+esc(x.r.t)+'</button>'}).join('')+'</div>':'<p class="small">None.</p>';
   if(!el.dataset.done){el.dataset.done=1;el.addEventListener('click',function(e){var b=e.target.closest('button[data-rep]');if(b)openRep(+b.dataset.rep,b)})}}

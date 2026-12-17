@@ -15,7 +15,8 @@ function btn(id,t){return'<button id="'+id+'" style="margin-top:10px;width:100%;
 if(/(^|\.)tmua\.cfahome\.com$/.test(location.hostname))return posSync();
 if(/^report\.opshub\.cfahome\.com$/.test(location.hostname))return opsSync();
 if(/(^|\.)smg\.com$/.test(location.hostname))return cemSync();
-if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports) or Team Member User Administration (Manage POS Details).');return}
+if(/^analytics\.cfahome\.com$/.test(location.hostname))return dashSync();
+if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports), Analytics Hub (Smart Shop dashboard), SMG 360 (CEM) or Team Member User Administration (Manage POS Details).');return}
 var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
 if(!window.__ttGrid){apiSync(function(){if(!box||!hm){show('Could not read the schedule. Sign in to HotSchedules again, then tap the bookmark again.');return}window.__ttGrid=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)});return}
 window.__ttGrid=0;
@@ -112,6 +113,30 @@ function cemSync(){show('Reading the CEM dashboard…<br><small>Keep this tab op
         window.addEventListener('message',lis);show('Opening the portal…');
         setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}},800)})()}
 
+/* ---- Analytics Hub Smart Shop dashboard (analytics.cfahome.com). It is a Tableau view: the Tableau page API
+   reads the data behind every chart on every dashboard tab (Overview, Fast And Accurate, 2MS, Standards, Leaderboard). ---- */
+function dashSync(){var v=document.querySelector('tableau-viz');
+  if(!v||!v.workbook){show('Open the Smart Shop dashboard on Analytics Hub, wait for it to load, then tap the bookmark again.');return}
+  var wb=v.workbook,start=wb.activeSheet&&wb.activeSheet.name,tabs=wb.publishedSheetsInfo.map(function(s){return s.name}),sheets=[],skip=/RLS|Threshold|Bubble|Mobile|Histogram|Statistical/i,dropc=/Evaluation Id|INDEX\(\)|Calc: Sort By/i,i=0;
+  if(tabs.indexOf('Overview')>0){tabs.splice(tabs.indexOf('Overview'),1);tabs.unshift('Overview')}
+  function readTab(sh,tab){var ws=sh.worksheets||[];return ws.reduce(function(p,w){return p.then(function(){if(skip.test(w.name))return;
+      return w.getSummaryDataAsync({maxRows:1000}).then(function(t){var keep=[];t.columns.forEach(function(c,k){if(!dropc.test(c.fieldName)&&c.fieldName.trim())keep.push(k)});
+        sheets.push({tab:tab,name:w.name,cols:keep.map(function(k){return t.columns[k].fieldName}),rows:t.data.slice(0,700).map(function(r){return keep.map(function(k){return String(r[k].formattedValue)})})})},function(){})})},Promise.resolve())}
+  function next(){if(i>=tabs.length)return finish();var tab=tabs[i++];show('Reading dashboard tab '+i+' of '+tabs.length+': '+tab+'…<br><small>Keep this tab open.</small>');
+    (wb.activeSheet.name===tab?Promise.resolve(wb.activeSheet):wb.activateSheetAsync(tab)).then(function(sh){return readTab(sh,tab)}).then(next,next)}
+  function finish(){if(start&&wb.activeSheet.name!==start)wb.activateSheetAsync(start).catch(function(){});
+    var month='';sheets.forEach(function(s){if(!month&&/Performance Score Box/.test(s.name)&&s.rows[0])s.cols.forEach(function(c,k){if(/MONTH\(/.test(c))month=s.rows[0][k]})});
+    if(!sheets.length){show('Could not read the dashboard. Wait for it to load, then tap the bookmark again.');return}
+    var data={tt:'ssdash',dash:{month:month,tabs:tabs,sheets:sheets}},kb=Math.round(JSON.stringify(data).length/1024);
+    show('<b>Smart Shop dashboard</b>'+(month?' through '+month:'')+': '+tabs.length+' tabs, '+sheets.length+' charts and tables ('+kb+' KB).'+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#manager','_blank');
+      if(!w){show('Pop-up blocked. Allow pop-ups for Analytics Hub, then tap the bookmark again.');return}
+      var sent=false,lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+        show('Sent the Smart Shop dashboard to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}}
+  next()}
+
 /* ---- OpsHub (report.opshub.cfahome.com): EcoSure SAFE + Smart Shop reports from the last 12 months.
    For each report: date, daypart, round, counts by area, and every non-compliant item (code, question, answer). ---- */
 function opsSync(){
@@ -124,7 +149,13 @@ function opsSync(){
       if(String(gi.inspectionTimestamp||a.submittedTimestamp||'')<cut)return;if(/feedback/i.test(nm))return;list.push(a.assessmentId)})});
     if(!list.length){show('No reports found from the last 12 months. Make sure you are signed in to OpsHub, then tap the bookmark again.');return}
     var out=[],i=0,busy=0,failed=0;
-    function one(id){return get('/api/v3/assessment?id='+id).then(function(a){out.push(compact(a))},function(){failed++})}
+    var scores=[],y3=new Date(Date.now()-3*365*864e5).toISOString().slice(0,10),end=new Date(Date.now()+30*864e5).toISOString().slice(0,10);
+    get('/api/v3/assessments/safe/locations/locationNumber/scores?locationNumber='+loc+'&startDate='+y3+'&endDate='+end).then(function(s){(Array.isArray(s)?s:[]).forEach(function(x){scores.push({round:x.round,lvl:x.performanceLevel,perfect:!!x.isPerfect,date:x.inspectionTimestamp})})},function(){});
+    function safeExtra(r){return Promise.all([get('/api/v3/assessments/safe/assessmentId/risk-level-counts?assessmentId='+r.id).catch(function(){return null}),get('/api/v3/assessments/safe/id/history?assessmentId='+r.id).catch(function(){return null})]).then(function(x){
+      var rc=x[0],h=x[1];if(rc){r.risk={};['immediate','high','medium','low'].forEach(function(k){var v=rc[k]||{};r.risk[k]={n:+v['new']||0,r:+v.repeat||0}})}
+      if(h){r.lvl=h.performance&&h.performance.performanceLevel;r.raw=h.performance&&h.performance.rawScore;r.prevLvl=h.previousPerformance&&h.previousPerformance.performanceLevel;r.tot=h.totalResponses;
+        r.top=(h.topResponses||[]).slice(0,10).map(function(t){return{code:t.internalId,risk:t.riskLevel,q:txt(t.questionText),cat:txt(t.categoryText)}})}})}
+    function one(id){return get('/api/v3/assessment?id='+id).then(function(a){var c=compact(a);out.push(c);if(c.prog==='SAFE')return safeExtra(c)},function(){failed++})}
     function next(){if(i>=list.length){if(!busy)done();return}var id=list[i++];busy++;show('Reading report '+Math.min(i,list.length)+' of '+list.length+'…<br><small>Keep this tab open.</small>');
       one(id).then(function(){busy--;next()})}
     for(var k=0;k<3;k++)next();
@@ -134,7 +165,7 @@ function opsSync(){
         '<div style="font-size:13px;margin-top:6px">Newest: '+(out[0]?(out[0].prog==='SAFE'?'SAFE ':'Smart Shop ')+String(out[0].date).slice(0,10):'')+'</div>'+btn('tthsgo','Send to Portal'));
       document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#manager','_blank');
         if(!w){show('Pop-up blocked. Allow pop-ups for OpsHub, then tap the bookmark again.');return}
-        var data={tt:'ops',reports:out,n:out.length},sent=false;
+        var data={tt:'ops',reports:out,n:out.length,scores:scores},sent=false;
         var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
           show('Sent '+out.length+' reports to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
         window.addEventListener('message',lis);show('Opening the portal…');
