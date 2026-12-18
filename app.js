@@ -233,12 +233,14 @@ EVALS.shop={t:'Secret Shopper (Drive-thru)',short:'Secret Shopper',d:'Thank you 
    On SAFE evals (AM, PM, mock) every "No" shows an "I fixed this myself" box. Other evals: only items with flag [5]=1. Not required; reports say "Not fixed by evaluator" when left blank. Every "No" needs a photo. */
 function fxOn(T){return T==='am'||T==='pm'||T==='mock'}
 function fxTxt(s,id){if(!s||s.a[id]!=='n')return '';if(s.fx&&s.fx[id])return 'Fixed by evaluator';return fxOn(s.type)?'NOT fixed by evaluator':''}
+/* Breading table / thaw cabinet video must be at least this many seconds (Levi, Dec 18 2026). Item field [16] = minimum seconds. */
+var VMIN141=15;
 var SD_AREAS=[['1','Breading table / thaw cabinet'],['3','Walk-in cooler and freezer'],['5','Produce / salad prep'],['7','Boards / cook line / warming units'],['9','Front counter / drive-thru']];
 var SD_OPT={'101.7':['american cheese','colby jack cheese','pepperjack cheese','lettuce','tomatoes'],'101.9':['bulk milk','fruit cups','parfaits','side salads','southwest salads','market salads'],'101.5':['sliced chicken','romaine lettuce','cheese','blue cheese','bacon crumbles','apples','spicy sliced chicken']};
 var SD_SECS=[
 {k:'lab',t:'Labels and dating',items:[
 ['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026',0,0,0,0,0,null,1,1,'Does every pan of cooling chicken have a label with the date and time?']].concat(
-SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': comprehensive check. Every prepared or opened food item has a date label.',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': comprehensive check, starting with {item}. Every prepared or opened food item has a date label.';r[10]=SD_OPT[r[0]]}r[11]=1;return r}))},
+SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': comprehensive check. Every prepared or opened food item has a date label.',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(a[0]==='1'){r[1]='Breading table / thaw cabinet: comprehensive check. Record every thaw cabinet and every holding cabinet. Every prepared or opened food item has a date label.';r[16]=VMIN141}if(SD_OPT[r[0]]){r[1]=a[1]+': comprehensive check, starting with {item}. Every prepared or opened food item has a date label.';r[10]=SD_OPT[r[0]]}r[11]=1;return r}))},
 {k:'clean',t:'Clean storage and floors',items:[
 ['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026',0,0,0,0,0,null,0,0,'','',[['wedger','The lemon wedger',''],['slicer','The romaine slicer','']]],
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1,0,0,0,0,null,0,0,'','',[['aisle','The aisle outside the walk-ins','ex/floor-aisle.jpg'],['cooler','Inside the walk-in cooler','ex/floor-cooler.jpg'],['freezer','Inside the walk-in freezer','ex/floor-freezer.jpg']]]]},
@@ -286,7 +288,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v127';
+var APP_VER='tt-evals-v128';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -310,6 +312,7 @@ function norm(id,d){d=obj(d);var a={},n={},A=obj(d.a),N=obj(d.n);
   Object.keys(N).forEach(function(k){var v=str(N[k],2000);if(v)n[k]=v});
   var type=EVALS[d.type]?d.type:'ipos';
   return{id:id,type:type,member:str(d.member,120),by:str(d.by,120),rest:str(d.rest,120),date:str(d.date,10),part:str(d.part,20)||'Lunch',gen:str(d.gen,4000),txn:str(d.txn,60),ph:str(d.ph,20),vt:str(d.vt,20),inperson:d.inperson?1:0,a:a,n:n,fx:fxo(d.fx),p:pho(d.p),rv:(function(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(typeof o[k]==='string')r[k]=o[k].slice(0,80)});return r})(d.rv),x:(Array.isArray(d.x)?d.x.filter(function(v){return typeof v==='string'}).slice(0,12):[]),vd:vdo(d.vd),vpend:d.vpend?1:0,av:str(d.av,30),pdfu:String(d.pdfu||''),submitted:+d.submitted||0,review:rvw(d.review),mailed:d.mailed?1:0,late:d.late?1:0,t0:+d.t0||0,created:+d.created||0,updated:+d.updated||0}}
+function vidOK(s,id,it){var v=s&&s.vd&&s.vd[id];if(!v)return false;if(!it){var f=allItems(s.type).filter(function(x){return x.id===id})[0];it=f&&f.it}return !(it&&it[16]&&(+v.dur||0)<it[16])}
 function vdo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){var v=obj(o[k]);if(!+v.t)return;r[k]={t:+v.t,ext:v.ext==='webm'?'webm':'mp4',sz:+v.sz||0,dur:+v.dur||0,u:str(v.u,300),sn:+v.sn||0,su:str(v.su,300),pick:(Array.isArray(v.pick)?v.pick.filter(function(n){return n>=0&&n<200}).slice(0,30):[]),lost:v.lost?1:0}});return r}
 function fxo(o){o=obj(o);var r={};Object.keys(o).forEach(function(k){if(o[k])r[k]=1});return r}
 var MAXPH=12;
@@ -446,7 +449,7 @@ var LABW={lab:{s1:'Record every product or area specified by the question. Pan s
  g:{s1:'Record everything the question lists. Pan slowly so every part can be seen. Press the <b>Snap</b> button to log a non-compliant still image. Press the <b>Pause</b> button to avoid recording dead time. Press <b>Resume</b> when you are ready to record again.',
   s3:'Tap every still that shows the problem.',s4:'Step 4: Write what is wrong and where (required).',ph:'Required: what is wrong and where (for example: pink buildup on the chute)',
   tip:'Pan slowly so every part can be seen. Slow down and hold steady for a moment and a still saves. Tap Snap to log anything not compliant. Tap Pause for dead time.'}};
-function labItem(it,id,v){var W=LABW[it[14]==='g'?'g':'lab'];var has=!!(sh.vd&&sh.vd[id]),lock=!has&&!sh.submitted,q2=it[13]||'Is every item in the area labeled?',lk='Yes and No unlock after the video.';
+function labItem(it,id,v){var W=LABW[it[14]==='g'?'g':'lab'];var has=vidOK(sh,id,it),lock=!has&&!sh.submitted,q2=it[13]||'Is every item in the area labeled?',lk='Yes and No unlock after the video.';
   return'<div class="item lab '+v+'" data-id="'+esc(id)+'" data-lab="1" data-q2="'+esc(q2)+'" data-lk="'+esc(lk)+'" data-nl="'+esc(W.s4)+'"><div class="q">'+esc(qt(sh,it))+ssTag(it)+'</div>'+
     '<div class="vid" data-vid="'+esc(id)+'">'+vidHtml(id)+'</div>'+
     '<div class="labstep"'+(sh.submitted?' hidden':'')+'><b>Step 2:</b> '+esc(lock?lk:q2)+'</div>'+
@@ -490,7 +493,7 @@ function pickHtml(id){if(sh.a[id]!=='n')return'';var W=LABW[labKind(id)];
   return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: '+W.s3+'</b> Pick as many as you need (at least 1). Tap 🔍 to zoom in. Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
 function vidBox(id){var q=id.replace(/"/g,''),row=document.querySelector('.item[data-id="'+q+'"]'),box=document.querySelector('.vid[data-vid="'+q+'"]');if(!box)return;box.innerHTML=vidHtml(id);
   var pw=document.querySelector('.vpw[data-vpw="'+q+'"]');if(pw)pw.innerHTML=pickHtml(id);vpFill(id);
-  if(row&&row.dataset.lab){var lock=!(sh.vd&&sh.vd[id])&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock&&b.dataset.v!=='na'});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+esc(lock?row.dataset.lk:row.dataset.q2);
+  if(row&&row.dataset.lab){var lock=!vidOK(sh,id)&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock&&b.dataset.v!=='na'});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+esc(lock?row.dataset.lk:row.dataset.q2);
     var nt=row.querySelector('.note');if(nt){var v=sh.a[id];nt.hidden=!(v==='n'||sh.n[id]);var lb=nt.querySelector('.labnote');if(v==='n'&&!sh.submitted&&!lb)nt.insertAdjacentHTML('afterbegin','<b class="labnote">'+esc(row.dataset.nl)+'</b>');else if(v!=='n'&&lb)lb.remove()}}}
 function srcOf(x){return typeof x==='string'?x:(x&&x.size?URL.createObjectURL(x):'')}
 function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(/"/g,'')+'"] .vpgrid');if(!el)return;var s0=sh;
@@ -558,6 +561,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
     rec.onstop2=function(){var dur=recSec();
       var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(parts,{type:type});end();
       if(dur<4||!blob.size){toast('Too short. Record the whole area again.');return}
+      if(it0&&it0[16]&&dur<it0[16]){toast('Too short: this video must be at least '+it0[16]+' seconds. Record every thaw cabinet and every holding cabinet.');return}
       if(!snaps.length){toast('No stills were saved. Record again and pan slowly over the items.');return}
       var src=snaps,pick4=src.length<=4?src.slice():[0,1,2,3].map(function(i){return src[Math.round(i*(src.length-1)/3)]});
       toast('Saving video…');
@@ -922,7 +926,7 @@ function sheetBody(doc,s,y){var e=EV(s.type),r=score(s),W=doc.internal.pageSize.
 function pdfSheet(s){var doc=newDoc();if(!doc)return;var e=EV(s.type);var y=pdfHeader(doc,e.t+' Evaluation',fmtDate(s.date)+' - '+s.part);sheetBody(doc,s,y);pdfFooter(doc);
   deliver(doc.output('blob'),slug(e.short)+'_'+(e.person?slug(s.member)+'_':'')+(s.date||today())+'.pdf')}
 /* SAFE checks: a question that needs a photo must have it before any other question is answered. */
-function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;allItems(sh.type).forEach(function(x){if(hit||x.id===except||!shownItem(sh,x.it))return;var v=sh.a[x.id];if(x.it[11]){if(v==='y'||v==='n'){if(!(sh.vd&&sh.vd[x.id]))hit={id:x.id,it:x.it,vid:1};else if(v==='n'&&!pics(sh,x.id).length)hit={id:x.id,it:x.it,pick:1};else if(v==='n'&&!String(sh.n[x.id]||'').trim())hit={id:x.id,it:x.it,note:1}}return}
+function photoPending(except){if(!EV(sh.type).photo)return null;var hit=null;allItems(sh.type).forEach(function(x){if(hit||x.id===except||!shownItem(sh,x.it))return;var v=sh.a[x.id];if(x.it[11]){if(v==='y'||v==='n'){if(!vidOK(sh,x.id,x.it))hit={id:x.id,it:x.it,vid:1};else if(v==='n'&&!pics(sh,x.id).length)hit={id:x.id,it:x.it,pick:1};else if(v==='n'&&!String(sh.n[x.id]||'').trim())hit={id:x.id,it:x.it,note:1}}return}
   if(x.it[15]){var ms=(v==='y'||v==='n')?slotMissing(x.id,x.it):null;if(ms)hit={id:x.id,it:x.it,slot:ms};return}
   if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!pics(sh,x.id).length)hit=x});return hit}
 function shortQ(it){var t=qt(sh,it);return t.length>70?t.slice(0,67)+'…':t}
@@ -931,10 +935,10 @@ function reqKeys(s){var r=[];allItems(s.type).forEach(function(x){if(!shownItem(
   if(it[11]){r.push('v:'+x.id);return}
   if(it[15]){it[15].forEach(function(sl){r.push('p:'+x.id+'#'+sl[0])});return}
   if((v==='n'||(v==='y'&&it[9]))&&!it[7])r.push('p:'+x.id)});return r}
-function reqMissing(s){return reqKeys(s).some(function(k){var id=k.slice(2);return k.charAt(0)==='v'?!(s.vd&&s.vd[id]):!pics(s,id).length})}
+function reqMissing(s){return reqKeys(s).some(function(k){var id=k.slice(2);return k.charAt(0)==='v'?!vidOK(s,id):!pics(s,id).length})}
 function dailyProblem(){var e=EV(sh.type);if(!e.photo)return'';
   if(!sh.by.trim()){var fb=$('f_by');fb.classList.add('need');fb.scrollIntoView({block:'center'});fb.focus();return'Enter your name first.'}
-  var open_=null,nophoto=null,novid=null,nonote=null,noslot=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='y'||v==='n')&&x.it[15]&&!noslot){var ms=slotMissing(x.id,x.it);if(ms)noslot={id:x.id,it:x.it,slot:ms}}if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!x.it[15]&&!pics(sh,x.id).length&&!nophoto&&!(x.it[11]&&!(sh.vd&&sh.vd[x.id])))nophoto=x;if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id])&&!novid)novid=x;if(x.it[11]&&v==='n'&&!String(sh.n[x.id]||'').trim()&&!nonote)nonote=x});
+  var open_=null,nophoto=null,novid=null,nonote=null,noslot=null;allItems(sh.type).forEach(function(x){if(!shownItem(sh,x.it))return;var v=sh.a[x.id];if(!v&&!open_)open_=x;if((v==='y'||v==='n')&&x.it[15]&&!noslot){var ms=slotMissing(x.id,x.it);if(ms)noslot={id:x.id,it:x.it,slot:ms}}if((v==='n'||(v==='y'&&x.it[9]))&&!x.it[7]&&!x.it[15]&&!pics(sh,x.id).length&&!nophoto&&!(x.it[11]&&!vidOK(sh,x.id,x.it)))nophoto=x;if(x.it[11]&&(v==='y'||v==='n')&&!(sh.vd&&sh.vd[x.id])&&!novid)novid=x;if(x.it[11]&&v==='n'&&!String(sh.n[x.id]||'').trim()&&!nonote)nonote=x});
   if(open_){var r1=document.querySelector('.item[data-id="'+open_.id+'"]');if(r1)r1.scrollIntoView({block:'center'});return'Answer every item first. Next: '+shortQ(open_.it)}
   if(noslot){var r5=document.querySelector('.photo[data-pid="'+noslot.id+'#'+noslot.slot[0]+'"]');if(r5){r5.scrollIntoView({block:'center'});var pb5=r5.querySelector('.pbtn');if(pb5)pb5.classList.add('need')}return'Take the photo of: '+noslot.slot[1]}
   if(nophoto){var r2=document.querySelector('.item[data-id="'+nophoto.id+'"]');if(r2){r2.scrollIntoView({block:'center'});var pb=r2.querySelector(nophoto.it[11]?'.vpick':'.pbtn');if(pb)pb.classList.add('need')}return nophoto.it[11]?'Tap the still that shows what is not compliant: '+shortQ(nophoto.it):'Take a photo for every No and for every facility or equipment check. Missing: '+shortQ(nophoto.it)}
