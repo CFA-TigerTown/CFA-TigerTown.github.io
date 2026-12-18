@@ -66,7 +66,10 @@ function shTxt(sh){return sh.map(function(x){return hm(x.s)+'–'+hm(x.e)}).join
 function m2t(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
 function rules(){return (S.db&&S.db.brules)||[]}
 function pRec(k){return S.db?S.db.people.filter(function(x){return x.id===k})[0]:null}
-function isU15(k){var p=pRec(k);return!!(p&&p.u15)}
+/* "In training" on HotSchedules (job or role name says training, not trainer) = 15 or younger */
+var TRX=/train(ing|ee)\b/i,TRN=/trainer/i,TK={at:-1,m:{}};
+function inTraining(k){var at=(S.db&&S.db.schedAt)||0;if(TK.at!==at){TK={at:at,m:{}};var sc=(S.db&&S.db.sched)||{};Object.keys(sc).forEach(function(d){sc[d].forEach(function(x){var j=String(x.j||'');if(TRX.test(j)&&!TRN.test(j))TK.m[keyOf(x.n)]=1})})}return!!TK.m[k]}
+function isU15(k){var p=pRec(k);return!!(p&&p.u15)||inTraining(k)}
 function dayShifts(su,k){return ((S.db&&S.db.sched&&S.db.sched[su.date])||[]).filter(function(x){return keyOf(x.n)===k}).sort(function(a,b){return a.s-b.s})}
 function ruleFor(su,k){var m=dayShifts(su,k).reduce(function(a,x){return a+(x.e-x.s)},0)/60,u=isU15(k),best=null;
   rules().forEach(function(r){if(r.u15&&!u)return;if(m+1e-9<r.hrs)return;if(!best||(r.u15&&!best.u15)||(r.u15===best.u15&&r.hrs>best.hrs))best=r});return best}
@@ -285,7 +288,7 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
     h+='<div class="sushh"><h3>'+H(n)+'</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><h4 class="sush4">Breaks</h4>';
     h+=e.b.length?e.b.map(function(x,i){var t=btile(su,e,x,i,k,n,dsh);if(!x.st)t+='<div class="bedit">'+tsel('data-bat="'+i+'" aria-label="Break time"',x.at,'Time')+'<select data-bmin="'+i+'" aria-label="Break minutes">'+[10,15,20,30,45,60].map(function(m){return'<option'+(m===x.min?' selected':'')+' value="'+m+'">'+m+' min</option>'}).join('')+'</select><button class="sumini" data-bdel="'+i+'" aria-label="Remove break">✕</button></div>';return t}).join(''):'<p class="small" style="margin:0 0 6px">'+(dsh.length?'No break under the rules for this shift.':'Not on the schedule today.')+'</p>';
     h+='<button id="sb_add" class="sbadd">+ Add a break</button>';
-    if(rec)h+='<label class="small suall surow2" style="margin-top:8px"><input type="checkbox" id="sb_u15"'+(rec.u15?' checked':'')+'> 15 or younger (uses the age break rule)</label>';
+    if(inTraining(k))h+='<p class="small" style="margin:8px 0 0">✓ In training on HotSchedules, so 15 or younger. The age break rule is used.</p>';else if(rec)h+='<label class="small suall surow2" style="margin-top:8px"><input type="checkbox" id="sb_u15"'+(rec.u15?' checked':'')+'> 15 or younger (uses the age break rule)</label>';
     h+='<h4 class="sush4">Buddy</h4><select id="sb_bud"><option value="">No buddy assigned</option>'+onSetup(su).filter(function(p){return p.k!==k}).map(function(p){return'<option value="'+H(p.k)+'"'+(e.bud===p.k?' selected':'')+'>'+H(p.n)+'</option>'}).join('')+'</select>';
     h+='<h4 class="sush4">Notes</h4><textarea id="sb_note" rows="2" placeholder="No notes">'+H(e.note||'')+'</textarea>';
     var ps=[];su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(x.k===k)ps.push({p:p,x:x,pi:pi,j:j})})});
@@ -315,7 +318,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   var mv=g('sb_move');if(mv)mv.onclick=function(){var f=null;su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(!f&&x.k===k)f={from:'pos',pi:pi,ii:j,k:k,n:x.n}})});S.sel=f;S.sheet=null;render();toast('Now tap Place here on a position.')}}
 
 /* ---- break rules editor (directors and admin) ---- */
-function renderRules(box){var R=S.rl||[],h='<div class="trsecthead"><h2 style="margin:4px">Break rules</h2><button class="back" id="rl_back">Cancel</button></div><div class="card"><p class="small" style="margin:0 0 10px">The portal plans breaks on each setup from these rules and the schedule. For a team member <b>15 or younger</b>, an age rule comes first. Mark people 15 or younger in their setup details.</p>';
+function renderRules(box){var R=S.rl||[],h='<div class="trsecthead"><h2 style="margin:4px">Break rules</h2><button class="back" id="rl_back">Cancel</button></div><div class="card"><p class="small" style="margin:0 0 10px">The portal plans breaks on each setup from these rules and the schedule. For a team member <b>15 or younger</b>, an age rule comes first. Anyone <b>in training</b> on HotSchedules counts as 15 or younger. You can also mark a person in their setup details.</p>';
   R.forEach(function(r,i){h+='<div class="card brl"><div class="trsecthead"><b>Rule '+(i+1)+'</b><button class="sumini" data-rdel="'+i+'" aria-label="Remove rule">✕</button></div><div class="su3">'+
     '<label>Who<select data-ru="'+i+'"><option value="0"'+(r.u15?'':' selected')+'>Everyone</option><option value="1"'+(r.u15?' selected':'')+'>15 or younger</option></select></label>'+
     '<label>Scheduled at least (hours)<input type="number" min="1" max="16" step="0.5" inputmode="decimal" data-rh="'+i+'" value="'+H(r.hrs)+'"></label>'+
