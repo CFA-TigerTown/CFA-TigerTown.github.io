@@ -158,7 +158,7 @@ function setOS(os){clear();G.os=os;G.i=0;$('igph').innerHTML=phone(os);
   $('ignote').innerHTML=os==='ios'?'Use <b>Safari</b>. On older iPhones the Share button (⇪) is in the bottom bar: tap it, then <b>Add to Home Screen</b>.':'Use <b>Chrome</b>. If you see an <b>Install</b> banner at the bottom, you can tap that instead.';
   setTimeout(draw,60)}
 function open(card){if($('ig'))return;var d=document.createElement('div');d.id='ig';var inl=!!(card&&card.nodeType===1);if(inl)d.className='inl';
-  d.innerHTML='<div class="igbox" role="dialog" aria-label="Put the portal on your home screen"><div class="ighead"><b>📲 Put the portal on your phone</b><button class="igx" aria-label="Close">✕</button></div>'+
+  d.innerHTML='<div class="igbox" role="dialog" aria-label="Put the portal on your device"><div class="ighead"><b>📲 Put the portal on your device</b><button class="igx" aria-label="Close">✕</button></div>'+
     '<div class="igtabs"><button data-os="ios">iPhone / iPad</button><button data-os="android">Android</button></div>'+
     '<div class="igstage" id="igph"></div><div class="igcap" id="igcap"></div><div class="igdots" id="igdots"></div>'+
     '<div class="igctl"><button id="igprev" aria-label="Back">◀</button><button id="igplay">⏸ Pause</button><button id="ignext" aria-label="Next">▶</button></div><p class="ignote" id="ignote"></p></div>';
@@ -175,6 +175,6 @@ var st=document.createElement('style');st.textContent=CSS;document.head.appendCh
 /* the button on the sign-in card (hidden when already running as the installed app) */
 function addBtn(){var card=document.querySelector('#v_login .logincard');if(!card||$('ig'))return;
   var inApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-  open(card);var h=document.querySelector('#ig .ighead b');if(h)h.textContent=inApp?'📲 How to add this app to a phone':'📲 Put the portal on your phone like an app'}
+  open(card);var h=document.querySelector('#ig .ighead b');if(h)h.textContent=inApp?'📲 How to add this app to a device':'📲 Put the portal on your device like an app'}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addBtn);else addBtn();
 })();
