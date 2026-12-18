@@ -11,9 +11,14 @@ var LN={d:null,busy:false,err:'',cur:null,team:false,vurl:{},vbusy:'',ans:{},res
 function H(s){return esc(s)}
 function call(t){return api('POST',{learn:t}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)==='no_access'?'Sign in to use Learn.':((r&&r.error)||'Something went wrong.'));return r})}
 function load(){if(LN.busy)return;LN.busy=true;LN.err='';render();
-  call({op:'list'}).then(function(r){LN.busy=false;LN.d=r;render()},function(e){LN.busy=false;LN.err=e.message;render()})}
+  call({op:'list'}).then(function(r){LN.busy=false;LN.d=r;render();(r.mods||[]).forEach(function(m){if(m.hasVid)video(m)})},function(e){LN.busy=false;LN.err=e.message;render()})}
 function fmt(t){var d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)}
 function best(list,m){var a=list.filter(function(x){return x.m===m});if(!a.length)return null;var p=a.filter(function(x){return x.pass})[0];return p||a[0]}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fmtYmd(y){if(!y)return'';var a=y.split('-');return (+a[1])+'/'+(+a[2])}
+/* status of one assignment: passed only counts if it came after the assignment (re-assign = retrain) */
+function aStat(a,res){var r=res.filter(function(x){return x.m===a.m&&(!x.uid||x.uid===a.uid)&&x.at>=a.at});var p=r.filter(function(x){return x.pass})[0];
+  var st=p?'passed':r.length?'tried':'new';return{st:st,p:p,best:r.reduce(function(b,x){return Math.max(b,x.score)},0),of:(r[0]||{}).of||0,late:st!=='passed'&&a.due&&a.due<today()}}
 function mod(id){return LN.d&&LN.d.mods.filter(function(m){return m.id===id})[0]}
 window.lnShow=function(){if(!LN.d&&!LN.busy)load();else render()};
 window.lnBack=function(){if(LN.team||LN.cur){LN.team=false;LN.cur=null;LN.res=null;render();scrollTo(0,0);return true}return false};
@@ -26,17 +31,19 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(LN.team)return renderTeam(box);
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
   var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p></div>';
+  var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
+  if(my.length)h+='<div class="card lnasgme"><b>📌 Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
   LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
     h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">📘</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · matches the '+H(m.ev.toUpperCase())+' evaluation</small></span>'+
-      (b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
-  if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">📊 Team progress</button></div>';
+      ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">📌 Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
+  if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">📊 Team progress and assign</button></div>';
   box.innerHTML=h;
   box.querySelectorAll('.lnmod').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.m;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
   var t=$('ln_team');if(t)t.onclick=function(){LN.team=true;render();scrollTo(0,0)}}
 
 function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back" type="button" id="ln_back">‹ All modules</button>';
   h+='<div class="card"><h3>'+H(m.t)+'</h3><p class="small" style="margin:0 0 8px">'+H(m.intro)+'</p>'+(b&&b.pass?'<p class="lnpass">✓ You passed on '+fmt(b.at)+' ('+b.score+'/'+b.of+').</p>':'')+'</div>';
-  if(m.hasVid){h+='<div class="card"><h4 class="lnh">🎥 '+H(m.vidT)+'</h4><div id="ln_vbox">'+(LN.vurl[m.id]?'<video class="lnvid" controls playsinline preload="metadata" src="'+LN.vurl[m.id]+'"></video>':'<button class="primary" id="ln_vgo">▶ Watch the TigerTown video</button><p class="small" id="ln_vmsg"></p>')+'</div></div>'}
+  if(m.hasVid){h+='<div class="card"><h4 class="lnh">🎥 '+H(m.vidT)+'</h4><div id="ln_vbox">'+(LN.vurl[m.id]?'<video class="lnvid" controls playsinline preload="auto" src="'+LN.vurl[m.id]+'"></video>':'<div class="lnvload"><span>🎥</span><p class="small" id="ln_vmsg">Loading the video…</p><button class="primary" id="ln_vgo" hidden>▶ Load the video</button></div>')+'</div></div>'}
   m.lessons.forEach(function(l,i){
     h+='<div class="card lnles"><h4 class="lnh"><span class="lnn">'+(i+1)+'</span>'+H(l.t)+'</h4><div class="lncodes">'+l.codes.map(function(c){return'<span>'+H(c)+'</span>'}).join('')+'</div><ul class="lnpts">'+l.pts.map(function(p){return'<li>'+p+'</li>'}).join('')+'</ul>'+
       '<div class="lnlinks">'+l.links.map(function(k,j){var key=i+'_'+j;return(IOS?'<div class="lnpw"><a class="lnpwb ext" href="'+H(k.u)+'" target="_blank" rel="noopener">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</a></div>':'<div class="lnpw"><button type="button" class="lnpwb" data-pw="'+key+'" data-u="'+H(k.u)+'">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</button><div class="lnfr" id="lnfr_'+key+'" hidden></div></div>')}).join('')+'</div></div>'});
@@ -47,7 +54,7 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
   h+='<div class="actions"><button class="primary" id="ln_send"'+(LN.sending?' disabled':'')+'>'+(LN.sending?'Checking…':LN.res?'Send again':'Send my answers')+'</button></div><p class="small" id="ln_qmsg" style="color:var(--bad)"></p></div>';
   box.innerHTML=h;
   $('ln_back').onclick=function(){window.lnBack()};
-  var vg=$('ln_vgo');if(vg)vg.onclick=function(){video(m)};
+  var vg=$('ln_vgo');if(vg)vg.onclick=function(){vg.hidden=true;video(m)};if(m.hasVid)video(m);
   /* Pathway opens inside the lesson (nothing is copied). If the frame shows a sign-in or stays blank, "Open in Pathway" always works. */
   box.querySelectorAll('button.lnpwb').forEach(function(b){b.onclick=function(){var fr=$('lnfr_'+b.dataset.pw);if(!fr)return;
     if(!fr.hidden){fr.hidden=true;fr.innerHTML='';b.classList.remove('on');return}
@@ -62,22 +69,52 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
       renderKeep(box,m);var q=$('ln_quiz');if(q)q.scrollIntoView({block:'end'})},function(e){LN.sending=false;renderKeep(box,m);var x=$('ln_qmsg');if(x)x.textContent=e.message})}}
 function renderKeep(box,m){var y=window.scrollY;renderMod(box,m);window.scrollTo(0,y)}
 
-function video(m){if(LN.vbusy)return;LN.vbusy=m.id;var msg=$('ln_vmsg'),btn=$('ln_vgo'),parts=[];if(btn)btn.disabled=true;
-  function step(i){if(msg)msg.textContent='Loading the video… '+(i?Math.round(100*i/parts.n)+'%':'');
+/* The store video loads by itself (when Learn opens) and is kept on the device after the first time. */
+var VC='tt-learn-v1';
+function vidShow(m){var vb=$('ln_vbox');if(vb&&LN.vurl[m.id]&&!vb.querySelector('video'))vb.innerHTML='<video class="lnvid" controls playsinline preload="auto" src="'+LN.vurl[m.id]+'"></video>'}
+function vidMsg(t){var x=$('ln_vmsg');if(x)x.textContent=t}
+function video(m){if(LN.vurl[m.id]){vidShow(m);return}if(LN.vbusy===m.id)return;LN.vbusy=m.id;var key='/__lnvid/'+m.id,parts=[];
+  function done(blob){LN.vbusy='';LN.vurl[m.id]=URL.createObjectURL(blob);vidShow(m)}
+  function fail(e){LN.vbusy='';vidMsg((e&&e.message||'Could not load the video.')+' Tap to try again.');var b=$('ln_vgo');if(b)b.hidden=false}
+  function net(i){vidMsg('Loading the video… '+(i?Math.round(100*i/parts.n)+'%':''));
     call({op:'vid',m:m.id,i:i}).then(function(r){parts.n=r.n;var s=atob(r.data),u=new Uint8Array(s.length);for(var k=0;k<s.length;k++)u[k]=s.charCodeAt(k);parts.push(u);
-      if(i+1<r.n){step(i+1);return}
-      LN.vbusy='';LN.vurl[m.id]=URL.createObjectURL(new Blob(parts,{type:r.mime||'video/mp4'}));
-      var vb=$('ln_vbox');if(vb){vb.innerHTML='<video class="lnvid" controls playsinline autoplay src="'+LN.vurl[m.id]+'"></video>'}},
-    function(e){LN.vbusy='';if(btn)btn.disabled=false;if(msg)msg.textContent=e.message+' Tap to try again.'})}
-  step(0)}
+      if(i+1<r.n){net(i+1);return}
+      var blob=new Blob(parts,{type:r.mime||'video/mp4'});
+      try{caches.open(VC).then(function(c){return c.put(key,new Response(blob,{headers:{'Content-Type':r.mime||'video/mp4'}}))}).catch(function(){})}catch(e){}
+      done(blob)},fail)}
+  try{caches.open(VC).then(function(c){return c.match(key)}).then(function(res){if(res)return res.blob().then(done);net(0)}).catch(function(){net(0)})}catch(e){net(0)}}
 
-function renderTeam(box){var all=LN.d.all||[],h='<button class="back" type="button" id="ln_back">‹ All modules</button>';
-  LN.d.mods.forEach(function(m){var by={};all.filter(function(x){return x.m===m.id}).forEach(function(x){var k=x.uid||x.name,o=by[k]||(by[k]={name:x.name,n:0,pass:null,last:x});o.n++;if(x.pass&&(!o.pass||x.at<o.pass.at))o.pass=x;if(x.at>o.last.at)o.last=x});
+function renderTeam(box){var all=LN.d.all||[],asg=LN.d.asg||[],h='<button class="back" type="button" id="ln_back">‹ All modules</button>';
+  LN.d.mods.forEach(function(m){
+    var mine=asg.filter(function(a){return a.m===m.id}).map(function(a){return{a:a,x:aStat(a,all)}}).sort(function(p,q){var o={new:0,tried:1,passed:2};return (q.x.late?1:0)-(p.x.late?1:0)||o[p.x.st]-o[q.x.st]||p.a.name.localeCompare(q.a.name)});
+    var nd=mine.filter(function(r){return r.x.st==='passed'}).length;
+    h+='<div class="card"><h3>'+H(m.t)+'</h3><div class="actions"><button class="primary" data-asg="'+H(m.id)+'">＋ Assign to team members</button></div><div id="ln_pick_'+H(m.id)+'"></div>';
+    h+='<h4 class="lnh" style="margin-top:12px">Assigned: '+mine.length+(mine.length?' · '+nd+' done':'')+'</h4>'+(mine.length?'<div class="lnteam">'+mine.map(function(r){var a=r.a,x=r.x;
+      return'<div><b>'+H(a.name)+'<small>'+(a.due?'Due '+fmtYmd(a.due)+' · ':'')+'by '+H(a.by)+'</small></b><span class="'+(x.st==='passed'?'ok':x.late?'no':'')+'">'+(x.st==='passed'?'✓ Passed '+fmt(x.p.at):x.st==='tried'?'Tried · best '+x.best+'/'+x.of:'Not started')+(x.late?' · late':'')+'</span><button type="button" class="lnrm" data-rm="'+H(a.id)+'" aria-label="Remove">✕</button></div>'}).join('')+'</div>':'<p class="empty">Nobody is assigned yet.</p>');
+    var by={};all.filter(function(x){return x.m===m.id}).forEach(function(x){var k=x.uid||x.name,o=by[k]||(by[k]={name:x.name,n:0,pass:null,last:x});o.n++;if(x.pass&&(!o.pass||x.at<o.pass.at))o.pass=x;if(x.at>o.last.at)o.last=x});
     var rows=Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return (a.pass?1:0)-(b.pass?1:0)||a.name.localeCompare(b.name)});
-    var np=rows.filter(function(r){return r.pass}).length;
-    h+='<div class="card"><h3>'+H(m.t)+'</h3><p class="small" style="margin:0 0 8px">'+np+' passed · '+(rows.length-np)+' tried, not passed yet</p>'+
-      (rows.length?'<div class="lnteam">'+rows.map(function(r){return'<div><b>'+H(r.name)+'</b><span class="'+(r.pass?'ok':'no')+'">'+(r.pass?'✓ Passed '+fmt(r.pass.at)+' ('+r.pass.score+'/'+r.pass.of+')':'Best '+r.last.score+'/'+r.last.of+' · '+r.n+' tr'+(r.n>1?'ies':'y'))+'</span></div>'}).join('')+'</div>':'<p class="empty">Nobody has taken it yet.</p>')+'</div>'});
-  box.innerHTML=h;$('ln_back').onclick=function(){window.lnBack()}}
+    h+='<details class="lnall"><summary>Everyone who took it ('+rows.length+')</summary>'+(rows.length?'<div class="lnteam">'+rows.map(function(r){return'<div><b>'+H(r.name)+'</b><span class="'+(r.pass?'ok':'no')+'">'+(r.pass?'✓ Passed '+fmt(r.pass.at)+' ('+r.pass.score+'/'+r.pass.of+')':'Best '+r.last.score+'/'+r.last.of+' · '+r.n+' tr'+(r.n>1?'ies':'y'))+'</span></div>'}).join('')+'</div>':'<p class="empty">Nobody has taken it yet.</p>')+'</details></div>'});
+  box.innerHTML=h;$('ln_back').onclick=function(){window.lnBack()};
+  box.querySelectorAll('[data-asg]').forEach(function(b){b.onclick=function(){picker(b.dataset.asg)}});
+  box.querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Remove?';setTimeout(function(){b.classList.remove('sure');b.textContent='✕'},3000);return}
+    b.disabled=true;call({op:'unassign',id:b.dataset.rm}).then(function(r){LN.d.asg=r.asg;toast('Removed.');keepTeam()},function(e){b.disabled=false;toast(e.message)})}})}
+function keepTeam(){var y=window.scrollY,box=$('v_ln');renderTeam(box);window.scrollTo(0,y)}
+function picker(mid){var el=$('ln_pick_'+mid);if(!el)return;if(el.innerHTML){el.innerHTML='';return}
+  var ppl=LN.d.people||[],has={};(LN.d.asg||[]).forEach(function(a){if(a.m===mid)has[a.uid]=1});var sel={};
+  var d=new Date();d.setDate(d.getDate()+7);var def=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  el.innerHTML='<div class="lnpick"><div class="row"><label>Due date (optional)<input type="date" id="lnp_due" value="'+def+'"></label><label>Find<input type="search" id="lnp_q" placeholder="Type a name"></label></div>'+
+    '<div class="actions" style="margin:8px 0"><button type="button" id="lnp_tm">Select all team members</button><button type="button" id="lnp_none">Clear</button></div><div class="lnplist" id="lnp_list"></div>'+
+    '<div class="actions"><button class="primary" id="lnp_go">Assign (0)</button></div><p class="small" id="lnp_msg" style="color:var(--bad)"></p></div>';
+  function draw(){var q=$('lnp_q').value.trim().toLowerCase();
+    $('lnp_list').innerHTML=ppl.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0}).map(function(p){return'<label class="lnpp"><input type="checkbox" data-u="'+H(p.id)+'"'+(sel[p.id]?' checked':'')+'><span>'+H(p.name)+(p.lvl>1?' <small>'+(p.lvl===2?'Manager':p.lvl===3?'Director':'Admin')+'</small>':'')+(has[p.id]?' <small class="lnhas">already assigned</small>':'')+'</span></label>'}).join('')||'<p class="empty">No match.</p>';
+    $('lnp_list').querySelectorAll('input').forEach(function(x){x.onchange=function(){if(x.checked)sel[x.dataset.u]=1;else delete sel[x.dataset.u];cnt()}});cnt()}
+  function cnt(){$('lnp_go').textContent='Assign ('+Object.keys(sel).length+')'}
+  $('lnp_q').oninput=draw;
+  $('lnp_tm').onclick=function(){ppl.forEach(function(p){if(p.lvl===1&&!has[p.id])sel[p.id]=1});draw()};
+  $('lnp_none').onclick=function(){sel={};draw()};
+  $('lnp_go').onclick=function(){var ids=Object.keys(sel),btn=this;if(!ids.length){$('lnp_msg').textContent='Pick at least one team member.';return}
+    btn.disabled=true;btn.textContent='Assigning…';call({op:'assign',m:mid,uids:ids,due:$('lnp_due').value}).then(function(r){LN.d.asg=r.asg;toast('Assigned to '+r.n+'.');keepTeam()},function(e){btn.disabled=false;cnt();$('lnp_msg').textContent=e.message})};
+  draw()}
 
 /* link on the IPOS evaluation sheet */
 function evLink(){var t=$('evtitle');if(!t||LV()<1)return;var s=window.sh,l=$('ln_evlink');
@@ -94,11 +131,22 @@ var st=document.createElement('style');st.textContent=
 '.lnlinks{display:flex;flex-direction:column;gap:6px}.lnlinks a{display:block;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;text-decoration:none}'+
 'a.lnpwb{text-decoration:none}.lnpwb{display:block;box-sizing:border-box;width:100%;text-align:left;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;cursor:pointer}.lnpwb.on{border-radius:10px 10px 0 0}.lnpwb:after{content:" ▾";float:right}.lnpwb.on:after{content:" ▴"}.lnpwb.ext:after{content:" ›"}'+
 '.lnfr{border:1px solid #f3c6cf;border-top:0;border-radius:0 0 10px 10px;overflow:hidden;background:#fff}.lnfr iframe{display:block;width:100%;height:72vh;border:0}.lnfr a{display:block;padding:8px 11px;font-size:13px;color:#8a0f25;font-weight:700;text-decoration:none;border-top:1px solid #f3c6cf}'+
+'.lnvload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:3/2;max-height:60vh;background:#1b1310;color:#fff;border-radius:12px}.lnvload span{font-size:34px}.lnvload p{color:#e8dcd5!important;margin:0}'+
 '.lnvid{width:100%;max-height:70vh;border-radius:12px;background:#000}'+
 '.lnq{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:8px 12px}.lnq legend{font-weight:700;padding:0 4px}.lnq label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-weight:400}'+
+'.lnq label{display:flex!important;flex-direction:row!important;text-align:left!important;justify-content:flex-start!important;align-items:center;gap:12px;margin:6px 0!important;padding:12px!important;border:1.5px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-size:16px;line-height:1.3;color:var(--text)}'+
+'.lnq label:has(input:checked){border-color:#c8102e;background:#fff4f5;font-weight:700}'+
+'.lnq input[type=radio]{-webkit-appearance:radio!important;appearance:auto!important;width:22px!important;height:22px!important;min-height:0!important;margin:0!important;padding:0!important;flex:none;accent-color:#c8102e;border:0!important;box-shadow:none!important;background:none!important}'+
 '.lnq.ok{border-color:var(--ok);background:var(--okbg)}.lnq.no{border-color:var(--bad);background:var(--badbg)}'+
 '.lnpass{color:var(--ok);font-weight:700;margin:8px 0}.lnfail{color:var(--bad);font-weight:700;margin:8px 0}'+
 '.lnteam div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.lnteam .ok{color:var(--ok)}.lnteam .no{color:var(--bad)}'+
+'.lnasgme{border:1.5px solid #c8102e;background:#fff4f5}.lnasgme div{margin-top:4px;font-size:14px}.lnasgme .late,.lnteam .late{color:var(--bad);font-weight:700}'+
+'.lnteam div{align-items:center}.lnteam b small{display:block;font-weight:400;color:var(--muted);font-size:12px}.lnrm{flex:none;min-height:0;padding:4px 9px;border-radius:8px;font-size:13px}.lnrm.sure{background:var(--bad);color:#fff}'+
+'.lnpick{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.lnplist{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}'+
+'.lnpp{flex-direction:row!important;align-items:center;gap:10px!important;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--text)!important;font-size:15px!important}.lnpp input{-webkit-appearance:checkbox!important;appearance:auto!important;width:20px!important;height:20px!important;min-height:0!important;padding:0!important;margin:0!important;flex:none}.lnpp small{color:var(--muted)}.lnpp .lnhas{color:var(--ok)}'+
+'.lnall{margin-top:12px}.lnall summary{cursor:pointer;font-weight:700;color:var(--muted)}'+
 '.lnevl{display:block;margin:4px 0 10px;background:#fff4f5;border:1.5px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}';
 document.head.appendChild(st);
+/* the app may open straight on Learn (#learn) before this file loaded */
+if($('v_ln')&&!$('v_ln').hidden)window.lnShow();
 })();

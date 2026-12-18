@@ -1,8 +1,8 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v137';
+var VERSION = 'tt-evals-v138';
 var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
-  'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg',
+  'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg', 'ex/wedger.jpg', 'ex/slicer.jpg',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

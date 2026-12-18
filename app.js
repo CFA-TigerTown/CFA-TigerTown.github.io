@@ -242,7 +242,7 @@ var SD_SECS=[
 ['127.1','Chicken that is cooling (walk-in) has a cooling label with date and time',1,'Cooling label missing or incomplete','Dec 2026',0,0,0,0,0,null,1,1,'Does every pan of cooling chicken have a label with the date and time?']].concat(
 SD_AREAS.map(function(a){var r=['141.'+a[0],a[1]+': comprehensive check. Every prepared or opened food item has a date label.',1,'Date label missing',(a[0]==='3'?'Dec 2026':''),1];if(a[0]==='1'){r[1]='Breading table / thaw cabinet: comprehensive check. Record every thaw cabinet and every holding cabinet. Every prepared or opened food item has a date label.';r[16]=VMIN141}if(SD_OPT[r[0]]){r[1]=a[1]+': comprehensive check, starting with {item}. Every prepared or opened food item has a date label.';r[10]=SD_OPT[r[0]]}r[11]=1;return r}))},
 {k:'clean',t:'Clean storage and floors',items:[
-['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026',0,0,0,0,0,null,0,0,'','',[['wedger','The lemon wedger',''],['slicer','The romaine slicer','']]],
+['303.11','Pans, slicer, lemon wedger and other items in clean storage have no food residue',1,'Residue on an item stored as clean','Jun, Dec 2026',0,0,0,0,0,null,0,0,'','',[['wedger','The lemon wedger','ex/wedger.jpg'],['slicer','The romaine slicer','ex/slicer.jpg']]],
 ['219','Food and boxes in the walk-in cooler, freezer and thaw area are 6 inches off the floor',1,'Food or boxes on the floor','Mar, Jun, Dec 2026',1,0,0,0,0,null,0,0,'','',[['aisle','The aisle outside the walk-ins','ex/floor-aisle.jpg'],['cooler','Inside the walk-in cooler','ex/floor-cooler.jpg'],['freezer','Inside the walk-in freezer','ex/floor-freezer.jpg']]]]},
 {k:'cold',t:'Cold holding (40°F or below)',items:SD_AREAS.map(function(a){var r=['101.'+a[0],a[1]+': cold food is 40°F or below. Write the item and temp in the notes.',1,'Item above 40°F (note the item and temp)',(a[0]==='1'||a[0]==='5')?'Jun, Aug 2026':(a[0]==='7'?'Dec 2026':''),1];if(SD_OPT[r[0]]){r[1]=a[1]+': check {item}. Cold food must be 40°F or below. Write the temp in the notes.';r[3]='Above 40°F (note the temp)';r[10]=SD_OPT[r[0]]}r[9]=1;return r})}];
 
@@ -288,7 +288,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v137';
+var APP_VER='tt-evals-v138';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
