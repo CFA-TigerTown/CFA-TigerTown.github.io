@@ -92,6 +92,9 @@ var CSS=`
 #ig .ignote{font-size:12px;color:#7a6a62;text-align:center;margin:10px 4px 0;line-height:1.4}
 .liinst{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fff4f5;border:1.5px solid #f3c6cf;color:#8a0f25;font-weight:700;font-size:14px;cursor:pointer;width:100%;text-align:left}
 .liinst span{font-size:20px}
+#ig.inl{position:static;inset:auto;z-index:auto;background:none;display:block;padding:14px 0 28px}
+#ig.inl .igbox{margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+#ig.inl .igx{display:none}
 `;
 var ICON='icons/icon-180.png';
 function phone(os){
@@ -138,7 +141,7 @@ var G={os:'ios',i:0,play:true,tm:[]};
 function isAndroid(){return /Android/i.test(navigator.userAgent)}
 function clear(){G.tm.forEach(clearTimeout);G.tm=[]}
 function later(f,ms){G.tm.push(setTimeout(f,ms))}
-function draw(){var box=$('igph');if(!box)return;var st=STEPS[G.os][G.i],scr=box.querySelector('.scr');
+function draw(){var box=$('igph');if(!box)return;if(!box.offsetParent){later(draw,1500);return}var st=STEPS[G.os][G.i],scr=box.querySelector('.scr');
   scr.querySelectorAll('.L').forEach(function(l){l.classList.toggle('on',st.show.indexOf(l.dataset.l)>=0)});
   $('igcap').innerHTML='<small>Step '+(G.i+1)+' of '+STEPS[G.os].length+'</small>'+st.t;
   $('igdots').innerHTML=STEPS[G.os].map(function(_,k){return'<i class="'+(k===G.i?'on':'')+'"></i>'}).join('');
@@ -154,24 +157,24 @@ function setOS(os){clear();G.os=os;G.i=0;$('igph').innerHTML=phone(os);
   document.querySelectorAll('#ig .igtabs button').forEach(function(b){b.classList.toggle('on',b.dataset.os===os)});
   $('ignote').innerHTML=os==='ios'?'Use <b>Safari</b>. On older iPhones the Share button (⇪) is in the bottom bar: tap it, then <b>Add to Home Screen</b>.':'Use <b>Chrome</b>. If you see an <b>Install</b> banner at the bottom, you can tap that instead.';
   setTimeout(draw,60)}
-function open(){if($('ig'))return;var d=document.createElement('div');d.id='ig';
+function open(card){if($('ig'))return;var d=document.createElement('div');d.id='ig';var inl=!!(card&&card.nodeType===1);if(inl)d.className='inl';
   d.innerHTML='<div class="igbox" role="dialog" aria-label="Put the portal on your home screen"><div class="ighead"><b>📲 Put the portal on your phone</b><button class="igx" aria-label="Close">✕</button></div>'+
     '<div class="igtabs"><button data-os="ios">iPhone / iPad</button><button data-os="android">Android</button></div>'+
     '<div class="igstage" id="igph"></div><div class="igcap" id="igcap"></div><div class="igdots" id="igdots"></div>'+
     '<div class="igctl"><button id="igprev" aria-label="Back">◀</button><button id="igplay">⏸ Pause</button><button id="ignext" aria-label="Next">▶</button></div><p class="ignote" id="ignote"></p></div>';
-  document.body.appendChild(d);G.play=true;
-  d.addEventListener('click',function(e){if(e.target===d)close()});d.querySelector('.igx').onclick=close;
+  if(inl)card.parentNode.insertBefore(d,card.nextSibling);else document.body.appendChild(d);G.play=true;
+  if(!inl)d.addEventListener('click',function(e){if(e.target===d)close()});d.querySelector('.igx').onclick=close;
   d.querySelectorAll('.igtabs button').forEach(function(b){b.onclick=function(){setOS(b.dataset.os)}});
   $('igplay').onclick=function(){G.play=!G.play;this.textContent=G.play?'⏸ Pause':'▶ Play';clear();draw()};
   $('igprev').onclick=function(){clear();G.i=(G.i-1+STEPS[G.os].length)%STEPS[G.os].length;draw()};
   $('ignext').onclick=function(){clear();G.i=(G.i+1)%STEPS[G.os].length;draw()};
   setOS(isAndroid()?'android':'ios')}
 function close(){clear();var d=$('ig');if(d)d.remove()}
-window.installGuide=open;
+window.installGuide=function(){open()};
 var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
 /* the button on the sign-in card (hidden when already running as the installed app) */
-function addBtn(){var card=document.querySelector('#v_login .logincard');if(!card||$('li_install'))return;
+function addBtn(){var card=document.querySelector('#v_login .logincard');if(!card||$('ig'))return;
   var inApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-  var b=document.createElement('button');b.type='button';b.id='li_install';b.className='liinst';b.innerHTML=inApp?'<span>📲</span>Show someone how to add this app to their phone':'<span>📲</span>Put the portal on your phone like an app (see how)';b.onclick=open;card.appendChild(b)}
+  open(card);var h=document.querySelector('#ig .ighead b');if(h)h.textContent=inApp?'📲 How to add this app to a phone':'📲 Put the portal on your phone like an app'}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addBtn);else addBtn();
 })();
