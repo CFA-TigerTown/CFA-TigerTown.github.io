@@ -5,7 +5,7 @@
 (function(){
 var HS_ORIGIN='https://app.hotschedules.com',PORTAL='https://cfa-tigertown.github.io/';
 var T={
-  foh:['Front counter','Mobile drinks','FC runner','FC Stuffer','FC Bagger','DT Bagger','DT Bagger 2','DT Stuffer','Desserts','Drinks','Drinks Support','Matcher','Expo','IPOS','List'],
+  foh:['IPOS','DT Bagger','DT Secondary Bagger','DT Stuffer','Drinks','Drinks Support','Expo','Matcher','Desserts','FC Bagger','FC Stuffer','FC runner','Front counter','Mobile drinks','Checklist','DT Stock','Traffic','FC Stocker','Sauces','Dining room'],
   bohB:['Primary Screens','Primary Boards','Primary Buns','Hash Browns','Secondary minis','Secondary B&B','Biscuits','Prep','Dishes','Breader','Machines'],
   bohL:['Primary Screens','Primary Boards','Primary Buns','DT Fries','Secondary Nuggets','Secondary 2','Breader','Machines','Prep','Dishes','SAFE']};
 var PARTS={bohB:'Breakfast',bohL:'After 10:30'};
@@ -13,6 +13,10 @@ var PARTS={bohB:'Breakfast',bohL:'After 10:30'};
 var SKILL={'front counter':'Register','mobile drinks':'Drinks','fc runner':'FC Running','fc stuffer':'FC Stuffing','fc bagger':'FC Bagging','dt bagger':'DT Bagging','dt bagger 2':'DT Bagging','dt stuffer':'DT Stuffing','desserts':'Desserts','drinks':'Drinks','drinks support':'Drinks','expo':'DT Expo','ipos':'IPOS','list':'list',
   'primary buns':'Buns','secondary minis':'Minis','biscuits':'Biscuits','prep':'Prep','breader':'Breading','machines':'Machines','dt fries':'Fries','secondary nuggets':'Nuggets','secondary 2':'Nuggets 2'};
 var FC='Front counter',FCMAX=4;
+/* standard FOH setup: [name, how many, how many required (-1 = all not required)] */
+var STD_FOH=[['IPOS',4,2],['DT Bagger',1,1],['DT Secondary Bagger',1,0],['DT Stuffer',1,0],['Drinks',1,1],['Drinks Support',1,0],['Expo',2,1],['Matcher',1,0],['Desserts',1,0],['FC Bagger',1,1],['FC Stuffer',1,0],['FC runner',1,0],['Front counter',4,1],['Mobile drinks',1,0],['Checklist',1,-1],['DT Stock',1,-1],['Traffic',1,-1],['FC Stocker',1,-1],['Sauces',1,-1]];
+/* always placed in Dining room on FOH setups */
+var DINING=[['betty','terry'],['erline','brown'],['jack','m'],['deborah','c'],['diane','p']];
 var SK='tt_setups_v1',S={db:null,at:0,busy:false,err:'',view:'list',date:'',cur:null,sel:null,dirty:false,showAll:false,arm:'',pend:null,msg:'',ot:{},sheet:null,rl:null,mode:'edit'};
 try{var c=JSON.parse(localStorage.getItem(SK)||'null');if(c&&c.db){S.db=c.db;S.at=c.at||0}}catch(e){}
 function saveLocal(){try{localStorage.setItem(SK,JSON.stringify({db:S.db,at:S.at}))}catch(e){}}
@@ -43,7 +47,16 @@ function load(quiet){if(S.busy)return;S.busy=true;S.err='';if(!quiet)render();
 /* ---- people ---- */
 function person(n){if(!S.db)return null;var k=NK(n);return S.db.people.filter(function(p){var w=NK(p.name).split(' ');return NK(p.name)===k||(p.nick&&NK(p.nick)+' '+w[w.length-1]===k)})[0]||null}
 function keyOf(n){var p=person(n);return p?p.id:'n:'+NK(n)}
-function rating(k,posName){var sk=SKILL[String(posName).toLowerCase()];if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;return Number(p.s[sk])||0}
+/* setup position -> Training position: the SKILL list first, then the closest Training position name */
+var SKC={key:'',m:{}};
+function skillFor(name){var P0=(S.db&&S.db.positions)||[],ck=P0.join('|');if(SKC.key!==ck)SKC={key:ck,m:{}};var lc=String(name||'').toLowerCase().trim();if(SKC.m[lc]!==undefined)return SKC.m[lc];
+  var norm=function(x){return String(x).toLowerCase().replace(/front counter|register/g,'register').replace(/\bbagger\b/g,'bagging').replace(/\bstuffer\b/g,'stuffing').replace(/\brunner\b/g,'running').replace(/\bbreader\b/g,'breading').replace(/\b(secondary|support|2|lead|stock(er)?)\b/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim()};
+  var hit=null,sk=SKILL[lc];if(sk&&P0.indexOf(sk)>=0)hit=sk;
+  if(!hit)P0.forEach(function(q){if(!hit&&q.toLowerCase()===lc)hit=q});
+  if(!hit){var n=norm(lc);P0.forEach(function(q){if(!hit&&norm(q)===n)hit=q})}
+  if(!hit){var w=norm(lc).split(' ').filter(Boolean),best=0;P0.forEach(function(q){var v=norm(q).split(' ').filter(Boolean),c=w.filter(function(x){return v.indexOf(x)>=0}).length,sc=c/Math.max(w.length,v.length);if(c&&sc>best&&sc>=0.5){best=sc;hit=q}})}
+  if(!hit&&sk)hit=sk;SKC.m[lc]=hit||null;return SKC.m[lc]}
+function rating(k,posName){var sk=skillFor(posName);if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;return Number(p.s[sk])||0}
 /* Side rules (Levi, Dec 18 2026). Same as trSide_ on the server, so schedules synced before the rule also follow it.
    Always BOH: [first name, start of last name]. Job with BOH = BOH; job with FOH, Leadership or Leader = FOH. */
 var ALWAYS_BOH=[['jatavious','jones'],['seashell','san'],['aydan','a'],['ethan','jones']];
@@ -109,25 +122,40 @@ setInterval(function(){var box=$('v_su'),ae=document.activeElement;if(!box||box.
   S.busy=true;call({op:'get'}).then(function(){S.busy=false;mergeBrk();render()},function(){S.busy=false})},25000);
 
 /* ---- new setup ---- */
+function stdFoh(){var o=[];STD_FOH.forEach(function(r){for(var i=0;i<r[1];i++)o.push({id:uid(),name:r[0],from:'',to:'',req:r[2]>i,opt:r[2]<0,people:[]})});return o}
 function blank(date,side,part,from,to){var key=side==='foh'?'foh':(part==='Breakfast'?'bohB':'bohL');
-  return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',req:n===FC,people:[]}}),extra:[],add:[],notes:''}}
+  return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:side==='foh'?stdFoh():T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',req:false,people:[]}}),extra:[],add:[],notes:''}}
 /* ---- setup templates (db.sutpl): positions with times, time frame and notes; no people ---- */
 function tpls(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
-function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
-window.suDbg=function(){return{S:S,tpls:tpls}};
+function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
+window.suDbg=function(){return{S:S,tpls:tpls,asText:asText}};window.suDbg2=function(n){return skillFor(n)};
 function tmpl(su){return su.side==='foh'?T.foh:(su.part==='Breakfast'?T.bohB:T.bohL)}
 function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).length}
 
 /* ---- checks before save ---- */
-function isReq(p){return p.req===undefined||p.req===null?p.name===FC:!!p.req}
+function isReq(p){if(p.opt)return false;return p.req===undefined||p.req===null?p.name===FC:!!p.req}
+function isOpt(p){return!!p.opt}
 function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup time frame.');
   var seen={};su.pos.forEach(function(p){p.people.forEach(function(x){if(needsTime(su,x.k)&&(!x.from||!x.to)&&!seen[x.k]){seen[x.k]=1;e.push(x.n+' is on this setup more than once. Give each spot a time frame.')}})});
   var rq={};su.pos.forEach(function(p){if(isReq(p))rq[p.name]=(rq[p.name]||0)+(p.people.length?0:1)});Object.keys(rq).forEach(function(n){if(rq[n])w.push('Required position open: '+n+(rq[n]>1?' (×'+rq[n]+')':'')+'.')});
   return{e:e,w:w}}
 
 /* ---- text for GroupMe ---- */
+/* buddies on the same shift swap spots when you set it: give a spot a time (for example IPOS 6–8). After that block the two buddies
+   trade spots for a block of the same length, and keep trading until the shift or setup ends. No time on the spot = no swap. */
+function budOf(su,k){var e=su.brk&&su.brk[k];if(e&&e.bud)return e.bud;var o=null;Object.keys(su.brk||{}).forEach(function(j){if(su.brk[j]&&su.brk[j].bud===k)o=j});return o}
+function spots(su,k){var o=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k)o.push({p:p,x:x})})});return o}
+function altInfo(su,k){var b=budOf(su,k);if(!b||b===k||!S.db)return null;var pa=spots(su,k),pb=spots(su,b);if(pa.length!==1||pb.length!==1||pa[0].p.name===pb[0].p.name)return null;
+  var sa=dayShifts(su,k),sb=dayShifts(su,b);if(!sa.length||sa.length!==sb.length||sa.some(function(x,i){return x.s!==sb[i].s||x.e!==sb[i].e}))return null;
+  var tA=pa[0].x.from&&pa[0].x.to?pa[0].x:(pb[0].x.from&&pb[0].x.to?pb[0].x:null);if(!tA)return null;
+  var bs=t2m(tA.from),be=t2m(tA.to);if(be<=bs)be+=1440;var len=be-bs;if(len<15)return null;
+  var a=t2m(su.from),z=t2m(su.to);if(z<=a)z+=1440;var to=Math.min(z,sa[sa.length-1].e),L=[];
+  for(var t=bs,i=0;t<to&&i<24;t+=len,i++)L.push({from:t,to:Math.min(t+len,to),pos:i%2===0?pa[0].p.name:pb[0].p.name});
+  return L.length>1?{b:b,bn:nameOf(su,b),len:len,list:L}:null}
+function every(a){var h=a.len/60;return h===Math.round(h)?h+' h':a.len+' min'}
+function altTxt(su,k){var a=altInfo(su,k);return a?a.list.map(function(x){return hm(x.from)+'–'+hm(x.to)+' '+x.pos}).join(' · '):''}
 function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.date)+(su.part?' · '+su.part:'')+' · '+rng(su.from,su.to);
-  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.map(function(x){return x.n+(x.from&&x.to?' ('+rng(x.from,x.to)+')':'')}).join(', ')});
+  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.map(function(x){var al=altInfo(su,x.k);return x.n+(x.from&&x.to?' ('+rng(x.from,x.to)+')':'')+(al?' (↔ swaps with '+al.bn+': '+altTxt(su,x.k)+')':'')}).join(', ')});
   var open=su.pos.filter(function(p){return!p.people.length}).map(function(p){return p.name});if(open.length)t+='\nOpen: '+open.join(', ');
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
@@ -218,7 +246,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
   $('sn_go').onclick=function(){var d=$('sn_date').value,f=$('sn_from').value,t=$('sn_to').value;
     if(!d||!f||!t){$('sn_err').textContent='Pick the day and the time frame (From and To).';return}
     if(t2m(t)===t2m(f)){$('sn_err').textContent='From and To can’t be the same.';return}
-    var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
+    var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;diningSlot(S.cur);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
 /* ---- editor ---- */
 function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);
@@ -231,12 +259,12 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;if(S.mode==='view'&&s
     (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">🎲 Auto-fill</button><button id="se_aces">🏆 Aces in their places</button><button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap <b>👥 People</b> to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
   h+='<div class="supos">';su.pos.forEach(function(p,i){var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
-    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
+    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
       '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time">⏱</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
       ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
-      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
+      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
         (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time">⏱</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
         (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
     if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
@@ -262,8 +290,8 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
     '<div class="suvsel"><select id="sv_pick" aria-label="Pick a setup">'+same.map(function(x){return'<option value="'+H(x.id)+'"'+(x.id===su.id?' selected':'')+'>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+' · Posted</option>'}).join('')+'</select></div></div>'+
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">👥'+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">☕'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">✅ Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p><div class="supos">';
-  su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small></span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
+  su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
+    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
   h+='</div>'+(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   box.innerHTML=h;
@@ -278,27 +306,30 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
 /* ---- auto-fill and Aces: fill OPEN positions with people not yet placed. Knows = Training rating above 0 (or trained, not rated). ---- */
 function covOf(su,p,pe){if(!pe.sh.length)return 1;var a=t2m(p.from||su.from),b=t2m(p.to||su.to);if(a==null||b==null)return 1;if(b<=a)b+=1440;var o=0;
   pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/(b-a))}
-function knows(su,k,name){var r=rating(k,name);if(r==null)return null;if(r>0)return r;var pr=pRec(k),sk=SKILL[String(name).toLowerCase()];return pr&&pr.u&&sk&&pr.u[sk]?1:0}
-function autoFill(su,aces){var P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
-  var open=[];su.pos.forEach(function(p,i){if(!p.people.length)open.push(i)});
-  if(!open.length){toast('Every position already has someone. Use Clear to start over.');return}
-  if(!Object.keys(left).length){toast('Everyone is already placed.');return}
-  var nK=0,nR=0,nA=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
+function knows(su,k,name){var r=rating(k,name);if(r==null)return null;if(r>0)return r;var pr=pRec(k),sk=skillFor(name);return pr&&pr.u&&sk&&pr.u[sk]?1:0}
+function isDining(n){var w=NK(n).split(' '),f=w[0],l=w[w.length-1];return w.length>1&&DINING.some(function(r){return f===r[0]&&l.indexOf(r[1])===0})}
+/* FOH: the dining room team always goes to Dining room */
+function diningSlot(su){if(!su||su.side!=='foh')return 0;var n=0,P=pool(su);P.forEach(function(p){if(!isDining(p.n)||total(su,p.k)-placed(su,p.k)<=0)return;
+    var dr=su.pos.filter(function(q){return/dining/i.test(q.name)})[0];if(!dr){dr={id:uid(),name:'Dining room',from:'',to:'',req:false,people:[]};su.pos.push(dr)}dr.people.push({k:p.k,n:p.n,from:'',to:''});n++});return n}
+function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
+  var open=[];su.pos.forEach(function(p,i){if(!p.people.length&&!isOpt(p))open.push(i)});
+  if(!open.length){chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone. Use Clear to start over.');return}
+  if(!Object.keys(left).length){chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Everyone is already placed.');return}
+  var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
   var ok=function(i,k){return covOf(su,su.pos[i],byK[k])>=0.5};
-  if(aces){/* best rating first: every (person, open position) pair the person is rated on, highest first */
-    var pairs=[];open.forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+covOf(su,su.pos[i],byK[k])*0.5+(isReq(su.pos[i])?0.3:0)+Math.random()*0.01})})});
-    pairs.sort(function(a,b){return b.s-a.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
-  /* positions people know: the position with the fewest people who know it goes first; pick the person who knows the fewest other open positions */
   var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&ok(i,k)})};
-  for(var guard=0;guard<200&&open.length;guard++){var best=null,bc=1e9;open.forEach(function(i){var c=knowers(i).length;if(!c)return;c+=isReq(su.pos[i])?0:1000;if(c<bc){bc=c;best=i}});if(best==null)break;
-    var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};
-    cands.sort(function(a,b){return score(a)-score(b)});put(best,cands[0]);nK++}
-  /* not enough data: random, people who are on shift for the position first */
-  open.slice().map(function(i){return{i:i,r:(isReq(su.pos[i])?0:1)+Math.random()}}).sort(function(a,b){return a.r-b.r}).map(function(o){return o.i}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
-    var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=(good.length?good:ks.filter(function(k){return ok(i,k)}));if(!pick.length)pick=ks;
-    put(i,pick[Math.floor(Math.random()*pick.length)]);nR++});
-  chg();render();var tot=nA+nK+nR,msg=tot?(aces?nA+' aces placed on their best positions':nK+' placed on positions they know')+(aces&&nK?', '+nK+' on positions they know':'')+(nR?', '+nR+' at random (no rating data or not trained)':'')+'.':'No one could be placed.';
-  if(open.length)msg+=' '+open.length+' position'+(open.length>1?'s':'')+' still open (not enough people).';toast(msg+' Check it, then Save.')}
+  var phase=function(idx){var mine=function(){return idx.filter(function(i){return open.indexOf(i)>=0})};
+    if(aces){var pairs=[];mine().forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+covOf(su,su.pos[i],byK[k])*0.5+Math.random()*0.01})})});
+      pairs.sort(function(a,b){return b.s-a.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
+    for(var g=0;g<200;g++){var best=null,bc=1e9;mine().forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
+      var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(a,b){return score(a)-score(b)});put(best,cands[0]);nK++}
+    mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
+      var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=good.length?good:ks.filter(function(k){return ok(i,k)});if(!pick.length)pick=ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
+  phase(open.filter(function(i){return isReq(su.pos[i])}));phase(open.slice());
+  chg();render();var reqOpen=su.pos.filter(function(p){return isReq(p)&&!p.people.length}).length;
+  var msg=(nD?nD+' in Dining room. ':'')+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random (no rating data or not trained)':'')+'.';
+  if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' normal position'+(open.length>1?'s':'')+' still open.';
+  toast(msg+' Not-required positions are left for you. Check it, then Save.')}
 
 /* ---- sheets: roster (👥), breaks list (☕), one person ---- */
 function btile(su,e,x,i,k,n,sh){var st=bState(su,x),armed=S.arm==='bk'+k+'.'+i&&x.st==='on',l;
@@ -320,7 +351,7 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
   else if(sh.t==='pos'){var pi=-1;su.pos.forEach(function(p,i){if(p.id===sh.id)pi=i});var P0=su.pos[pi];if(!P0){S.sheet=null;return''}
     h+='<div class="sushh"><h3>Edit position</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
       '<label>Name<input id="pe_name" list="pe_dl" maxlength="40" value="'+H(P0.name)+'"></label><datalist id="pe_dl">'+tmpl(su).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
-      '<label class="small suall surow2" style="margin-top:12px;font-size:16px"><input type="checkbox" id="pe_req"'+(isReq(P0)?' checked':'')+'> <b>Required</b> — this spot must be filled</label><p class="small" style="margin:2px 0 10px">Open required spots show red and give a warning. Auto-fill and Aces fill them first. Save as a template to keep this for next time.</p>'+
+      '<label style="margin-top:12px">Type<select id="pe_lvl"><option value="req"'+(isReq(P0)?' selected':'')+'>Required: must be filled</option><option value="norm"'+(!isReq(P0)&&!isOpt(P0)?' selected':'')+'>Normal</option><option value="opt"'+(isOpt(P0)?' selected':'')+'>Not required: Auto-fill skips it</option></select></label><p class="small" style="margin:4px 0 10px">Auto-fill and Aces fill required spots first, then normal ones. They leave not-required spots for you. Open required spots show red. Save as a template to keep this for next time.</p>'+
       '<div class="su3"><label>From'+tsel('id="pe_from"',P0.from,'Setup time')+'</label><label>To'+tsel('id="pe_to"',P0.to,'Setup time')+'</label></div>'+
       '<div class="actions" style="margin-top:12px"><button class="primary" id="pe_done">Done</button><button id="pe_del" class="'+(S.arm==='pe'+P0.id?'danger':'')+'">'+(S.arm==='pe'+P0.id?'Tap to remove':'Remove position')+'</button></div>'}
   else if(sh.t==='brks'){var L2=brkList(su),nNeed=0;L2.forEach(function(o){o.e.b.forEach(function(x){if(!x.st&&!x.at)nNeed++})});h+='<div class="sushh"><h3>Breaks</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
@@ -334,6 +365,8 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
     h+='<button id="sb_add" class="sbadd">+ Add a break</button>';
     if(inTraining(k))h+='<p class="small" style="margin:8px 0 0">✓ In training on HotSchedules, so 15 or younger. The age break rule is used.</p>';else if(rec)h+='<label class="small suall surow2" style="margin-top:8px"><input type="checkbox" id="sb_u15"'+(rec.u15?' checked':'')+'> 15 or younger (uses the age break rule)</label>';
     h+='<h4 class="sush4">Buddy</h4><select id="sb_bud"><option value="">No buddy assigned</option>'+onSetup(su).filter(function(p){return p.k!==k}).map(function(p){return'<option value="'+H(p.k)+'"'+(e.bud===p.k?' selected':'')+'>'+H(p.n)+'</option>'}).join('')+'</select>';
+    h+='<p class="small" style="margin:4px 0 0">A buddy on the same shift swaps spots with this person when you give their spot a time (for example IPOS 6–8 means they swap every 2 hours). No time = no swap.</p>';
+    var alx=altInfo(su,k);if(alx)h+='<div class="sbbox"><small>↔ Swaps with '+H(alx.bn)+' every '+every(alx)+'</small>'+alx.list.map(function(x){return'<span>'+H(hm(x.from)+'–'+hm(x.to))+' · <b>'+H(x.pos)+'</b></span>'}).join('')+'</div>';
     h+='<h4 class="sush4">Notes</h4><textarea id="sb_note" rows="2" placeholder="No notes">'+H(e.note||'')+'</textarea>';
     var ps=[];su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(x.k===k)ps.push({p:p,x:x,pi:pi,j:j})})});
     h+='<h4 class="sush4">Positions</h4>'+(ps.length?ps.map(function(o){var r=o.x.from&&o.x.to?rng(o.x.from,o.x.to):o.p.from&&o.p.to?rng(o.p.from,o.p.to):rng(su.from,su.to);return'<div class="sbbox"><small>'+(su.side==='foh'?'Front of House':'Back of House')+'</small><b>'+H(o.p.name)+'</b><span>'+H(r)+'</span></div>'}).join(''):'<p class="small" style="margin:0">Not placed yet.</p>');
@@ -346,7 +379,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   if(S.mode==='view')q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
   if(sh.t==='pos'){var g2=function(id){return box.querySelector('.sush #'+id)},P1=su.pos.filter(function(p){return p.id===sh.id})[0];if(!P1)return;
     g2('pe_name').onchange=function(){var v=this.value.trim().slice(0,40);if(!v){this.value=P1.name;return}if(v.toLowerCase()===FC.toLowerCase())v=FC;if(P1.name===FC&&v!==FC&&fcCount(su)<=1){toast('Front counter needs at least one.');this.value=P1.name;return}if(v===FC&&P1.name!==FC&&fcCount(su)>=FCMAX){toast('Front counter: up to '+FCMAX+'.');this.value=P1.name;return}P1.name=v;chg();render()};
-    g2('pe_req').onchange=function(){P1.req=this.checked;chg();render()};
+    g2('pe_lvl').onchange=function(){P1.req=this.value==='req';P1.opt=this.value==='opt';chg();render()};
     g2('pe_from').onchange=function(){P1.from=this.value;chg();render()};g2('pe_to').onchange=function(){P1.to=this.value;chg();render()};
     g2('pe_done').onclick=close;
     g2('pe_del').onclick=function(){if(P1.name===FC&&fcCount(su)<=1){toast('Front counter needs at least one.');return}if(S.arm!=='pe'+P1.id){S.arm='pe'+P1.id;render();return}S.arm='';su.pos.splice(su.pos.indexOf(P1),1);S.sheet=null;S.sel=null;chg();render()};return}
@@ -456,7 +489,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   $('se_tpl').onclick=function(){var b=this,old=tpls(su.side).map(function(t){return t.name}),nm=window.prompt('Template name (for example: Weekday lunch). Using an existing name replaces that template.'+(old.length?'\nYour '+su.side.toUpperCase()+' templates: '+old.join(', '):''),su.part||'');
     if(!nm||!nm.trim())return;b.disabled=true;
-    call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to,req:isReq(p)}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
+    call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to,req:isReq(p),opt:!!p.opt}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
   $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
     call({op:'setup',setup:su}).then(function(r){S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast('Setup saved and posted.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
 /* ---- Team Members: the setups they are on (view only) ---- */
