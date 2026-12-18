@@ -110,18 +110,19 @@ setInterval(function(){var box=$('v_su'),ae=document.activeElement;if(!box||box.
 
 /* ---- new setup ---- */
 function blank(date,side,part,from,to){var key=side==='foh'?'foh':(part==='Breakfast'?'bohB':'bohL');
-  return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',people:[]}}),extra:[],add:[],notes:''}}
+  return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',req:n===FC,people:[]}}),extra:[],add:[],notes:''}}
 /* ---- setup templates (db.sutpl): positions with times, time frame and notes; no people ---- */
 function tpls(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
-function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',people:[]}}),extra:[],add:[],notes:tp.notes||''}}
+function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
 window.suDbg=function(){return{S:S,tpls:tpls}};
 function tmpl(su){return su.side==='foh'?T.foh:(su.part==='Breakfast'?T.bohB:T.bohL)}
 function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).length}
 
 /* ---- checks before save ---- */
+function isReq(p){return p.req===undefined||p.req===null?p.name===FC:!!p.req}
 function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup time frame.');
   var seen={};su.pos.forEach(function(p){p.people.forEach(function(x){if(needsTime(su,x.k)&&(!x.from||!x.to)&&!seen[x.k]){seen[x.k]=1;e.push(x.n+' is on this setup more than once. Give each spot a time frame.')}})});
-  if(su.side==='foh'&&!su.pos.some(function(p){return p.name===FC&&p.people.length}))w.push('No one is on Front counter.');
+  var rq={};su.pos.forEach(function(p){if(isReq(p))rq[p.name]=(rq[p.name]||0)+(p.people.length?0:1)});Object.keys(rq).forEach(function(n){if(rq[n])w.push('Required position open: '+n+(rq[n]>1?' (×'+rq[n]+')':'')+'.')});
   return{e:e,w:w}}
 
 /* ---- text for GroupMe ---- */
@@ -230,8 +231,8 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;if(S.mode==='view'&&s
     (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">🎲 Auto-fill</button><button id="se_aces">🏆 Aces in their places</button><button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap <b>👥 People</b> to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
   h+='<div class="supos">';su.pos.forEach(function(p,i){var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
-    h+='<div class="card sucard'+(p.people.length?'':' sunone')+'"><div class="suhead"><b>'+H(p.name)+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
-      '<span class="sutools"><button class="sumini" data-ptog="'+i+'" title="Position time">⏱</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
+    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
+      '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time">⏱</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
       ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
@@ -261,8 +262,8 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
     '<div class="suvsel"><select id="sv_pick" aria-label="Pick a setup">'+same.map(function(x){return'<option value="'+H(x.id)+'"'+(x.id===su.id?' selected':'')+'>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+' · Posted</option>'}).join('')+'</select></div></div>'+
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">👥'+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">☕'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">✅ Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p><div class="supos">';
-  su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+'"><div class="suhead"><b>'+H(p.name)+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small></span></button>'}).join(''):'<p class="small" style="margin:6px 0 0">Open</p>')+'</div>'});
+  su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
+    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small></span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
   h+='</div>'+(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   box.innerHTML=h;
@@ -285,15 +286,15 @@ function autoFill(su,aces){var P=pool(su),left={},byK={};P.forEach(function(p){v
   var nK=0,nR=0,nA=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
   var ok=function(i,k){return covOf(su,su.pos[i],byK[k])>=0.5};
   if(aces){/* best rating first: every (person, open position) pair the person is rated on, highest first */
-    var pairs=[];open.forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+covOf(su,su.pos[i],byK[k])*0.5+Math.random()*0.01})})});
+    var pairs=[];open.forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+covOf(su,su.pos[i],byK[k])*0.5+(isReq(su.pos[i])?0.3:0)+Math.random()*0.01})})});
     pairs.sort(function(a,b){return b.s-a.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
   /* positions people know: the position with the fewest people who know it goes first; pick the person who knows the fewest other open positions */
   var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&ok(i,k)})};
-  for(var guard=0;guard<200&&open.length;guard++){var best=null,bc=1e9;open.forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
+  for(var guard=0;guard<200&&open.length;guard++){var best=null,bc=1e9;open.forEach(function(i){var c=knowers(i).length;if(!c)return;c+=isReq(su.pos[i])?0:1000;if(c<bc){bc=c;best=i}});if(best==null)break;
     var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};
     cands.sort(function(a,b){return score(a)-score(b)});put(best,cands[0]);nK++}
   /* not enough data: random, people who are on shift for the position first */
-  open.slice().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
+  open.slice().map(function(i){return{i:i,r:(isReq(su.pos[i])?0:1)+Math.random()}}).sort(function(a,b){return a.r-b.r}).map(function(o){return o.i}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
     var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=(good.length?good:ks.filter(function(k){return ok(i,k)}));if(!pick.length)pick=ks;
     put(i,pick[Math.floor(Math.random()*pick.length)]);nR++});
   chg();render();var tot=nA+nK+nR,msg=tot?(aces?nA+' aces placed on their best positions':nK+' placed on positions they know')+(aces&&nK?', '+nK+' on positions they know':'')+(nR?', '+nR+' at random (no rating data or not trained)':'')+'.':'No one could be placed.';
@@ -316,6 +317,12 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
       h+='<div class="surowp"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+(left>1?' ×'+left:'')+' '+bPill(su,p.k)+'</b><small>'+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button><button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button>'+((su.extra||[]).some(function(x){return x.k===p.k})?'<button class="sumini" data-puncopy="'+H(p.k)+'" title="Remove a copy" aria-label="Remove a copy">−</button>':'')+'</div>'});
     if(!any)h+='<p class="small" style="margin:0">'+(shifts(su.date).length?'Everyone is placed.':'No schedule for this day. Sync from HotSchedules, or add people below.')+'</p>';
     h+='</div><div class="row" style="margin-top:12px"><label class="wide">Add someone not on the schedule<input id="se_addn" list="se_ppl_dl" placeholder="Name"></label><button id="se_add">Add</button></div><datalist id="se_ppl_dl">'+(S.db?S.db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join(''):'')+'</datalist>'}
+  else if(sh.t==='pos'){var pi=-1;su.pos.forEach(function(p,i){if(p.id===sh.id)pi=i});var P0=su.pos[pi];if(!P0){S.sheet=null;return''}
+    h+='<div class="sushh"><h3>Edit position</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
+      '<label>Name<input id="pe_name" list="pe_dl" maxlength="40" value="'+H(P0.name)+'"></label><datalist id="pe_dl">'+tmpl(su).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
+      '<label class="small suall surow2" style="margin-top:12px;font-size:16px"><input type="checkbox" id="pe_req"'+(isReq(P0)?' checked':'')+'> <b>Required</b> — this spot must be filled</label><p class="small" style="margin:2px 0 10px">Open required spots show red and give a warning. Auto-fill and Aces fill them first. Save as a template to keep this for next time.</p>'+
+      '<div class="su3"><label>From'+tsel('id="pe_from"',P0.from,'Setup time')+'</label><label>To'+tsel('id="pe_to"',P0.to,'Setup time')+'</label></div>'+
+      '<div class="actions" style="margin-top:12px"><button class="primary" id="pe_done">Done</button><button id="pe_del" class="'+(S.arm==='pe'+P0.id?'danger':'')+'">'+(S.arm==='pe'+P0.id?'Tap to remove':'Remove position')+'</button></div>'}
   else if(sh.t==='brks'){var L2=brkList(su),nNeed=0;L2.forEach(function(o){o.e.b.forEach(function(x){if(!x.st&&!x.at)nNeed++})});h+='<div class="sushh"><h3>Breaks</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
     '<div class="actions" style="margin:0 0 6px"><button class="primary" id="sb_auto"'+(nNeed?'':' disabled')+'>⚡ Auto-schedule breaks'+(nNeed?' ('+nNeed+')':'')+'</button></div><p class="small" style="margin:0 0 6px">Fills only breaks with no time. Who came in first goes first. '+(function(){var l=autoLim(su);return l.foh?'FOH: breaks start at '+H(hm(l.first))+' or later ('+l.n+' on this setup; '+H(tl(bFirst2()))+' when more than '+bBig()+', otherwise '+H(tl(bFirst()))+'), staggered with at most '+l.cap+' out at once, none from 12 to 1.':'BOH: no time limits.'})()+' Breaks stay inside this setup and the shift, and people on the same position are not out together. Times you set are kept. You can change any time after.</p>'+
     (L2.length?L2.map(function(o){return o.e.b.map(function(x,i){return'<div data-perrow="'+H(o.p.k)+'">'+btile(su,o.e,x,i,o.p.k,o.p.n,o.p.sh).replace(/ data-btap="\d+"/,' data-bopen="'+H(o.p.k)+'"')+'</div>'}).join('')}).join(''):'<p class="small">No one on this setup is owed a break under the break rules.</p>')+
@@ -337,6 +344,12 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   q('[data-shx]').forEach(function(b){b.onclick=close});
   q('[data-bopen]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.bopen};render()}});
   if(S.mode==='view')q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
+  if(sh.t==='pos'){var g2=function(id){return box.querySelector('.sush #'+id)},P1=su.pos.filter(function(p){return p.id===sh.id})[0];if(!P1)return;
+    g2('pe_name').onchange=function(){var v=this.value.trim().slice(0,40);if(!v){this.value=P1.name;return}if(v.toLowerCase()===FC.toLowerCase())v=FC;if(P1.name===FC&&v!==FC&&fcCount(su)<=1){toast('Front counter needs at least one.');this.value=P1.name;return}if(v===FC&&P1.name!==FC&&fcCount(su)>=FCMAX){toast('Front counter: up to '+FCMAX+'.');this.value=P1.name;return}P1.name=v;chg();render()};
+    g2('pe_req').onchange=function(){P1.req=this.checked;chg();render()};
+    g2('pe_from').onchange=function(){P1.from=this.value;chg();render()};g2('pe_to').onchange=function(){P1.to=this.value;chg();render()};
+    g2('pe_done').onclick=close;
+    g2('pe_del').onclick=function(){if(P1.name===FC&&fcCount(su)<=1){toast('Front counter needs at least one.');return}if(S.arm!=='pe'+P1.id){S.arm='pe'+P1.id;render();return}S.arm='';su.pos.splice(su.pos.indexOf(P1),1);S.sheet=null;S.sel=null;chg();render()};return}
   var ab=box.querySelector('.sush #sb_auto');if(ab)ab.onclick=function(){autoBreaks(su,ab)};
   if(sh.t!=='per')return;var k=sh.k,cur=function(){return JSON.parse(JSON.stringify(plan(su,k)||{b:[],bud:'',bn:'',note:''}))};
   q('[data-btap]').forEach(function(b){b.onclick=function(){var i=+b.dataset.btap,e=cur(),x=e.b[i];
@@ -421,6 +434,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     if(s.from==='pool'){su.pos[i].people.push({k:s.k,n:s.n,from:'',to:''});var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
+  q('[data-pedit]').forEach(function(b){b.onclick=function(){S.sheet={t:'pos',id:su.pos[+b.dataset.pedit].id};render()}});
   q('[data-ptog]').forEach(function(b){b.onclick=function(){var p=su.pos[+b.dataset.ptog];S.ot['p'+p.id]=!S.ot['p'+p.id];render()}});
   q('[data-xtog]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xtog);S.ot['x'+su.pos[a[0]].id+'.'+a[1]]=1;render()}});
   q('[data-xcopy]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xcopy),x=su.pos[a[0]].people[a[1]];su.extra.push({k:x.k,n:x.n});chg();render();toast('Copy of '+x.n+' is in the list. Place it, then set both time frames.')}});
@@ -442,7 +456,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   $('se_tpl').onclick=function(){var b=this,old=tpls(su.side).map(function(t){return t.name}),nm=window.prompt('Template name (for example: Weekday lunch). Using an existing name replaces that template.'+(old.length?'\nYour '+su.side.toUpperCase()+' templates: '+old.join(', '):''),su.part||'');
     if(!nm||!nm.trim())return;b.disabled=true;
-    call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
+    call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to,req:isReq(p)}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
   $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
     call({op:'setup',setup:su}).then(function(r){S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast('Setup saved and posted.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
 /* ---- Team Members: the setups they are on (view only) ---- */
