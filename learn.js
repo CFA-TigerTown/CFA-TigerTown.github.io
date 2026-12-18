@@ -22,7 +22,7 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(!LN.d)return;
   if(LN.team)return renderTeam(box);
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
-  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos open in Pathway. Use your own Pathway sign-in.</p></div>';
+  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson (sign in to Pathway once if it asks).</p></div>';
   LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
     h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">📘</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · matches the '+H(m.ev.toUpperCase())+' evaluation</small></span>'+
       (b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
@@ -36,7 +36,7 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
   if(m.hasVid){h+='<div class="card"><h4 class="lnh">🎥 '+H(m.vidT)+'</h4><div id="ln_vbox">'+(LN.vurl[m.id]?'<video class="lnvid" controls playsinline preload="metadata" src="'+LN.vurl[m.id]+'"></video>':'<button class="primary" id="ln_vgo">▶ Watch the TigerTown video</button><p class="small" id="ln_vmsg"></p>')+'</div></div>'}
   m.lessons.forEach(function(l,i){
     h+='<div class="card lnles"><h4 class="lnh"><span class="lnn">'+(i+1)+'</span>'+H(l.t)+'</h4><div class="lncodes">'+l.codes.map(function(c){return'<span>'+H(c)+'</span>'}).join('')+'</div><ul class="lnpts">'+l.pts.map(function(p){return'<li>'+p+'</li>'}).join('')+'</ul>'+
-      '<div class="lnlinks">'+l.links.map(function(k){return'<a href="'+H(k.u)+'" target="_blank" rel="noopener">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+' ›</a>'}).join('')+'</div></div>'});
+      '<div class="lnlinks">'+l.links.map(function(k,j){var key=i+'_'+j;return'<div class="lnpw"><button type="button" class="lnpwb" data-pw="'+key+'" data-u="'+H(k.u)+'">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</button><div class="lnfr" id="lnfr_'+key+'" hidden></div></div>'}).join('')+'</div></div>'});
   h+='<div class="card" id="ln_quiz"><h3>Check: '+m.quiz.length+' questions</h3><p class="small" style="margin:0 0 8px">Get '+m.pass+' of '+m.quiz.length+' right to pass.</p>';
   m.quiz.forEach(function(q,i){var r=LN.res&&LN.res.right?LN.res.right[i]:null;
     h+='<fieldset class="lnq'+(r===true?' ok':r===false?' no':'')+'"><legend>'+(i+1)+'. '+H(q.q)+(r===true?' ✓':r===false?' ✗':'')+'</legend>'+q.a.map(function(a,j){return'<label><input type="radio" name="lnq'+i+'" value="'+j+'"'+(LN.ans[i]===j?' checked':'')+'> '+H(a)+'</label>'}).join('')+'</fieldset>'});
@@ -45,6 +45,10 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
   box.innerHTML=h;
   $('ln_back').onclick=function(){window.lnBack()};
   var vg=$('ln_vgo');if(vg)vg.onclick=function(){video(m)};
+  /* Pathway opens inside the lesson (nothing is copied). If the frame shows a sign-in or stays blank, "Open in Pathway" always works. */
+  box.querySelectorAll('.lnpwb').forEach(function(b){b.onclick=function(){var fr=$('lnfr_'+b.dataset.pw);if(!fr)return;
+    if(!fr.hidden){fr.hidden=true;fr.innerHTML='';b.classList.remove('on');return}
+    fr.innerHTML='<iframe src="'+H(b.dataset.u)+'" title="Pathway" loading="lazy" allow="fullscreen; picture-in-picture; autoplay" allowfullscreen></iframe><a href="'+H(b.dataset.u)+'" target="_blank" rel="noopener">Doesn’t load? Open in Pathway ›</a>';fr.hidden=false;b.classList.add('on')}});
   box.querySelectorAll('.lnq input').forEach(function(x){x.onchange=function(){LN.ans[+x.name.slice(3)]=+x.value}});
   $('ln_send').onclick=function(){var miss=[];m.quiz.forEach(function(_,i){if(LN.ans[i]==null)miss.push(i+1)});
     if(miss.length){$('ln_qmsg').textContent='Answer every question first. Missing: '+miss.join(', ')+'.';return}
@@ -85,6 +89,8 @@ var st=document.createElement('style');st.textContent=
 '.lncodes{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}.lncodes span{font-size:11px;background:var(--nabg);color:var(--na);border-radius:6px;padding:2px 6px}'+
 '.lnpts{margin:0 0 8px;padding-left:20px;line-height:1.45}.lnpts li{margin:4px 0}'+
 '.lnlinks{display:flex;flex-direction:column;gap:6px}.lnlinks a{display:block;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;text-decoration:none}'+
+'.lnpwb{display:block;width:100%;text-align:left;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;cursor:pointer}.lnpwb.on{border-radius:10px 10px 0 0}.lnpwb:after{content:" ▾";float:right}.lnpwb.on:after{content:" ▴"}'+
+'.lnfr{border:1px solid #f3c6cf;border-top:0;border-radius:0 0 10px 10px;overflow:hidden;background:#fff}.lnfr iframe{display:block;width:100%;height:72vh;border:0}.lnfr a{display:block;padding:8px 11px;font-size:13px;color:#8a0f25;font-weight:700;text-decoration:none;border-top:1px solid #f3c6cf}'+
 '.lnvid{width:100%;max-height:70vh;border-radius:12px;background:#000}'+
 '.lnq{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:8px 12px}.lnq legend{font-weight:700;padding:0 4px}.lnq label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-weight:400}'+
 '.lnq.ok{border-color:var(--ok);background:var(--okbg)}.lnq.no{border-color:var(--bad);background:var(--badbg)}'+
