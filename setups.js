@@ -59,6 +59,10 @@ function shTxt(sh){return sh.map(function(x){return hm(x.s)+'–'+hm(x.e)}).join
 /* ---- new setup ---- */
 function blank(date,side,part,from,to){var key=side==='foh'?'foh':(part==='Breakfast'?'bohB':'bohL');
   return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',people:[]}}),extra:[],add:[],notes:''}}
+/* ---- setup templates (db.sutpl): positions with times, time frame and notes; no people ---- */
+function tpls(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
+function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',people:[]}}),extra:[],add:[],notes:tp.notes||''}}
+window.suDbg=function(){return{S:S,tpls:tpls}};
 function tmpl(su){return su.side==='foh'?T.foh:(su.part==='Breakfast'?T.bohB:T.bohL)}
 function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).length}
 
@@ -100,6 +104,9 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
     h+='<div class="card"><h3>Setups for '+H(dlabel(S.date))+'</h3>'+(list.length?'<div class="trlist">'+list.map(function(x){var n=0;x.pos.forEach(function(p){n+=p.people.length});
       return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
+  if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 4px">Templates</h3><p class="small" style="margin:0 0 8px">Reusable setups. Save one from any setup (“Save as template”). Pick it under <b>+ New setup</b>.</p>'+
+    (TL.length?'<div class="trlist">'+TL.map(function(t){return'<div class="surow"><div class="trrow" style="cursor:default"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></div>'+
+      '<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   if(window.LV&&LV()>=3)h+=syncCard();
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
@@ -110,6 +117,8 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   on('su_new',function(){S.view='new';S.msg='';render()});
   box.querySelectorAll('[data-open]').forEach(function(b){b.onclick=function(){var x=S.db.setups.filter(function(s){return s.id===b.dataset.open})[0];if(!x)return;S.cur=JSON.parse(JSON.stringify(x));S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.sel=null;S.dirty=false;S.msg='';render();window.scrollTo(0,0)}});
   box.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){var x=S.db.setups.filter(function(s){return s.id===b.dataset.copy})[0];if(!x)return;var c=JSON.parse(JSON.stringify(x));c.id='';c.extra=c.extra||[];c.add=c.add||[];c.pos.forEach(function(p){p.id=uid()});S.cur=c;S.view='edit';S.sel=null;S.dirty=true;S.msg='';render();toast('Copy made. Change the time frame, then save.');window.scrollTo(0,0)}});
+  box.querySelectorAll('[data-tdel]').forEach(function(b){b.onclick=function(){var id=b.dataset.tdel;if(S.arm!=='tdel'+id){S.arm='tdel'+id;render();setTimeout(function(){if(S.arm==='tdel'+id){S.arm='';render()}},4000);return}
+    S.arm='';b.disabled=true;call({op:'sutpldel',id:id}).then(function(){toast('Template deleted.');render()},function(e){toast(e.message);render()})}});
   box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){var id=b.dataset.del;if(S.arm!=='del'+id){S.arm='del'+id;render();setTimeout(function(){if(S.arm==='del'+id){S.arm='';render()}},4000);return}
     S.arm='';b.disabled=true;call({op:'setupdel',id:id}).then(function(){toast('Setup deleted.');render()},function(e){toast(e.message);render()})}});
   var bc=$('su_bmcopy');if(bc)bc.onclick=function(){var t=bookmarklet();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Now edit your bookmark and paste it as the address.')},function(){window.prompt('Copy this bookmark code:',t)})};
@@ -138,17 +147,22 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
   '<label>Day<input type="date" id="sn_date" value="'+H(S.date)+'"></label>'+
   '<div class="sumode" role="group" aria-label="Side"><button data-side="foh" class="on">Front of house</button><button data-side="boh">Back of house</button></div>'+
   '<div id="sn_partw" hidden><div class="sumode" role="group" aria-label="Daypart"><button data-part="Breakfast" class="on">Breakfast</button><button data-part="After 10:30">After 10:30</button></div></div>'+
+  '<label>Template<select id="sn_tpl"></select></label>'+
   '<div class="row"><label>From'+tsel('id="sn_from"','','Pick')+'</label><label>To'+tsel('id="sn_to"','','Pick')+'</label></div>'+
   '<p class="small" id="sn_err" style="color:var(--bad)"></p><div class="actions"><button class="primary" id="sn_go">Create setup</button></div></div>';
   box.innerHTML=h;var side=KSD()||'foh',part='Breakfast';
+  function fillT(){var L2=tpls(side);$('sn_tpl').innerHTML='<option value="">Standard (all positions)</option>'+L2.map(function(t){return'<option value="'+H(t.id)+'">'+H(t.name)+(t.part?' · '+H(t.part):'')+'</option>'}).join('')}
+  function curT(){var id=$('sn_tpl').value;return id?tpls(side).filter(function(t){return t.id===id})[0]:null}
+  setTimeout(function(){fillT();$('sn_tpl').onchange=function(){var tp=curT();if(!tp)return;if(tp.from)$('sn_from').value=tp.from;if(tp.to)$('sn_to').value=tp.to;
+    if(tp.side==='boh'&&tp.part){part=tp.part;box.querySelectorAll('[data-part]').forEach(function(x){x.classList.toggle('on',x.dataset.part===part)})}}},0);
   if(KSD()){var sm=box.querySelector('.sumode');if(sm)sm.hidden=true;$('sn_partw').hidden=side!=='boh'}
-  box.querySelectorAll('[data-side]').forEach(function(b){b.onclick=function(){side=b.dataset.side;box.querySelectorAll('[data-side]').forEach(function(x){x.classList.toggle('on',x===b)});$('sn_partw').hidden=side!=='boh'}});
+  box.querySelectorAll('[data-side]').forEach(function(b){b.onclick=function(){side=b.dataset.side;box.querySelectorAll('[data-side]').forEach(function(x){x.classList.toggle('on',x===b)});$('sn_partw').hidden=side!=='boh';fillT()}});
   box.querySelectorAll('[data-part]').forEach(function(b){b.onclick=function(){part=b.dataset.part;box.querySelectorAll('[data-part]').forEach(function(x){x.classList.toggle('on',x===b)})}});
   $('su_cancel').onclick=function(){S.view='list';render()};
   $('sn_go').onclick=function(){var d=$('sn_date').value,f=$('sn_from').value,t=$('sn_to').value;
     if(!d||!f||!t){$('sn_err').textContent='Pick the day and the time frame (From and To).';return}
     if(t2m(t)===t2m(f)){$('sn_err').textContent='From and To can’t be the same.';return}
-    S.date=d;S.cur=blank(d,side,part,f,t);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
+    var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
 /* ---- editor ---- */
 function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;
@@ -179,7 +193,7 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;
     '<label style="margin-top:10px">Notes<textarea id="se_notes" rows="2">'+H(su.notes||'')+'</textarea></label></div>';
   var pr=problems(su);
   h+='<div class="trsave">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 8px">'+pr.e.map(H).join('<br>')+'</p>':'')+(pr.w.length?'<p class="small" style="color:#a86b00;margin:0 0 8px">'+pr.w.map(H).join('<br>')+'</p>':'')+
-    '<div class="actions"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save setup</button><button id="se_text">Copy as text</button></div></div>';
+    '<div class="actions"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save setup</button><button id="se_text">Copy as text</button><button id="se_tpl">Save as template</button></div></div>';
   box.innerHTML=h;wire(box)}
 
 function chg(){S.dirty=true}
@@ -217,6 +231,9 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     su.pos.push({id:uid(),name:n,from:'',to:'',people:[]});chg();render()};
   $('se_notes').onchange=function(){su.notes=this.value.slice(0,1000);chg()};
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
+  $('se_tpl').onclick=function(){var b=this,old=tpls(su.side).map(function(t){return t.name}),nm=window.prompt('Template name (for example: Weekday lunch). Using an existing name replaces that template.'+(old.length?'\nYour '+su.side.toUpperCase()+' templates: '+old.join(', '):''),su.part||'');
+    if(!nm||!nm.trim())return;b.disabled=true;
+    call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
   $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
     call({op:'setup',setup:su}).then(function(r){su.id=r.id;S.dirty=false;S.date=su.date;toast('Setup saved.');S.view='list';S.cur=null;S.sel=null;render();window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
 /* ---- Team Members: the setups they are on (view only) ---- */
