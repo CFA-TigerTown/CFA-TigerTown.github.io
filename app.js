@@ -281,14 +281,14 @@ var SAFEIT=[];[EVALS.am,EVALS.pm,EVALS.mock,EVALS.fac].forEach(function(e){e.sec
 function ML(it){return SAFEIT.indexOf(it)>=0?'Missed on SAFE':'Missed on Smart Shop'}
 var ORDER=['ipos','co','boh','am','pm','mock','fac','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
-var MENUS={lead:{evals:['ipos','dte','dts','fc','fcr','co','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
+var MENUS={lead:{evals:['ipos','dte','dts','fc','fcr','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
   tm:{evals:[],mgr:false,title:'',sw:''},
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v141';
+var APP_VER='tt-evals-v142';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}

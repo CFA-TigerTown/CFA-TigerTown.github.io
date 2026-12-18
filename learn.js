@@ -19,6 +19,10 @@ function fmtYmd(y){if(!y)return'';var a=y.split('-');return (+a[1])+'/'+(+a[2])}
 /* status of one assignment: passed only counts if it came after the assignment (re-assign = retrain) */
 function aStat(a,res){var r=res.filter(function(x){return x.m===a.m&&(!x.uid||x.uid===a.uid)&&x.at>=a.at});var p=r.filter(function(x){return x.pass})[0];
   var st=p?'passed':r.length?'tried':'new';return{st:st,p:p,best:r.reduce(function(b,x){return Math.max(b,x.score)},0),of:(r[0]||{}).of||0,late:st!=='passed'&&a.due&&a.due<today()}}
+var EVN={ipos:'IPOS',dte:'DT Expo',dts:'DT Stuffer',fc:'Front Counter',fcr:'FC Runner'};
+function evName(m){return m.ev?'matches the '+(EVN[m.ev]||m.ev.toUpperCase())+' evaluation':'TigerTown training'}
+/* answers show in a shuffled order (fixed per question), so the right one is not always in the same place */
+function perm(m,i,n){var a=[],k;for(k=0;k<n;k++)a.push(k);var seed=0,str=m.id+'|'+i;for(k=0;k<str.length;k++)seed=(seed*31+str.charCodeAt(k))>>>0;for(k=n-1;k>0;k--){seed=(seed*1103515245+12345)>>>0;var j=seed%(k+1),t=a[k];a[k]=a[j];a[j]=t}return a}
 function mod(id){return LN.d&&LN.d.mods.filter(function(m){return m.id===id})[0]}
 window.lnShow=function(){if(!LN.d&&!LN.busy)load();else render()};
 window.lnBack=function(){if(LN.team||LN.cur){LN.team=false;LN.cur=null;LN.res=null;render();scrollTo(0,0);return true}return false};
@@ -34,7 +38,7 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
   if(my.length)h+='<div class="card lnasgme"><b>📌 Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
   LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
-    h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">📘</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · matches the '+H(m.ev.toUpperCase())+' evaluation</small></span>'+
+    h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">📘</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · '+H(evName(m))+'</small></span>'+
       ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">📌 Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
   if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">📊 Team progress and assign</button></div>';
   box.innerHTML=h;
@@ -45,11 +49,11 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
   h+='<div class="card"><h3>'+H(m.t)+'</h3><p class="small" style="margin:0 0 8px">'+H(m.intro)+'</p>'+(b&&b.pass?'<p class="lnpass">✓ You passed on '+fmt(b.at)+' ('+b.score+'/'+b.of+').</p>':'')+'</div>';
   if(m.hasVid){h+='<div class="card"><h4 class="lnh">🎥 '+H(m.vidT)+'</h4><div id="ln_vbox">'+(LN.vurl[m.id]?'<video class="lnvid" controls playsinline preload="auto" src="'+LN.vurl[m.id]+'"></video>':'<div class="lnvload"><span>🎥</span><p class="small" id="ln_vmsg">Loading the video…</p><button class="primary" id="ln_vgo" hidden>▶ Load the video</button></div>')+'</div></div>'}
   m.lessons.forEach(function(l,i){
-    h+='<div class="card lnles"><h4 class="lnh"><span class="lnn">'+(i+1)+'</span>'+H(l.t)+'</h4><div class="lncodes">'+l.codes.map(function(c){return'<span>'+H(c)+'</span>'}).join('')+'</div><ul class="lnpts">'+l.pts.map(function(p){return'<li>'+p+'</li>'}).join('')+'</ul>'+
+    h+='<div class="card lnles"><h4 class="lnh"><span class="lnn">'+(i+1)+'</span>'+H(l.t)+'</h4>'+(m.ev?'<div class="lncodes">'+l.codes.map(function(c){return'<span>'+H(c)+'</span>'}).join('')+'</div>':'')+'<ul class="lnpts">'+l.pts.map(function(p){return'<li>'+p+'</li>'}).join('')+'</ul>'+
       '<div class="lnlinks">'+l.links.map(function(k,j){var key=i+'_'+j;return(IOS?'<div class="lnpw"><a class="lnpwb ext" href="'+H(k.u)+'" target="_blank" rel="noopener">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</a></div>':'<div class="lnpw"><button type="button" class="lnpwb" data-pw="'+key+'" data-u="'+H(k.u)+'">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</button><div class="lnfr" id="lnfr_'+key+'" hidden></div></div>')}).join('')+'</div></div>'});
   h+='<div class="card" id="ln_quiz"><h3>Check: '+m.quiz.length+' questions</h3><p class="small" style="margin:0 0 8px">Get '+m.pass+' of '+m.quiz.length+' right to pass.</p>';
   m.quiz.forEach(function(q,i){var r=LN.res&&LN.res.right?LN.res.right[i]:null;
-    h+='<fieldset class="lnq'+(r===true?' ok':r===false?' no':'')+'"><legend>'+(i+1)+'. '+H(q.q)+(r===true?' ✓':r===false?' ✗':'')+'</legend>'+q.a.map(function(a,j){return'<label><input type="radio" name="lnq'+i+'" value="'+j+'"'+(LN.ans[i]===j?' checked':'')+'> '+H(a)+'</label>'}).join('')+'</fieldset>'});
+    h+='<fieldset class="lnq'+(r===true?' ok':r===false?' no':'')+'"><legend>'+(i+1)+'. '+H(q.q)+(r===true?' ✓':r===false?' ✗':'')+'</legend>'+perm(m,i,q.a.length).map(function(j){var a=q.a[j];return'<label><input type="radio" name="lnq'+i+'" value="'+j+'"'+(LN.ans[i]===j?' checked':'')+'> '+H(a)+'</label>'}).join('')+'</fieldset>'});
   if(LN.res)h+='<p class="'+(LN.res.pass?'lnpass':'lnfail')+'">'+(LN.res.pass?'✓ Passed! ':'Not yet. ')+LN.res.score+' of '+LN.res.of+' right.'+(LN.res.pass?'':' Read the lessons again, fix the ✗ answers, then send again.')+'</p>';
   h+='<div class="actions"><button class="primary" id="ln_send"'+(LN.sending?' disabled':'')+'>'+(LN.sending?'Checking…':LN.res?'Send again':'Send my answers')+'</button></div><p class="small" id="ln_qmsg" style="color:var(--bad)"></p></div>';
   box.innerHTML=h;
@@ -118,7 +122,7 @@ function picker(mid){var el=$('ln_pick_'+mid);if(!el)return;if(el.innerHTML){el.
 
 /* link on the IPOS evaluation sheet */
 function evLink(){var t=$('evtitle');if(!t||LV()<1)return;var s=window.sh,l=$('ln_evlink');
-  if(s&&s.type==='ipos'){if(!l){l=document.createElement('button');l.type='button';l.id='ln_evlink';l.className='lnevl';l.textContent='📘 IPOS training module';l.onclick=function(){window.lnOpen('ipos')};t.parentNode.insertBefore(l,t.nextSibling)}l.hidden=false}else if(l)l.hidden=true}
+  if(s&&EVN[s.type]){if(!l){l=document.createElement('button');l.type='button';l.id='ln_evlink';l.className='lnevl';t.parentNode.insertBefore(l,t.nextSibling)}var ty=s.type;l.textContent='📘 '+EVN[ty]+' training module';l.onclick=function(){window.lnOpen(ty)};l.hidden=false}else if(l)l.hidden=true}
 try{new MutationObserver(evLink).observe($('evtitle'),{childList:true,characterData:true,subtree:true})}catch(e){}
 
 var st=document.createElement('style');st.textContent=
@@ -145,6 +149,8 @@ var st=document.createElement('style');st.textContent=
 '.lnpick{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.lnplist{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}'+
 '.lnpp{flex-direction:row!important;align-items:center;gap:10px!important;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--text)!important;font-size:15px!important}.lnpp input{-webkit-appearance:checkbox!important;appearance:auto!important;width:20px!important;height:20px!important;min-height:0!important;padding:0!important;margin:0!important;flex:none}.lnpp small{color:var(--muted)}.lnpp .lnhas{color:var(--ok)}'+
 '.lnall{margin-top:12px}.lnall summary{cursor:pointer;font-weight:700;color:var(--muted)}'+
+'.lntbl{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}.lntbl th,.lntbl td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.lntbl th{background:var(--nabg)}'+
+'.lnpts li:has(.lntbl){list-style:none;margin-left:-20px}'+
 '.lnevl{display:block;margin:4px 0 10px;background:#fff4f5;border:1.5px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}';
 document.head.appendChild(st);
 /* the app may open straight on Learn (#learn) before this file loaded */
