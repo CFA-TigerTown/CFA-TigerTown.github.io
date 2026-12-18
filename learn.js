@@ -22,7 +22,7 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(!LN.d)return;
   if(LN.team)return renderTeam(box);
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
-  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson (sign in to Pathway once if it asks).</p></div>';
+  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in Pathway.</p></div>';
   LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
     h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">📘</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · matches the '+H(m.ev.toUpperCase())+' evaluation</small></span>'+
       (b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
@@ -46,7 +46,9 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
   $('ln_back').onclick=function(){window.lnBack()};
   var vg=$('ln_vgo');if(vg)vg.onclick=function(){video(m)};
   /* Pathway opens inside the lesson (nothing is copied). If the frame shows a sign-in or stays blank, "Open in Pathway" always works. */
-  box.querySelectorAll('.lnpwb').forEach(function(b){b.onclick=function(){var fr=$('lnfr_'+b.dataset.pw);if(!fr)return;
+  /* iPhone / iPad: Apple blocks the Pathway (Okta) sign-in inside a frame, so open Pathway directly there. */
+  var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  box.querySelectorAll('.lnpwb').forEach(function(b){if(IOS)b.classList.add('ext');b.onclick=function(){if(IOS){var x=document.createElement('a');x.href=b.dataset.u;x.target='_blank';x.rel='noopener';document.body.appendChild(x);x.click();x.remove();return}var fr=$('lnfr_'+b.dataset.pw);if(!fr)return;
     if(!fr.hidden){fr.hidden=true;fr.innerHTML='';b.classList.remove('on');return}
     fr.innerHTML='<iframe src="'+H(b.dataset.u)+'" title="Pathway" loading="lazy" allow="fullscreen; picture-in-picture; autoplay" allowfullscreen></iframe><a href="'+H(b.dataset.u)+'" target="_blank" rel="noopener">Doesn’t load? Open in Pathway ›</a>';fr.hidden=false;b.classList.add('on')}});
   box.querySelectorAll('.lnq input').forEach(function(x){x.onchange=function(){LN.ans[+x.name.slice(3)]=+x.value}});
@@ -89,7 +91,7 @@ var st=document.createElement('style');st.textContent=
 '.lncodes{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}.lncodes span{font-size:11px;background:var(--nabg);color:var(--na);border-radius:6px;padding:2px 6px}'+
 '.lnpts{margin:0 0 8px;padding-left:20px;line-height:1.45}.lnpts li{margin:4px 0}'+
 '.lnlinks{display:flex;flex-direction:column;gap:6px}.lnlinks a{display:block;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;text-decoration:none}'+
-'.lnpwb{display:block;width:100%;text-align:left;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;cursor:pointer}.lnpwb.on{border-radius:10px 10px 0 0}.lnpwb:after{content:" ▾";float:right}.lnpwb.on:after{content:" ▴"}'+
+'.lnpwb{display:block;width:100%;text-align:left;background:#fff4f5;border:1px solid #f3c6cf;color:#8a0f25;border-radius:10px;padding:9px 11px;font-weight:700;font-size:14px;cursor:pointer}.lnpwb.on{border-radius:10px 10px 0 0}.lnpwb:after{content:" ▾";float:right}.lnpwb.on:after{content:" ▴"}.lnpwb.ext:after{content:" ›"}'+
 '.lnfr{border:1px solid #f3c6cf;border-top:0;border-radius:0 0 10px 10px;overflow:hidden;background:#fff}.lnfr iframe{display:block;width:100%;height:72vh;border:0}.lnfr a{display:block;padding:8px 11px;font-size:13px;color:#8a0f25;font-weight:700;text-decoration:none;border-top:1px solid #f3c6cf}'+
 '.lnvid{width:100%;max-height:70vh;border-radius:12px;background:#000}'+
 '.lnq{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:8px 12px}.lnq legend{font-weight:700;padding:0 4px}.lnq label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-weight:400}'+
