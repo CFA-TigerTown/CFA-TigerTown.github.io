@@ -44,7 +44,9 @@ function load(quiet){if(S.busy)return;S.busy=true;S.err='';if(!quiet)render();
 function person(n){if(!S.db)return null;var k=NK(n);return S.db.people.filter(function(p){var w=NK(p.name).split(' ');return NK(p.name)===k||(p.nick&&NK(p.nick)+' '+w[w.length-1]===k)})[0]||null}
 function keyOf(n){var p=person(n);return p?p.id:'n:'+NK(n)}
 function rating(k,posName){var sk=SKILL[String(posName).toLowerCase()];if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;return Number(p.s[sk])||0}
-function shifts(date){return (S.db&&S.db.sched&&S.db.sched[date])||[]}
+/* always BOH, whatever the HotSchedules job says (Levi, Dec 18 2026) */
+var ALWAYS_BOH=['jatavious jones'];
+function shifts(date){return ((S.db&&S.db.sched&&S.db.sched[date])||[]).map(function(x){return ALWAYS_BOH.indexOf(NK(x.n))>=0&&x.sd!=='boh'?Object.assign({},x,{sd:'boh'}):x})}
 /* pool for a setup: scheduled people on that side (overlapping the time frame unless "show all"), plus people added by hand */
 function pool(su){var a=t2m(su.from),b=t2m(su.to);if(b!=null&&a!=null&&b<=a)b+=1440;var m={},out=[];
   shifts(su.date).forEach(function(x){if(x.sd!==su.side)return;if(!S.showAll&&a!=null&&b!=null&&!(x.s<b&&x.e>a))return;var k=keyOf(x.n);

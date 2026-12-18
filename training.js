@@ -104,7 +104,7 @@ function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
     '<div class="row" style="margin-top:10px"><label>Hire date<input data-f="hire" type="date" value="'+H(p.hire)+'"></label><label>Phone<input data-f="phone" type="tel" value="'+H(p.phone)+'" autocomplete="off"></label><label>Status<select data-f="status"><option value="active"'+(p.status!=='inactive'?' selected':'')+'>Active</option><option value="inactive"'+(p.status==='inactive'?' selected':'')+'>Inactive (hidden from the bot)</option></select></label></div>'+
     '<label class="wide" style="margin-top:10px">Manager notes<textarea data-f="notes" placeholder="Strengths, goals, things to work on">'+H(p.notes)+'</textarea></label></div>';
   h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Position ratings</h3><button type="button" class="back" id="tr_leg">0–10 guide</button></div><p class="small" style="margin:4px 0 10px">0 = not trained. 1–10 = trained (10 = can train others).</p><div class="trgrid">'+
-    db.positions.map(function(x){var v=Number(p.s[x])||0;return'<label class="trpos '+lvl(v)+'"><span>'+H(x)+'</span><select data-s="'+H(x)+'">'+LEG.map(function(m,i){return'<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+(i===0?' · not trained':'')+'</option>'}).join('')+'</select></label>'}).join('')+'</div></div>';
+    db.positions.map(function(x){var v=Number(p.s[x])||0,un=v>0&&p.u&&p.u[x];return'<label class="trpos '+(un?'unr':lvl(v))+'"><span>'+H(x)+'</span><select data-s="'+H(x)+'">'+LEG.map(function(m,i){return(i===1?'<option value="t"'+(un?' selected':'')+'>✓ Trained · not rated</option>':'')+'<option value="'+i+'"'+(i===v&&!un?' selected':'')+'>'+i+(i===0?' · not trained':'')+'</option>'}).join('')+'</select></label>'}).join('')+'</div></div>';
   if(!isNew){var EVS=evalsFor(p.id);h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Evaluations ('+EVS.length+')</h3></div>'+(EVS.length?'<div class="trevs">'+EVS.map(evRow).join('')+'</div>':'<p class="small" style="margin:8px 0 0">No evaluations yet. IPOS, Drive-Thru Expo, Front Counter, FC Runner and Secret Shopper evals of this person show here.</p>')+'</div>'}
   h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Training plans</h3><button type="button" id="tr_np">+ New plan</button></div>';
   if(!p.plans.length)h+='<p class="small" style="margin:8px 0 0">No plans yet. A plan is a list of steps with due dates. Checking off a step that names a position marks that position trained.</p>';
@@ -123,13 +123,13 @@ function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
   box.querySelectorAll('[data-ev]').forEach(function(el){el.onclick=function(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.dirty=false;if(pick(el.dataset.ev)!==false){location.hash='';go('sheet')}}});
   $('tr_leg').onclick=function(){alertBox('Rating guide (0–10)',LEG.map(function(m,i){return i+' – '+m}).join('\n'))};
   box.querySelectorAll('[data-f]').forEach(function(el){el.oninput=el.onchange=function(){p[el.dataset.f]=el.value;mark()}});
-  box.querySelectorAll('[data-s]').forEach(function(el){el.onchange=function(){p.s[el.dataset.s]=Number(el.value);el.parentNode.className='trpos '+lvl(el.value);mark()}});
+  box.querySelectorAll('[data-s]').forEach(function(el){el.onchange=function(){var k=el.dataset.s;p.u=p.u||{};if(el.value==='t'){if(!(Number(p.s[k])>0))p.s[k]=3;p.u[k]=1;el.parentNode.className='trpos unr'}else{p.s[k]=Number(el.value);delete p.u[k];el.parentNode.className='trpos '+lvl(el.value)}mark()}});
   box.querySelectorAll('[data-pl]').forEach(function(el){el.oninput=el.onchange=function(){p.plans[+el.dataset.pl][el.dataset.k]=el.value;mark()}});
   box.querySelectorAll('[data-sp]').forEach(function(el){el.oninput=el.onchange=function(){var a=el.dataset.sp.split(':');p.plans[+a[0]].steps[+a[1]][el.dataset.k]=el.value;mark()}});
   box.querySelectorAll('[data-st]').forEach(function(el){el.onchange=function(){var a=el.dataset.st.split(':'),st=p.plans[+a[0]].steps[+a[1]];
     if(el.checked&&!byName()){el.checked=false;toast('Enter your name at the bottom first.');$('tr_by').focus();return}
     st.done=el.checked?1:0;st.at=el.checked?Date.now():0;st.by=el.checked?byName():'';
-    if(el.checked&&st.pos&&!(Number(p.s[st.pos])>0)){p.s[st.pos]=3;toast(st.pos+' marked trained (3). Change the rating if needed.')}
+    if(el.checked&&st.pos&&!(Number(p.s[st.pos])>0)){p.s[st.pos]=3;p.u=p.u||{};p.u[st.pos]=1;toast(st.pos+' marked trained (not rated yet). Add a rating when you can.')}
     var pl=p.plans[+a[0]];if(pl.steps.length&&pl.steps.every(function(s){return s.done}))pl.status='done';else if(!el.checked)pl.status='active';mark();rer()}});
   box.querySelectorAll('[data-sx]').forEach(function(el){el.onclick=function(){var a=el.dataset.sx.split(':');p.plans[+a[0]].steps.splice(+a[1],1);mark();rer()}});
   box.querySelectorAll('[data-sadd]').forEach(function(el){el.onclick=function(){p.plans[+el.dataset.sadd].steps.push({id:uid(),t:'',pos:'',due:'',done:0,at:0,by:''});mark();rer(function(){var x=box.querySelectorAll('[data-sp^="'+el.dataset.sadd+':"][data-k="t"]');if(x.length)x[x.length-1].focus()})}});
@@ -145,7 +145,7 @@ function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
     if(!byName()){toast('Enter your name at the bottom first.');$('tr_by').focus();return}
     p.plans.forEach(function(pl){if(!pl.by)pl.by=byName();if(!pl.title)pl.title='Training plan'});
     btn.disabled=true;btn.textContent='Saving…';
-    call({op:'person',person:p}).then(function(r){TR.dirty=false;TR.cur=r.id;TR.edit=JSON.parse(JSON.stringify(TR.db.people.filter(function(x){return x.id===r.id})[0]));toast('Saved.');render()},
+    call({op:'person',person:Object.assign({},p,{u:p.u||{}})}).then(function(r){TR.dirty=false;TR.cur=r.id;TR.edit=JSON.parse(JSON.stringify(TR.db.people.filter(function(x){return x.id===r.id})[0]));toast('Saved.');render()},
       function(e){btn.disabled=false;btn.textContent=isNew?'Add person':'Save changes';toast(e.message)})};
   var rm=$('tr_rm');if(rm)rm.onclick=function(){if(!confirm('Delete '+p.name+' and all of their training history? To keep the history, set Status to Inactive instead.'))return;
     call({op:'remove',id:p.id}).then(function(){TR.dirty=false;TR.cur=null;TR.edit=null;toast('Deleted.');render()},function(e){toast(e.message)})};
@@ -240,3 +240,4 @@ function renderLog(box){var lg=(TR.db&&TR.db.log)||[];box.innerHTML='<button cla
 if(typeof view!=='undefined'&&view==='training')setTimeout(function(){trShow()},0);
 window.trBack=function(){if(TR.cur){closeProfile();return true}if(TR.tool){TR.tool='';render();return true}return false};
 })();
+(function(){var st=document.createElement('style');st.textContent='.trpos.unr{border-style:dashed;border-color:#2f7fbf;background:rgba(47,127,191,.05)}';document.head.appendChild(st)})();
