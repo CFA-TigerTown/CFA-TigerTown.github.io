@@ -346,6 +346,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
   <button id="t_eval" class="on" role="tab">Evaluate</button>
   <button id="t_tr" role="tab">Training</button>
   <button id="t_su" role="tab">Setups</button>
+  <button id="t_ln" role="tab" hidden>Learn</button>
   <button id="t_mgr" role="tab">Reports</button>
   <button id="t_ad" role="tab" hidden>Admin</button>
 </div>
@@ -447,6 +448,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <!-- MANAGER -->
 <section id="v_tr" hidden></section>
 <section id="v_su" hidden></section>
+<section id="v_ln" hidden></section>
 <section id="v_ad" hidden></section>
 
 <section id="v_mgr" hidden>
@@ -526,6 +528,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="app.js"></script>
 <script src="training.js"></script>
+<script src="learn.js"></script>
 <script src="setups.js"></script>
 <script src="admin.js"></script>
 <script src="opsrep.js"></script>
