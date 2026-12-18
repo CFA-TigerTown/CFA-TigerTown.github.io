@@ -65,7 +65,40 @@ fcr:{t:'Front Counter Runner (Meal Delivery)',short:'FC Runner',d:'Meal delivery
 ['2.010.42','Serves proactively in the dining room (for example: clears trays, offers refills)',0,'Not observed'],
 ['2.010.41','Positive impact with words (encourage, appreciate, compliment)',0,'None provided','Nov Tue, Nov Wed'],
 ['2.010.43','Surprise and Delight given',0,'None observed','Nov Tue, Nov Wed']]},
+{k:'fcro',t:'What the guest receives',items:[
+['2.04.10','Food matches the order (right items, nothing missing)',1,'Food item wrong or missing'],
+['2.04.2','Sauce(s) match what the guest asked for',1,'Sauce wrong or missing'],
+['2.04.15','Honey Roasted BBQ comes with each Grilled Chicken Sandwich (Yes if no grilled sandwich)',1,'Missing Honey Roasted BBQ','Oct Fri'],
+['2.04.6','Sauce count matches the request (for example: 1 if the guest asked for 1)',0,'Wrong number of sauces'],
+['2.04.9','Drink type is correct (Yes if no drink)',1,'Wrong drink'],
+['2.04.1','Drink labeled with the correct dimples or a drink sticker (Yes if no drink)',1,'Drink not labeled correctly'],
+['2.04.3','Cup lid properly sealed (Yes if no drink)',1,'Lid not sealed'],
+['2.04.8','Outside of cup is clean (Yes if no drink)',1,'Cup not clean'],
+['1.03.7','Waffle fry package looks full (Yes if no fries)',1,'Fry package not full'],
+['3.01.5','Outside of fry package free of staining larger than a nickel (Yes if no fries)',1,'Fry package stained','Nov Wed'],
+['1.01.12','Top of foil bag has two distinct straight-line folds, each about 1/2 inch wide (Yes if no foil bag)',1,'Bag not folded to standard'],
+['1.04.4','Grilled Chicken Sandwich is in a sandwich sleeve inside the clamshell (Yes if no grilled sandwich)',1,'No sleeve in clamshell','Nov Wed']]},
 {k:'fcra',t:'Appearance',items:[
+['2.09.1','Silver (or embroidered) name tag visible on right chest',1,'Name tag not visible'],
+['2.09.8','Wearing a CFA TeamStyle polo',0,'Not in TeamStyle polo'],
+['2.09.2','Polo tucked in and TeamStyle belt worn (excluding team members who may be pregnant)',0,'Not tucked in or no belt'],
+['2.09.5','If present, outerwear is CFA TeamStyle',0,'Outerwear not TeamStyle'],
+['2.09.6','TeamStyle pants, skirt or shorts',0,'Not TeamStyle bottoms'],
+['2.09.4','Cleanly shaven, or facial hair short and neatly groomed (up to 1/2 inch)',0,'Facial hair not groomed'],
+['2.02.1','Black slip-resistant shoes',0,'Not wearing slip-resistant shoes']]}]},
+
+dts:{t:'Drive-Thru Stuffer',short:'DT Stuffer',d:'What the guest receives in the drive-thru bag. One team member per sheet.',person:true,pre:'dts',secs:[
+{k:'dtso',t:'What the guest receives',items:[
+['2.04.2','Sauce(s) match what the guest asked for',1,'Sauce wrong or missing'],
+['2.04.15','Honey Roasted BBQ comes with each Grilled Chicken Sandwich (Yes if no grilled sandwich)',1,'Missing Honey Roasted BBQ','Oct Fri'],
+['2.04.6','Sauce count matches the request (for example: 1 if the guest asked for 1)',0,'Wrong number of sauces'],
+['2.04.7','Meal comes with a straw and at least two napkins',1,'Straw or napkins missing'],
+['2.04.9','Drink type is correct (Yes if no drink)',1,'Wrong drink'],
+['2.04.1','Drink labeled with the correct dimples or a drink sticker (Yes if no drink)',1,'Drink not labeled correctly'],
+['2.04.3','Cup lid properly sealed (Yes if no drink)',1,'Lid not sealed'],
+['2.04.8','Outside of cup is clean (Yes if no drink)',1,'Cup not clean'],
+['Store','Condiments (sauces, napkins, straw, utensils) are packed in a condiment bag',1,'No condiment bag or not packed in it']]},
+{k:'dtsa',t:'Appearance',items:[
 ['2.09.1','Silver (or embroidered) name tag visible on right chest',1,'Name tag not visible'],
 ['2.09.8','Wearing a CFA TeamStyle polo',0,'Not in TeamStyle polo'],
 ['2.09.2','Polo tucked in and TeamStyle belt worn (excluding team members who may be pregnant)',0,'Not tucked in or no belt'],
@@ -83,24 +116,7 @@ dte:{t:'Drive-Thru Expo (Meal Delivery)',short:'DT Expo',d:'Outside meal deliver
 ['2.010.36','Uses the guest’s name in a sentence',1,'Did not use guest’s name','Oct Tue, Nov Tue, Nov Wed'],
 ['2.010.28','Says “My Pleasure” when thanked',1,'Other response or none','Oct Tue, Oct Fri'],
 ['2.010.40','Gives clear verbal direction on what happens next (for example: “You’re all set, you can pull straight out” or “We’ll bring the rest out to you”)',1,'No clear verbal direction','Oct Tue, Nov Tue, Nov Wed'],
-['4.01.11','Guest receives a payment receipt',1,'No receipt','Oct Fri'],
-['2.010.21','Offers a fond farewell',1,'No fond farewell','Oct Tue'],
-['2.010.41','Positive impact with words (encourage, appreciate, compliment)',0,'None provided','Oct Tue, Nov Tue, Nov Wed'],
-['2.010.43','Surprise and Delight given',0,'None observed','Oct Tue, Oct Fri, Nov Tue, Nov Wed']]},
-{k:'dteo',t:'What the guest receives',items:[
-['2.04.10','Food matches the order (right items, nothing missing)',1,'Food item wrong or missing'],
-['2.04.2','Sauce(s) match what the guest asked for',1,'Sauce wrong or missing'],
-['2.04.15','Honey Roasted BBQ comes with each Grilled Chicken Sandwich (Yes if no grilled sandwich)',1,'Missing Honey Roasted BBQ','Oct Fri'],
-['2.04.6','Sauce count matches the request (for example: 1 if the guest asked for 1)',0,'Wrong number of sauces'],
-['2.04.7','Meal comes with a straw and at least two napkins',1,'Straw or napkins missing'],
-['2.04.9','Drink type is correct (Yes if no drink)',1,'Wrong drink'],
-['2.04.1','Drink labeled with the correct dimples or a drink sticker (Yes if no drink)',1,'Drink not labeled correctly'],
-['2.04.3','Cup lid properly sealed (Yes if no drink)',1,'Lid not sealed'],
-['2.04.8','Outside of cup is clean (Yes if no drink)',1,'Cup not clean'],
-['1.03.7','Waffle fry package looks full (Yes if no fries)',1,'Fry package not full'],
-['3.01.5','Outside of fry package free of staining larger than a nickel (Yes if no fries)',1,'Fry package stained','Nov Wed'],
-['1.01.12','Top of foil bag has two distinct straight-line folds, each about 1/2 inch wide (Yes if no foil bag)',1,'Bag not folded to standard'],
-['1.04.4','Grilled Chicken Sandwich is in a sandwich sleeve inside the clamshell (Yes if no grilled sandwich)',1,'No sleeve in clamshell','Nov Wed']]},
+['2.010.21','Offers a fond farewell',1,'No fond farewell','Oct Tue']]},
 {k:'dtea',t:'Appearance and safety',items:[
 ['2.02.2','Yellow Hi-Vis reflective safety wear with 360-degree coverage worn',0,'Hi-Vis wear not worn'],
 ['2.09.1','Silver (or embroidered) name tag visible on right chest',1,'Name tag not visible'],
@@ -263,14 +279,14 @@ var SAFEIT=[];[EVALS.am,EVALS.pm,EVALS.mock,EVALS.fac].forEach(function(e){e.sec
 function ML(it){return SAFEIT.indexOf(it)>=0?'Missed on SAFE':'Missed on Smart Shop'}
 var ORDER=['ipos','co','boh','am','pm','mock','fac','shop'];
 /* Home menus by role. Add more evaluations to a list to show them in that menu. */
-var MENUS={lead:{evals:['ipos','dte','fc','fcr','co','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
+var MENUS={lead:{evals:['ipos','dte','dts','fc','fcr','co','boh','am','pm','mock','fac'],mgr:true,title:'Start a new evaluation',sw:'↩ Not a TigerTown leader? Switch to Secret Shopper'},
   tm:{evals:[],mgr:false,title:'',sw:''},
   shop:{evals:['shop'],mgr:false,title:'Start your evaluation',sw:'↩ Not a secret shopper? Switch to TigerTown Leader',sub:'Thank you for helping make our team better! Your answers are sent straight to the store.'}};
 function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v122';
+var APP_VER='tt-evals-v123';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -405,7 +421,8 @@ function needName(){var e=EV(sh.type);$('f_member').classList.toggle('need',e.pe
 /* Questions are Yes or No only, except the ones listed in NA_OK (Levi, Dec 18 2026: FC Runner). N/A is not scored.
    An old saved N/A still shows so it can be changed. NO_NA is kept for reference. */
 var NO_NA={ipos:['2.010.40'],shop:['2.010.40']};
-var NA_OK={fcr:{'2.010.40':1,'2.010.42':1,'2.010.41':1,'2.010.43':1,'2.09.5':1}};
+var NA_OK={fcr:{'2.010.40':1,'2.010.42':1,'2.010.41':1,'2.010.43':1,'2.09.5':1},fc:{'2.010.41':1,'2.09.5':1},
+  ipos:{'2.09.5':1},dte:{'2.09.5':1},dts:{'2.09.5':1},co:{'2.09.5':1}};
 function naOK(T,it){return !!(NA_OK[T]&&NA_OK[T][it[0]])}
 function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
@@ -968,7 +985,7 @@ function api(method,body){
   var tk=empTok();
   if(method==='GET')return fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+(tk?'tok='+encodeURIComponent(tk):'k='+encodeURIComponent(L.key))+'&t='+Date.now(),{cache:'no-store',redirect:'follow'}).then(function(r){return r.json()}).then(authCheck);
   if(tk){body.tok=tk;delete body.k;delete body.mp}else body.k=L.key;return fetch(SYNC_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow'}).then(function(r){return r.json()}).then(authCheck)}
-var TABS={ipos:'IPOS',fc:'Front Counter',fcr:'FC Runner',dte:'DT Expo',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
+var TABS={ipos:'IPOS',fc:'Front Counter',fcr:'FC Runner',dte:'DT Expo',dts:'DT Stuffer',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
   var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.submitted&&EV(s.type).photo)o.rq=reqKeys(s);if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml){var po={};Object.keys(s.a).forEach(function(id){if(s.a[id]==='n'){var pa=pics(s,id);if(pa[0]&&pa[0].length<700000)po[id]=pa[0]}});if(Object.keys(po).length)o.photos=po}var vw=s.submitted&&EV(s.type).ml&&!s.pdfu&&vidPending(s).length;if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.vpend=vidPending(s).length?1:0;if(s.submitted&&EV(s.type).ml&&!s.pdfu){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
