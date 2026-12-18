@@ -1,6 +1,6 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v144';
-var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
+var VERSION = 'tt-evals-v145';
+var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'rewards.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg', 'ex/wedger.jpg', 'ex/slicer.jpg',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
@@ -16,7 +16,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return; // sync calls go straight to Google
-  var fresh = req.mode === 'navigate' || /\/(index\.html|app\.js|training\.js|setups\.js|admin\.js|opsrep\.js|ssdash\.js|install\.js|learn\.js|config\.js)?$/.test(url.pathname);
+  var fresh = req.mode === 'navigate' || /\/(index\.html|app\.js|training\.js|setups\.js|admin\.js|opsrep\.js|ssdash\.js|install\.js|learn\.js|rewards\.js|config\.js)?$/.test(url.pathname);
   if (fresh) {
     e.respondWith(fetch(url.href, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
       var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put(req.mode === 'navigate' ? 'index.html' : url.pathname.split('/').pop(), copy); });

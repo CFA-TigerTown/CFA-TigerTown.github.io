@@ -70,7 +70,7 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
     call({op:'done',m:m.id,ans:m.quiz.map(function(_,i){return LN.ans[i]})}).then(function(r){LN.sending=false;LN.res=r;
       LN.d.mine=[{m:m.id,score:r.score,of:r.of,pass:r.pass,at:Date.now(),name:(L.me&&L.me.name)||''}].concat(LN.d.mine||[]);
       if(LN.d.all)LN.d.all=[{m:m.id,uid:(L.me&&L.me.id)||'',name:(L.me&&L.me.name)||'',score:r.score,of:r.of,pass:r.pass,at:Date.now()}].concat(LN.d.all);
-      renderKeep(box,m);var q=$('ln_quiz');if(q)q.scrollIntoView({block:'end'})},function(e){LN.sending=false;renderKeep(box,m);var x=$('ln_qmsg');if(x)x.textContent=e.message})}}
+      renderKeep(box,m);if(r.bonus)toast('🐮 +'+r.bonus+' Moo Bucks for passing!');var q=$('ln_quiz');if(q)q.scrollIntoView({block:'end'})},function(e){LN.sending=false;renderKeep(box,m);var x=$('ln_qmsg');if(x)x.textContent=e.message})}}
 function renderKeep(box,m){var y=window.scrollY;renderMod(box,m);window.scrollTo(0,y)}
 
 /* The store video loads by itself (when Learn opens) and is kept on the device after the first time. */
