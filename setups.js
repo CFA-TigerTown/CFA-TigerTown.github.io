@@ -25,8 +25,8 @@ function hm(m){m=((m%1440)+1440)%1440;var h=Math.floor(m/60),mm=m%60;return (h%1
 function t2m(t){var m=String(t||'').match(/^(\d\d):(\d\d)$/);return m?+m[1]*60+ +m[2]:null}
 function tl(t){var m=t2m(t);return m==null?'':hm(m)}
 /* Time picker: a list in 30-minute steps (5:00 AM to 12:00 AM). Keeps an old odd time if a setup already has one. */
-function tsel(attr,val,blank){var o=blank?'<option value="">'+blank+'</option>':'',has=false;
-  for(var m=300;m<=1440;m+=30){var v=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(v===val)has=true;var hh=Math.floor(m/60)%24;o+='<option value="'+v+'"'+(v===val?' selected':'')+'>'+((hh%12)||12)+':'+String(m%60).padStart(2,'0')+(hh<12?' AM':' PM')+'</option>'}
+function tsel(attr,val,blank,step){var o=blank?'<option value="">'+blank+'</option>':'',has=false;
+  for(var m=300;m<=1440;m+=(step||30)){var v=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(v===val)has=true;var hh=Math.floor(m/60)%24;o+='<option value="'+v+'"'+(v===val?' selected':'')+'>'+((hh%12)||12)+':'+String(m%60).padStart(2,'0')+(hh<12?' AM':' PM')+'</option>'}
   if(val&&!has)o='<option value="'+val+'" selected>'+tl(val)+'</option>'+o;return'<select class="sutsel" '+attr+'>'+o+'</select>'}
 function rng(a,b){return a&&b?tl(a)+'–'+tl(b):''}
 function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3)}
@@ -74,21 +74,24 @@ function dayShifts(su,k){return ((S.db&&S.db.sched&&S.db.sched[su.date])||[]).fi
 function ruleFor(su,k){var m=dayShifts(su,k).reduce(function(a,x){return a+(x.e-x.s)},0)/60,u=isU15(k),best=null;
   rules().forEach(function(r){if(r.u15&&!u)return;if(m+1e-9<r.hrs)return;if(!best||(r.u15&&!best.u15)||(r.u15===best.u15&&r.hrs>best.hrs))best=r});return best}
 function rtxt(r){return(r.u15?'Team members <b>15 or younger</b> scheduled ':'Anyone scheduled ')+'<b>'+r.hrs+' hours</b> or more get <b>'+(r.n===1?'one':r.n)+' '+r.min+'-minute break'+(r.n>1?'s':'')+'</b>.'}
-function plan(su,k){var e=su.brk&&su.brk[k];if(e&&e.b&&e.b.length)return e;var r=ruleFor(su,k);if(!r)return e||null;var sh=dayShifts(su,k),a=sh[0].s,z=sh[sh.length-1].e,b=[];
-  for(var i=0;i<r.n;i++)b.push({at:m2t(a+Math.round((z-a)*(i+1)/(r.n+1)/15)*15),min:r.min,st:'',t0:0,t1:0});return{b:b,bud:e?e.bud:'',bn:e?e.bn:'',note:e?e.note:'',auto:1}}
+/* breaks this person has on OTHER setups the same day (set, running or done) */
+function otherBrk(su,k){var o=[];((S.db&&S.db.setups)||[]).forEach(function(x){if(x.date!==su.date||x.id===su.id||!x.brk||!x.brk[k])return;(x.brk[k].b||[]).forEach(function(y){if(y.at||y.st)o.push({x:y,su:x})})});return o}
+function owed(su,k){var r=ruleFor(su,k);return r?{n:Math.max(0,r.n-otherBrk(su,k).length),min:r.min}:{n:0,min:30}}
+function plan(su,k){var e=su.brk&&su.brk[k];if(e&&((e.b&&e.b.length)||e.cl))return e;var w=owed(su,k);if(!w.n)return e||null;var b=[];
+  for(var i=0;i<w.n;i++)b.push({at:'',min:w.min,st:'',t0:0,t1:0});return{b:b,bud:e?e.bud:'',bn:e?e.bn:'',note:e?e.note:'',auto:1}}
 function nowMin(){var d=new Date();return d.getHours()*60+d.getMinutes()}
 function bState(su,x){if(x.st==='done')return'done';if(x.st==='on')return(x.t0+x.min*60000<Date.now())?'over':'on';
-  var m=t2m(x.at);return(su.date<today()||(su.date===today()&&m!=null&&nowMin()>=m))?'late':'wait'}
+  var m=t2m(x.at);if(m==null)return'need';return(su.date<today()||(su.date===today()&&nowMin()>=m))?'late':'wait'}
 function mmss(ms){var neg=ms<0,s=Math.floor(Math.abs(ms)/1000);return(neg?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function cdTxt(x){return mmss(x.t0+x.min*60000-Date.now())}
 function bPill(su,k){var e=plan(su,k);if(!e||!e.b.length)return'';var x=e.b.filter(function(y){return y.st!=='done'})[0];if(!x)return'<span class="bpill done">☕ ✓</span>';
-  var st=bState(su,x);return'<span class="bpill '+st+'">☕ '+(st==='on'||st==='over'?'<span data-cd="'+x.t0+'.'+x.min+'">'+cdTxt(x)+'</span>':H(tl(x.at)))+'</span>'}
+  var st=bState(su,x);return'<span class="bpill '+st+'">☕ '+(st==='on'||st==='over'?'<span data-cd="'+x.t0+'.'+x.min+'">'+cdTxt(x)+'</span>':st==='need'?'needs time':H(tl(x.at)))+'</span>'}
 function onSetup(su){return pool(su).filter(function(p){return p.sh.length||placed(su,p.k)})}
 function brkList(su){var out=[];onSetup(su).forEach(function(p){var e=plan(su,p.k);if(e&&e.b.length)out.push({p:p,e:e})});
   Object.keys(su.brk||{}).forEach(function(k){if(!out.some(function(o){return o.p.k===k})&&su.brk[k].b&&su.brk[k].b.length)out.push({p:{k:k,n:su.brk[k].n||nameOf(su,k),sh:dayShifts(su,k)},e:su.brk[k]})});
-  var nx=function(o){var x=o.e.b.filter(function(y){return y.st!=='done'})[0];return x?(x.st?-1:t2m(x.at)):9999};return out.sort(function(a,b){return nx(a)-nx(b)||a.p.n.localeCompare(b.p.n)})}
+  var nx=function(o){var x=o.e.b.filter(function(y){return y.st!=='done'})[0];return x?(x.st?-1:x.at?t2m(x.at):-0.5):9999};return out.sort(function(a,b){return nx(a)-nx(b)||a.p.n.localeCompare(b.p.n)})}
 function nameOf(su,k){var n='';pool(su).concat([]).forEach(function(p){if(p.k===k)n=p.n});su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k)n=x.n})});var r=pRec(k);return n||(r?r.name:k.replace(/^n:/,''))}
-function dueCount(su){var n=0;brkList(su).forEach(function(o){o.e.b.forEach(function(x){var st=bState(su,x);if(st==='late'||st==='over')n++})});return n}
+function dueCount(su){var n=0;brkList(su).forEach(function(o){o.e.b.forEach(function(x){var st=bState(su,x);if(st==='late'||st==='over'||st==='need')n++})});return n}
 function setBrk(su,k,e){e=JSON.parse(JSON.stringify(e));delete e.auto;e.upd=Date.now();su.brk=su.brk||{};su.brk[k]=e;render();
   if(!su.id){chg();toast('Save the setup to keep breaks.');return}
   var keep=S.dirty;call({op:'subrk',id:su.id,k:k,n:nameOf(su,k),brk:e}).then(function(){S.dirty=keep;render()},function(er){toast(er.message)})}
@@ -270,8 +273,9 @@ function btile(su,e,x,i,k,n,sh){var st=bState(su,x),armed=S.arm==='bk'+k+'.'+i&&
   if(armed)l='<span class="bacts"><button class="bok" data-bdone="'+i+'">Complete</button><button class="bno" data-bcan="'+i+'">Cancel</button></span>';
   else if(st==='done')l='<span class="btime done">✓ '+H(hm(Math.round((x.t1-new Date(x.t1).setHours(0,0,0,0))/60000)))+'</span>';
   else if(st==='on'||st==='over')l='<span class="btime" data-cd="'+x.t0+'.'+x.min+'">'+cdTxt(x)+'</span>';
+  else if(st==='need')l='<span class="btime need">Set time</span>';
   else l='<span class="btime">'+H(tl(x.at))+'</span>';
-  return'<div class="btile '+st+'"'+(armed||st==='done'?'':' role="button" tabindex="0" data-btap="'+i+'"')+'><div class="bleft">'+l+'</div><div class="bright"><b>'+H(n)+'</b><span>'+H(sh.length?shTxt(sh):'')+'</span><span class="bmin">'+x.min+'</span>'+(st==='wait'?' <small class="bhint">tap to start</small>':st==='late'?' <small class="bhint">due · tap to start</small>':st==='on'?' <small class="bhint">on break · tap to end</small>':st==='over'?' <small class="bhint">over time · tap to end</small>':'')+'</div></div>'}
+  return'<div class="btile '+st+'"'+(armed||st==='done'?'':' role="button" tabindex="0" data-btap="'+i+'"')+'><div class="bleft">'+l+'</div><div class="bright"><b>'+H(n)+'</b><span>'+H(sh.length?shTxt(sh):'')+'</span><span class="bmin">'+x.min+'</span>'+(st==='need'?' <small class="bhint">owed a break · set a time</small>':st==='wait'?' <small class="bhint">tap to start</small>':st==='late'?' <small class="bhint">due · tap to start</small>':st==='on'?' <small class="bhint">on break · tap to end</small>':st==='over'?' <small class="bhint">over time · tap to end</small>':'')+'</div></div>'}
 function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg" data-shx></div><div class="sushc" role="dialog">';
   if(sh.t==='ppl'&&S.mode==='view'){h+='<div class="sushh"><h3>Roster</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><div class="sulist">'+(P.length?P.map(function(p){var ps=[];su.pos.forEach(function(q){q.people.forEach(function(x){if(x.k===p.k)ps.push(q.name)})});
       return'<button class="suvp surowp" data-per="'+H(p.k)+'">'+av(p.n)+'<span class="suvn"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+' · '+(ps.length?H(ps.join(', ')):'<span style="color:#d0021b">not placed</span>')+'</small></span></button>'}).join(''):'<p class="small">No one on the schedule for this time.</p>')+'</div>'}
@@ -281,12 +285,14 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
       h+='<div class="surowp"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+(left>1?' ×'+left:'')+' '+bPill(su,p.k)+'</b><small>'+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button><button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button>'+((su.extra||[]).some(function(x){return x.k===p.k})?'<button class="sumini" data-puncopy="'+H(p.k)+'" title="Remove a copy" aria-label="Remove a copy">−</button>':'')+'</div>'});
     if(!any)h+='<p class="small" style="margin:0">'+(shifts(su.date).length?'Everyone is placed.':'No schedule for this day. Sync from HotSchedules, or add people below.')+'</p>';
     h+='</div><div class="row" style="margin-top:12px"><label class="wide">Add someone not on the schedule<input id="se_addn" list="se_ppl_dl" placeholder="Name"></label><button id="se_add">Add</button></div><datalist id="se_ppl_dl">'+(S.db?S.db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join(''):'')+'</datalist>'}
-  else if(sh.t==='brks'){var L2=brkList(su);h+='<div class="sushh"><h3>Breaks</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
+  else if(sh.t==='brks'){var L2=brkList(su),nNeed=0;L2.forEach(function(o){o.e.b.forEach(function(x){if(!x.st&&!x.at)nNeed++})});h+='<div class="sushh"><h3>Breaks</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
+    '<div class="actions" style="margin:0 0 6px"><button class="primary" id="sb_auto"'+(nNeed?'':' disabled')+'>⚡ Auto-schedule breaks'+(nNeed?' ('+nNeed+')':'')+'</button></div><p class="small" style="margin:0 0 6px">Fills only breaks with no time. Who came in first goes first. No breaks from 12 to 1. Breaks stay inside this setup and the shift, and people on the same position are not out together. Times you set are kept. You can change any time after.</p>'+
     (L2.length?L2.map(function(o){return o.e.b.map(function(x,i){return'<div data-perrow="'+H(o.p.k)+'">'+btile(su,o.e,x,i,o.p.k,o.p.n,o.p.sh).replace(/ data-btap="\d+"/,' data-bopen="'+H(o.p.k)+'"')+'</div>'}).join('')}).join(''):'<p class="small">No one on this setup is owed a break under the break rules.</p>')+
-    '<p class="small" style="margin-top:10px">Tap a break to open that person. '+(rules().length?'Rules: '+rules().map(function(r){return(r.u15?'15 or younger, ':'')+r.hrs+' h → '+r.n+'×'+r.min+' min'}).join(' · '):'')+'</p>'}
+    '<p class="small" style="margin-top:10px">Tap a break to open that person to set or change its time. Breaks set or taken on another setup today count, so that person is not shown again. '+(rules().length?'Rules: '+rules().map(function(r){return(r.u15?'15 or younger, ':'')+r.hrs+' h → '+r.n+'×'+r.min+' min'}).join(' · '):'')+'</p>'}
   else{var k=sh.k,n=nameOf(su,k),e=plan(su,k)||{b:[],bud:'',bn:'',note:''},dsh=dayShifts(su,k),rec=pRec(k);
     h+='<div class="sushh"><h3>'+H(n)+'</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><h4 class="sush4">Breaks</h4>';
-    h+=e.b.length?e.b.map(function(x,i){var t=btile(su,e,x,i,k,n,dsh);if(!x.st)t+='<div class="bedit">'+tsel('data-bat="'+i+'" aria-label="Break time"',x.at,'Time')+'<select data-bmin="'+i+'" aria-label="Break minutes">'+[10,15,20,30,45,60].map(function(m){return'<option'+(m===x.min?' selected':'')+' value="'+m+'">'+m+' min</option>'}).join('')+'</select><button class="sumini" data-bdel="'+i+'" aria-label="Remove break">✕</button></div>';return t}).join(''):'<p class="small" style="margin:0 0 6px">'+(dsh.length?'No break under the rules for this shift.':'Not on the schedule today.')+'</p>';
+    otherBrk(su,k).forEach(function(o){h+='<div class="sbbox"><small>On the '+H(rng(o.su.from,o.su.to))+' setup</small><span>☕ '+(o.x.st==='done'?'Taken '+H(hm(Math.round((o.x.t1-new Date(o.x.t1).setHours(0,0,0,0))/60000))):o.x.st==='on'?'On break now':'Set for '+H(tl(o.x.at)))+' · '+o.x.min+' min</span></div>'});
+    h+=e.b.length?e.b.map(function(x,i){var t=btile(su,e,x,i,k,n,dsh);if(!x.st)t+='<div class="bedit">'+tsel('data-bat="'+i+'" aria-label="Break time"',x.at,'Set time',15)+'<select data-bmin="'+i+'" aria-label="Break minutes">'+[10,15,20,30,45,60].map(function(m){return'<option'+(m===x.min?' selected':'')+' value="'+m+'">'+m+' min</option>'}).join('')+'</select><button class="sumini" data-bdel="'+i+'" aria-label="Remove break">✕</button></div>';return t}).join(''):'<p class="small" style="margin:0 0 6px">'+(dsh.length?'No break under the rules for this shift.':'Not on the schedule today.')+'</p>';
     h+='<button id="sb_add" class="sbadd">+ Add a break</button>';
     if(inTraining(k))h+='<p class="small" style="margin:8px 0 0">✓ In training on HotSchedules, so 15 or younger. The age break rule is used.</p>';else if(rec)h+='<label class="small suall surow2" style="margin-top:8px"><input type="checkbox" id="sb_u15"'+(rec.u15?' checked':'')+'> 15 or younger (uses the age break rule)</label>';
     h+='<h4 class="sush4">Buddy</h4><select id="sb_bud"><option value="">No buddy assigned</option>'+onSetup(su).filter(function(p){return p.k!==k}).map(function(p){return'<option value="'+H(p.k)+'"'+(e.bud===p.k?' selected':'')+'>'+H(p.n)+'</option>'}).join('')+'</select>';
@@ -300,6 +306,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   q('[data-shx]').forEach(function(b){b.onclick=close});
   q('[data-bopen]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.bopen};render()}});
   if(S.mode==='view')q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
+  var ab=box.querySelector('.sush #sb_auto');if(ab)ab.onclick=function(){autoBreaks(su,ab)};
   if(sh.t!=='per')return;var k=sh.k,cur=function(){return JSON.parse(JSON.stringify(plan(su,k)||{b:[],bud:'',bn:'',note:''}))};
   q('[data-btap]').forEach(function(b){b.onclick=function(){var i=+b.dataset.btap,e=cur(),x=e.b[i];
     if(!x.st){x.st='on';x.t0=Date.now();S.arm='';setBrk(su,k,e);toast('Break started for '+nameOf(su,k)+'.')}
@@ -308,14 +315,39 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   q('[data-bcan]').forEach(function(b){b.onclick=function(){var e=cur(),x=e.b[+b.dataset.bcan];x.st='';x.t0=0;S.arm='';setBrk(su,k,e)}});
   q('[data-bat]').forEach(function(b){b.onchange=function(){var e=cur();e.b[+b.dataset.bat].at=b.value;setBrk(su,k,e)}});
   q('[data-bmin]').forEach(function(b){b.onchange=function(){var e=cur();e.b[+b.dataset.bmin].min=+b.value;setBrk(su,k,e)}});
-  q('[data-bdel]').forEach(function(b){b.onclick=function(){var e=cur();e.b.splice(+b.dataset.bdel,1);if(!e.b.length)e.b=[];setBrk(su,k,e)}});
+  q('[data-bdel]').forEach(function(b){b.onclick=function(){var e=cur();e.b.splice(+b.dataset.bdel,1);if(!e.b.length)e.cl=1;setBrk(su,k,e)}});
   var g=function(id){return box.querySelector('.sush #'+id)};
-  g('sb_add').onclick=function(){var e=cur(),d=dayShifts(su,k),m=e.b.length?t2m(e.b[e.b.length-1].at)+120:(d.length?d[0].s+120:t2m(su.from)||720);e.b.push({at:m2t(Math.round(m/15)*15),min:(ruleFor(su,k)||{}).min||30,st:'',t0:0,t1:0});setBrk(su,k,e)};
+  g('sb_add').onclick=function(){var e=cur();e.cl=0;e.b.push({at:'',min:(ruleFor(su,k)||{}).min||30,st:'',t0:0,t1:0});setBrk(su,k,e)};
   var u=g('sb_u15');if(u)u.onchange=function(){var on=u.checked;call({op:'suu15',pid:k,on:on}).then(function(){render()},function(er){toast(er.message);render()})};
   g('sb_bud').onchange=function(){var e=cur(),v=this.value;e.bud=v;e.bn=v?nameOf(su,v):'';setBrk(su,k,e)};
   g('sb_note').onchange=function(){var e=cur();e.note=this.value.slice(0,300);setBrk(su,k,e)};
   var pl=g('sb_place');if(pl)pl.onclick=function(){S.sel={from:'pool',k:k,n:nameOf(su,k)};S.sheet=null;render();toast('Now tap Place here on a position.')};
   var mv=g('sb_move');if(mv)mv.onclick=function(){var f=null;su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(!f&&x.k===k)f={from:'pos',pi:pi,ii:j,k:k,n:x.n}})});S.sel=f;S.sheet=null;render();toast('Now tap Place here on a position.')}}
+
+/* ---- smart auto-schedule: fill breaks that have no time ---- */
+function autoBreaks(su,btn){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null){toast('Set the setup time frame first.');return}if(z<=a)z+=1440;
+  var busy=[];/* [start,end,posIds] of breaks already timed: this setup and other setups the same side and day */
+  var posOf=function(x,k){var o=[];x.pos.forEach(function(p){p.people.forEach(function(y){if(y.k===k)o.push(p.name)})});return o};
+  ((S.db&&S.db.setups)||[]).filter(function(x){return x.date===su.date&&x.side===su.side&&x.id!==su.id}).concat([su]).forEach(function(x){Object.keys(x.brk||{}).forEach(function(k){(x.brk[k].b||[]).forEach(function(y){var m=y.st?Math.round((y.t0-new Date(y.t0).setHours(0,0,0,0))/60000):t2m(y.at);if(m!=null)busy.push({s:m,e:m+y.min,p:posOf(su,k),k:k})})})});
+  var L2=brkList(su),out={},n=0,miss=[],now=su.date===today()?nowMin():-1,LUNCH=[720,780];
+  var st0=function(o){var d=dayShifts(su,o.p.k);return d.length?d[0].s:9999};
+  /* first in, first out: people who came in earlier go on break earlier. A later arrival never goes before an earlier one. */
+  var done={};L2.forEach(function(o){o.e.b.forEach(function(x){var m=x.st?Math.round((x.t0-new Date(x.t0).setHours(0,0,0,0))/60000):t2m(x.at);if(m!=null){var s=st0(o);done[s]=Math.max(done[s]||0,m)}})});
+  var floorFor=function(s){var f=0;Object.keys(done).forEach(function(k){if(+k<s)f=Math.max(f,done[k])});return f};
+  L2.sort(function(p,q){return st0(p)-st0(q)||p.p.n.localeCompare(q.p.n)}).forEach(function(o){var k=o.p.k,e=JSON.parse(JSON.stringify(o.e)),sh=dayShifts(su,k),ch=false;if(!sh.length)return;
+    var s0=sh[0].s,s1=sh[sh.length-1].e,mine=posOf(su,k);
+    e.b.forEach(function(x){if(x.st||x.at)return;var best=null,bs=1e9,fl=floorFor(s0);
+      [[120,60],[60,30],[30,0]].some(function(g){var lo=Math.max(a,s0+g[0],fl,now>=0?Math.ceil(now/15)*15:0),hi=Math.min(z,s1-g[1])-x.min;
+        for(var t=Math.ceil(lo/15)*15;t<=hi;t+=15){if(t<LUNCH[1]&&t+x.min>LUNCH[0])continue;var sc=t-lo;
+          busy.forEach(function(b){if(t<b.e&&t+x.min>b.s){sc+=45;if(b.p.some(function(q){return mine.indexOf(q)>=0}))sc+=120;if(b.k===e.bud||(su.brk&&su.brk[b.k]&&su.brk[b.k].bud===k))sc+=200}});
+          if(sc<bs){bs=sc;best=t}}
+        return best!=null});
+      if(best==null){miss.push(o.p.n);return}x.at=m2t(best);busy.push({s:best,e:best+x.min,p:mine,k:k});done[s0]=Math.max(done[s0]||0,best);ch=true;n++});
+    if(ch){delete e.auto;e.cl=0;e.upd=Date.now();su.brk=su.brk||{};su.brk[k]=e;out[k]=e}});
+  var msg=n?n+' break'+(n>1?'s':'')+' scheduled.':'No breaks to schedule.';if(miss.length)msg+=' No room inside this setup for: '+miss.join(', ')+'.';
+  if(!n){toast(msg);render();return}
+  if(!su.id){chg();render();toast(msg+' Save the setup to keep them.');return}
+  if(btn)btn.disabled=true;var keep=S.dirty;call({op:'subrkall',id:su.id,brk:out}).then(function(){S.dirty=keep;render();toast(msg)},function(er){toast(er.message);render()})}
 
 /* ---- break rules editor (directors and admin) ---- */
 function renderRules(box){var R=S.rl||[],h='<div class="trsecthead"><h2 style="margin:4px">Break rules</h2><button class="back" id="rl_back">Cancel</button></div><div class="card"><p class="small" style="margin:0 0 10px">The portal plans breaks on each setup from these rules and the schedule. For a team member <b>15 or younger</b>, an age rule comes first. Anyone <b>in training</b> on HotSchedules counts as 15 or younger. You can also mark a person in their setup details.</p>';
@@ -385,7 +417,7 @@ function suMine(box){var h='<div class="trhead"><h2 style="margin:0">My setups</
   else if(!MY.list.length)h+='<div class="card"><p style="margin:0">You are not on a setup yet. Check back closer to your shift.</p></div>';
   else MY.list.forEach(function(su){var me=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.me)me.push(p.name+(x.from&&x.to?' ('+rng(x.from,x.to)+')':p.from&&p.to?' ('+rng(p.from,p.to)+')':''))})});
     h+='<div class="card"><h3 style="margin:0 0 2px">'+H(dlabel(su.date))+' · '+(su.side==='foh'?'Front of house':'Back of house')+(su.part?' · '+H(su.part):'')+'</h3><p class="small" style="margin:0 0 10px">'+H(rng(su.from,su.to))+'</p>'+
-      '<div class="card mine" style="margin:0 0 10px;padding:10px 14px">You: <b>'+H(me.join(', '))+'</b>'+((su.brk||[]).length?'<br>☕ Break: <b>'+su.brk.map(function(x){return tl(x.at)+' ('+x.min+' min)'+(x.st==='done'?' ✓':x.st==='on'?' · on break':'')}).join(', ')+'</b>':'')+'</div><div class="supos">'+
+      '<div class="card mine" style="margin:0 0 10px;padding:10px 14px">You: <b>'+H(me.join(', '))+'</b>'+((su.brk||[]).length?'<br>☕ Break: <b>'+su.brk.map(function(x){return(x.at?tl(x.at):'time not set yet')+' ('+x.min+' min)'+(x.st==='done'?' ✓':x.st==='on'?' · on break':'')}).join(', ')+'</b>':'')+'</div><div class="supos">'+
       su.pos.filter(function(p){return p.people.length}).map(function(p){var isMe=p.people.some(function(x){return x.me});
         return'<div class="card sucard'+(isMe?' mine':'')+'" style="padding:10px 14px!important"><div class="suhead"><b>'+H(p.name)+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
         p.people.map(function(x){return'<div class="small" style="font-size:15px;margin-top:4px">'+(x.me?'<b>'+H(x.n)+' (you)</b>':H(x.n))+(x.from&&x.to?' · '+H(rng(x.from,x.to)):'')+'</div>'}).join('')+'</div>'}).join('')+'</div>'+
