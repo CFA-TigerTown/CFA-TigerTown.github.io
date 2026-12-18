@@ -44,9 +44,13 @@ function load(quiet){if(S.busy)return;S.busy=true;S.err='';if(!quiet)render();
 function person(n){if(!S.db)return null;var k=NK(n);return S.db.people.filter(function(p){var w=NK(p.name).split(' ');return NK(p.name)===k||(p.nick&&NK(p.nick)+' '+w[w.length-1]===k)})[0]||null}
 function keyOf(n){var p=person(n);return p?p.id:'n:'+NK(n)}
 function rating(k,posName){var sk=SKILL[String(posName).toLowerCase()];if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;return Number(p.s[sk])||0}
-/* always BOH, whatever the HotSchedules job says (Levi, Dec 18 2026) */
-var ALWAYS_BOH=['jatavious jones'];
-function shifts(date){return ((S.db&&S.db.sched&&S.db.sched[date])||[]).map(function(x){return ALWAYS_BOH.indexOf(NK(x.n))>=0&&x.sd!=='boh'?Object.assign({},x,{sd:'boh'}):x})}
+/* Side rules (Levi, Dec 18 2026). Same as trSide_ on the server, so schedules synced before the rule also follow it.
+   Always BOH: [first name, start of last name]. Job with BOH = BOH; job with FOH, Leadership or Leader = FOH. */
+var ALWAYS_BOH=[['jatavious','jones'],['seashell','san'],['aydan','a'],['ethan','jones']];
+function sideOf(x){var w=NK(x.n).split(' '),f=w[0],l=w[w.length-1];
+  if(w.length>1&&ALWAYS_BOH.some(function(r){return f===r[0]&&l.indexOf(r[1])===0}))return'boh';
+  var job=String(x.j||'').split(' (')[0];if(/BOH/i.test(job))return'boh';if(/FOH|leadership|leader/i.test(job))return'foh';return x.sd==='boh'?'boh':'foh'}
+function shifts(date){return ((S.db&&S.db.sched&&S.db.sched[date])||[]).map(function(x){var sd=sideOf(x);return sd!==x.sd?Object.assign({},x,{sd:sd}):x})}
 /* pool for a setup: scheduled people on that side (overlapping the time frame unless "show all"), plus people added by hand */
 function pool(su){var a=t2m(su.from),b=t2m(su.to);if(b!=null&&a!=null&&b<=a)b+=1440;var m={},out=[];
   shifts(su.date).forEach(function(x){if(x.sd!==su.side)return;if(!S.showAll&&a!=null&&b!=null&&!(x.s<b&&x.e>a))return;var k=keyOf(x.n);

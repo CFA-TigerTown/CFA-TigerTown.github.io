@@ -75,7 +75,7 @@ function apiSync(fallback){
     var days={};keys.forEach(function(k){days[k]=[]});var n=0,f=0;
     sh.forEach(function(s){if(String(s.clientId)!==String(own)||!days[s.startDate])return;var t=String(s.startTime||'').match(/^(\d\d):(\d\d)/);if(!t)return;
       var a=+t[1]*60+ +t[2],b=a+(+s.duration||0);if(b<=a)return;var e=E[s.ownerId],nm=(e.displayFullName||((e.nickname||e.firstname||'')+' '+(e.lastname||''))).trim();
-      var j=J[s.jobId]||'',ro=R[s.roleId]||'',sd=/BOH/i.test(j)||(!/FOH/i.test(j)&&/back of house/i.test(ro))?'boh':'foh';
+      var j=J[s.jobId]||'',ro=R[s.roleId]||'',sd=/BOH/i.test(j)?'boh':/FOH|leadership|leader/i.test(j)?'foh':/back of house/i.test(ro)?'boh':'foh';
       days[s.startDate].push({n:nm,j:j+(ro?' ('+ro+')':''),s:a,e:b,sd:sd});n++;if(sd==='foh')f++});
     if(!n){fallback();return}
     var rows=keys.map(function(k,i){var d=new Date(d0);d.setDate(d.getDate()+i);return'<tr><td>'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+L(d)+'</td><td style="text-align:right">'+days[k].length+'</td></tr>'}).join('');
