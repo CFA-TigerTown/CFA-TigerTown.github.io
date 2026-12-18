@@ -146,10 +146,10 @@ function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup ti
 function budOf(su,k){var e=su.brk&&su.brk[k];if(e&&e.bud)return e.bud;var o=null;Object.keys(su.brk||{}).forEach(function(j){if(su.brk[j]&&su.brk[j].bud===k)o=j});return o}
 function spots(su,k){var o=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k)o.push({p:p,x:x})})});return o}
 function altInfo(su,k){var b=budOf(su,k);if(!b||b===k||!S.db)return null;var pa=spots(su,k),pb=spots(su,b);if(pa.length!==1||pb.length!==1||pa[0].p.name===pb[0].p.name)return null;
-  var sa=dayShifts(su,k),sb=dayShifts(su,b);if(!sa.length||sa.length!==sb.length||sa.some(function(x,i){return x.s!==sb[i].s||x.e!==sb[i].e}))return null;
+  var sa=dayShifts(su,k),sb=dayShifts(su,b);
   var tA=pa[0].x.from&&pa[0].x.to?pa[0].x:(pb[0].x.from&&pb[0].x.to?pb[0].x:null);if(!tA)return null;
   var bs=t2m(tA.from),be=t2m(tA.to);if(be<=bs)be+=1440;var len=be-bs;if(len<15)return null;
-  var a=t2m(su.from),z=t2m(su.to);if(z<=a)z+=1440;var to=Math.min(z,sa[sa.length-1].e),L=[];
+  var a=t2m(su.from),z=t2m(su.to);if(z<=a)z+=1440;var to=z;if(sa.length)to=Math.min(to,sa[sa.length-1].e);if(sb.length)to=Math.min(to,sb[sb.length-1].e);var L=[];
   for(var t=bs,i=0;t<to&&i<24;t+=len,i++)L.push({from:t,to:Math.min(t+len,to),pos:i%2===0?pa[0].p.name:pb[0].p.name});
   return L.length>1?{b:b,bn:nameOf(su,b),len:len,list:L}:null}
 function every(a){var h=a.len/60;return h===Math.round(h)?h+' h':a.len+' min'}
@@ -365,7 +365,7 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
     h+='<button id="sb_add" class="sbadd">+ Add a break</button>';
     if(inTraining(k))h+='<p class="small" style="margin:8px 0 0">✓ In training on HotSchedules, so 15 or younger. The age break rule is used.</p>';else if(rec)h+='<label class="small suall surow2" style="margin-top:8px"><input type="checkbox" id="sb_u15"'+(rec.u15?' checked':'')+'> 15 or younger (uses the age break rule)</label>';
     h+='<h4 class="sush4">Buddy</h4><select id="sb_bud"><option value="">No buddy assigned</option>'+onSetup(su).filter(function(p){return p.k!==k}).map(function(p){return'<option value="'+H(p.k)+'"'+(e.bud===p.k?' selected':'')+'>'+H(p.n)+'</option>'}).join('')+'</select>';
-    h+='<p class="small" style="margin:4px 0 0">A buddy on the same shift swaps spots with this person when you give their spot a time (for example IPOS 6–8 means they swap every 2 hours). No time = no swap.</p>';
+    h+='<p class="small" style="margin:4px 0 0">A buddy swaps spots with this person when you give one of their spots a time (for example IPOS 6–8 means they swap every 2 hours). No time = no swap.</p>';
     var alx=altInfo(su,k);if(alx)h+='<div class="sbbox"><small>↔ Swaps with '+H(alx.bn)+' every '+every(alx)+'</small>'+alx.list.map(function(x){return'<span>'+H(hm(x.from)+'–'+hm(x.to))+' · <b>'+H(x.pos)+'</b></span>'}).join('')+'</div>';
     h+='<h4 class="sush4">Notes</h4><textarea id="sb_note" rows="2" placeholder="No notes">'+H(e.note||'')+'</textarea>';
     var ps=[];su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(x.k===k)ps.push({p:p,x:x,pi:pi,j:j})})});
