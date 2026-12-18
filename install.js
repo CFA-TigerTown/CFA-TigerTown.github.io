@@ -171,7 +171,7 @@ window.installGuide=open;
 var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
 /* the button on the sign-in card (hidden when already running as the installed app) */
 function addBtn(){var card=document.querySelector('#v_login .logincard');if(!card||$('li_install'))return;
-  var inApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;if(inApp)return;
-  var b=document.createElement('button');b.type='button';b.id='li_install';b.className='liinst';b.innerHTML='<span>📲</span>Put the portal on your phone like an app (see how)';b.onclick=open;card.appendChild(b)}
+  var inApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  var b=document.createElement('button');b.type='button';b.id='li_install';b.className='liinst';b.innerHTML=inApp?'<span>📲</span>Show someone how to add this app to their phone':'<span>📲</span>Put the portal on your phone like an app (see how)';b.onclick=open;card.appendChild(b)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addBtn);else addBtn();
 })();
