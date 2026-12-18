@@ -227,7 +227,7 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;if(S.mode==='view'&&s
   var left=0;P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0)left+=l});var due=dueCount(su);
   h+='<div class="card supool subar"><div class="subtns"><button class="suic" id="se_ppl" aria-label="Available people"><span class="suico">👥</span><span>People</span>'+(left?'<span class="sbadge">'+left+'</span>':'')+'</button>'+
     '<button class="suic" id="se_brks" aria-label="Breaks"><span class="suico">☕</span><span>Breaks</span>'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button></div>'+
-    (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<p class="small" style="margin:6px 0 0">'+(left?'Tap <b>👥 People</b> to place someone. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
+    (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">🎲 Auto-fill</button><button id="se_aces">🏆 Aces in their places</button><button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap <b>👥 People</b> to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
   h+='<div class="supos">';su.pos.forEach(function(p,i){var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
     h+='<div class="card sucard'+(p.people.length?'':' sunone')+'"><div class="suhead"><b>'+H(p.name)+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
@@ -273,6 +273,31 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   box.querySelectorAll('.supos [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   if(S.sheet)wireSheet(box,su)}
+
+/* ---- auto-fill and Aces: fill OPEN positions with people not yet placed. Knows = Training rating above 0 (or trained, not rated). ---- */
+function covOf(su,p,pe){if(!pe.sh.length)return 1;var a=t2m(p.from||su.from),b=t2m(p.to||su.to);if(a==null||b==null)return 1;if(b<=a)b+=1440;var o=0;
+  pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/(b-a))}
+function knows(su,k,name){var r=rating(k,name);if(r==null)return null;if(r>0)return r;var pr=pRec(k),sk=SKILL[String(name).toLowerCase()];return pr&&pr.u&&sk&&pr.u[sk]?1:0}
+function autoFill(su,aces){var P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
+  var open=[];su.pos.forEach(function(p,i){if(!p.people.length)open.push(i)});
+  if(!open.length){toast('Every position already has someone. Use Clear to start over.');return}
+  if(!Object.keys(left).length){toast('Everyone is already placed.');return}
+  var nK=0,nR=0,nA=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
+  var ok=function(i,k){return covOf(su,su.pos[i],byK[k])>=0.5};
+  if(aces){/* best rating first: every (person, open position) pair the person is rated on, highest first */
+    var pairs=[];open.forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+covOf(su,su.pos[i],byK[k])*0.5+Math.random()*0.01})})});
+    pairs.sort(function(a,b){return b.s-a.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
+  /* positions people know: the position with the fewest people who know it goes first; pick the person who knows the fewest other open positions */
+  var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&ok(i,k)})};
+  for(var guard=0;guard<200&&open.length;guard++){var best=null,bc=1e9;open.forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
+    var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};
+    cands.sort(function(a,b){return score(a)-score(b)});put(best,cands[0]);nK++}
+  /* not enough data: random, people who are on shift for the position first */
+  open.slice().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
+    var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=(good.length?good:ks.filter(function(k){return ok(i,k)}));if(!pick.length)pick=ks;
+    put(i,pick[Math.floor(Math.random()*pick.length)]);nR++});
+  chg();render();var tot=nA+nK+nR,msg=tot?(aces?nA+' aces placed on their best positions':nK+' placed on positions they know')+(aces&&nK?', '+nK+' on positions they know':'')+(nR?', '+nR+' at random (no rating data or not trained)':'')+'.':'No one could be placed.';
+  if(open.length)msg+=' '+open.length+' position'+(open.length>1?'s':'')+' still open (not enough people).';toast(msg+' Check it, then Save.')}
 
 /* ---- sheets: roster (👥), breaks list (☕), one person ---- */
 function btile(su,e,x,i,k,n,sh){var st=bState(su,x),armed=S.arm==='bk'+k+'.'+i&&x.st==='on',l;
@@ -384,6 +409,8 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_to').onchange=function(){su.to=this.value;chg();render()};
   var sx=$('se_selx');if(sx)sx.onclick=function(){S.sel=null;render()};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
+  var ea=$('se_auto');if(ea)ea.onclick=function(){autoFill(su,false)};var ec=$('se_aces');if(ec)ec.onclick=function(){autoFill(su,true)};
+  var ecl=$('se_clr');if(ecl)ecl.onclick=function(){if(S.arm!=='clr'){S.arm='clr';render();setTimeout(function(){if(S.arm==='clr'){S.arm='';render()}},4000);return}S.arm='';su.pos.forEach(function(p){p.people=[]});chg();render();toast('Everyone taken off. Positions kept.')};
   var sa=$('se_all');if(sa)sa.onchange=function(){S.showAll=this.checked;render()};
   q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
   q('[data-pk]').forEach(function(b){b.onclick=function(){var k=b.dataset.pk;if(S.sel&&S.sel.from==='pool'&&S.sel.k===k)S.sel=null;else{var p=pool(su).filter(function(x){return x.k===k})[0];S.sel={from:'pool',k:k,n:p?p.n:k};S.sheet=null}render()}});
