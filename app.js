@@ -270,7 +270,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v121';
+var APP_VER='tt-evals-v122';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -402,15 +402,18 @@ function renderFields(){var e=EV(sh.type);renderSubmit();$('evtitle').textConten
 function needName(){var e=EV(sh.type);$('f_member').classList.toggle('need',e.person&&!e.anon&&!sh.member.trim());$('f_by').classList.toggle('need',!e.anon&&!sh.by.trim());
   if(e.anon){$('barwho').textContent='Secret shopper · '+(sh.member.trim()?sh.member+' · ':'')+sh.part;return}
   $('barwho').textContent=e.person?(sh.member.trim()?sh.member+' · '+sh.part:'Enter the team member’s name'):(sh.by.trim()?e.short+' · '+sh.part:'Enter your name')}
-/* No question offers N/A (Yes or No only). An old saved N/A still shows so it can be changed. NO_NA is kept for reference. */
+/* Questions are Yes or No only, except the ones listed in NA_OK (Levi, Dec 18 2026: FC Runner). N/A is not scored.
+   An old saved N/A still shows so it can be changed. NO_NA is kept for reference. */
 var NO_NA={ipos:['2.010.40'],shop:['2.010.40']};
+var NA_OK={fcr:{'2.010.40':1,'2.010.42':1,'2.010.41':1,'2.010.43':1,'2.09.5':1}};
+function naOK(T,it){return !!(NA_OK[T]&&NA_OK[T][it[0]])}
 function renderItems(){var h='',T=sh.type;
   EV(T).secs.forEach(function(sec,si){var vis=sec.items.filter(function(it){return shownItem(sh,it)});if(!vis.length)return;h+='<h2>'+esc(sec.t)+'<small id="sc_'+sec.k+'"></small></h2>';
     if(si===0&&EV(T).secs.some(function(x){return x.items.some(function(it){return it[4]})}))h+='<p class="legend"><span class="tag ss" style="margin:0 4px 0 0">'+(EV(T).ml||'Missed on Smart Shop')+'</span> '+esc(EV(T).legend||SS_LEGEND)+'</p>';
     vis.forEach(function(it){var id=iid(T,it),v=sh.a[id]||'';
       if(it[11]){h+=labItem(it,id,v);return}
       h+='<div class="item '+v+'" data-id="'+esc(id)+'"'+(it[9]?' data-ap="1"':'')+(needNote(it)?' data-nt="1"':'')+'><div class="q">'+esc(qt(sh,it))+(it[2]?'':'<span class="tag">Unscored</span>')+ssTag(it)+'</div>'+
-      '<div class="opts">'+[['y','Yes'],['n','No']].concat(v==='na'?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
+      '<div class="opts">'+[['y','Yes'],['n','No']].concat(v==='na'||naOK(T,it)?[['na','N/A']]:[]).map(function(o){return'<button class="'+o[0]+(v===o[0]?' on':'')+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>'+
       '<div class="hint"'+(v==='n'?'':' hidden')+'>If No: '+esc(it[3])+'</div>'+
       (fxOn(sh.type)||it[5]?'<label class="fx"'+(v==='n'?'':' hidden')+'><input type="checkbox" data-fx="'+esc(id)+'"'+(sh.fx[id]?' checked':'')+'> I fixed this myself</label>':'')+
       (it[15]?slotsHtml(it,id,v):'')+(EV(T).photo&&!it[7]&&!it[11]&&!it[15]?'<div class="photo"'+(v==='n'||(v==='y'&&it[9])?'':' hidden')+' data-pid="'+esc(id)+'">'+photoHtml(id)+'</div>':'')+
