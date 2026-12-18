@@ -75,7 +75,8 @@ function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.d
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
 /* ---- view entry ---- */
-window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1)return suMine(box);if(!L.mpw){box.innerHTML='<div class="card"><h3>Setups</h3><p class="small" style="margin:0 0 10px">Setups are for managers. Unlock with the manager password.</p><div class="row"><label class="wide">Manager password<input id="su_pw" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="primary" id="su_pwgo">Unlock</button></div><p class="small" id="su_pwerr" style="color:var(--bad)"></p></div>';
+function KSD(){return window.KS?KS():''}
+window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1&&!KSD())return suMine(box);if(!L.mpw){box.innerHTML='<div class="card"><h3>Setups</h3><p class="small" style="margin:0 0 10px">Setups are for managers. Unlock with the manager password.</p><div class="row"><label class="wide">Manager password<input id="su_pw" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="primary" id="su_pwgo">Unlock</button></div><p class="small" id="su_pwerr" style="color:var(--bad)"></p></div>';
     $('su_pwgo').onclick=function(){var pw=$('su_pw').value.trim(),btn=this;if(!pw)return;joinThen('mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(){pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(r){if(!(r&&r.ok&&r.mgr))return false;L.mpw=pw;lsave();suShow();return true})})};
     $('su_pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('su_pwgo').click()});return}
   if(!S.date)S.date=today();
@@ -95,7 +96,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
     h+='<p class="small" style="margin:8px 0 0">'+(sh.length?'<b>'+dlabel(S.date)+':</b> '+sh.length+' shifts on the schedule ('+f+' FOH, '+b+' BOH).':'<b>No schedule for '+dlabel(S.date)+' yet.</b> Sync this week from HotSchedules (see below).')+(db.schedAt?' Last sync '+H(new Date(db.schedAt).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))+(db.schedBy?' by '+H(db.schedBy):'')+'.':'')+'</p>';
     h+='<div class="actions" style="margin-top:10px"><button class="primary" id="su_new">+ New setup</button></div>';}
   h+='</div>';
-  if(db){var list=(db.setups||[]).filter(function(x){return x.date===S.date}).sort(function(a,b){return (a.side+a.from).localeCompare(b.side+b.from)});
+  if(db){var list=(db.setups||[]).filter(function(x){return x.date===S.date&&(!KSD()||x.side===KSD())}).sort(function(a,b){return (a.side+a.from).localeCompare(b.side+b.from)});
     h+='<div class="card"><h3>Setups for '+H(dlabel(S.date))+'</h3>'+(list.length?'<div class="trlist">'+list.map(function(x){var n=0;x.pos.forEach(function(p){n+=p.people.length});
       return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
@@ -139,7 +140,8 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
   '<div id="sn_partw" hidden><div class="sumode" role="group" aria-label="Daypart"><button data-part="Breakfast" class="on">Breakfast</button><button data-part="After 10:30">After 10:30</button></div></div>'+
   '<div class="row"><label>From'+tsel('id="sn_from"','','Pick')+'</label><label>To'+tsel('id="sn_to"','','Pick')+'</label></div>'+
   '<p class="small" id="sn_err" style="color:var(--bad)"></p><div class="actions"><button class="primary" id="sn_go">Create setup</button></div></div>';
-  box.innerHTML=h;var side='foh',part='Breakfast';
+  box.innerHTML=h;var side=KSD()||'foh',part='Breakfast';
+  if(KSD()){var sm=box.querySelector('.sumode');if(sm)sm.hidden=true;$('sn_partw').hidden=side!=='boh'}
   box.querySelectorAll('[data-side]').forEach(function(b){b.onclick=function(){side=b.dataset.side;box.querySelectorAll('[data-side]').forEach(function(x){x.classList.toggle('on',x===b)});$('sn_partw').hidden=side!=='boh'}});
   box.querySelectorAll('[data-part]').forEach(function(b){b.onclick=function(){part=b.dataset.part;box.querySelectorAll('[data-part]').forEach(function(x){x.classList.toggle('on',x===b)})}});
   $('su_cancel').onclick=function(){S.view='list';render()};

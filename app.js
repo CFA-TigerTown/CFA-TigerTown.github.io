@@ -286,7 +286,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v123';
+var APP_VER='tt-evals-v124';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -1032,6 +1032,8 @@ setInterval(function(){if(!document.hidden&&Object.keys(L.dirty).length)push();i
    3 Director (all) · 4 Admin (all + Admin tab). Secret shoppers keep their own link and password (no sign-in).
    Every request is checked on the server, so hiding a button here is only for looks. */
 function LV(){return(L.role!=='shop'&&L.tok&&L.me)?(+L.me.lvl||0):0}
+/* FOH / BOH setup iPad: 'foh' or 'boh' (signed in by the admin from the Admin tab; Setups only, its own side). */
+function KS(){return(LV()&&L.me&&L.me.ks)||''}
 function empTok(){return L.role!=='shop'&&L.tok?L.tok:''}
 function gateView(v){if(L.role==='shop')return(v==='manager'||v==='training'||v==='setups'||v==='admin'||v==='login')?'home':v;
   var lv=LV();if(!lv)return'login';if(v==='login')v='home';
@@ -1041,18 +1043,19 @@ function gateView(v){if(L.role==='shop')return(v==='manager'||v==='training'||v=
 function authCheck(r){if(r&&r.error==='update_required'){forceUpdate();return r}if(r&&r.error==='signed_out'&&empTok()){signOut(true,'You were signed out. Sign in again with your clock-in number.')}else if(r&&r.error==='no_access'){toast('Your access level can’t do that.')}return r}
 function purgeLocal(){var lv=LV();if(L.role==='shop'||lv>=3)return;Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!s)return;if((lv<=1&&!L.mine[k])||(s.type==='shop'&&!L.mine[k])){delete L.sheets[k];delete L.dirty[k]}})}
 function whoBar(){var el=$('whobar');if(!el)return;var lv=LV();el.hidden=!lv;if(!lv)return;
+  if(KS()){el.innerHTML='<b>'+esc(L.me.name)+'</b> · stays signed in · the admin can sign it out from the Admin tab';return}
   el.innerHTML='Signed in as <b>'+esc(L.me.name)+'</b> · '+esc(L.me.role||'')+' · <a href="#" id="signout">Sign out</a>';$('signout').onclick=function(e){e.preventDefault();signOut()}}
 function devId(){if(!L.dev){L.dev=Math.random().toString(36).slice(2,12)+Date.now().toString(36);lsave()}return L.dev}
 function authCall(o){SYNC_URL=syncUrl();if(!SYNC_URL)return Promise.reject(new Error('No server set.'));
   return fetch(SYNC_URL,{method:'POST',body:JSON.stringify({auth:o}),redirect:'follow'}).then(function(r){return r.json()})}
-function signIn(me,tok,rk){L.tok=tok;L.me=me;L.role=me.lvl>=2?'lead':'tm';L.mpw=me.lvl>=2?String(rk||''):'';L.trBy=me.name;L.spw='';
+function signIn(me,tok,rk){L.tok=tok;L.me=me;L.role=me.lvl>=2?'lead':'tm';L.mpw=me.lvl>=2?String(rk||''):me.ks?'ipad':'';L.trBy=me.name;L.spw='';
   try{localStorage.removeItem('tt_training_v1');localStorage.removeItem('tt_setups_v1')}catch(e){}purgeLocal();lsave()}
 function signOut(silent,msg){var t=L.tok;if(t&&!silent)authCall({op:'logout',tok:t}).catch(function(){});
   L.tok='';L.me=null;L.mpw='';L.role='lead';if(window.trClear)trClear();
   Object.keys(L.sheets).forEach(function(k){if(!L.mine[k]){delete L.sheets[k];delete L.dirty[k]}});lsave();
   try{sessionStorage.setItem('tt_lmsg',msg||'Signed out.')}catch(e){}location.hash='';location.reload()}
 function authRefresh(){if(!empTok())return;authCall({op:'me',tok:L.tok}).then(function(r){if(!r)return;if(r.error==='signed_out'){signOut(true,'You were signed out. Sign in again with your clock-in number.');return}
-  if(r.ok&&r.me){var was=L.me&&L.me.lvl,role=r.me.lvl>=2?'lead':'tm';L.me=r.me;L.mpw=r.me.lvl>=2?String(r.rk||''):'';L.trBy=r.me.name;var ch=was!==r.me.lvl||L.role!==role;L.role=role;purgeLocal();lsave();if(ch){location.reload();return}whoBar()}}).catch(function(){})}
+  if(r.ok&&r.me){var was=L.me&&L.me.lvl,role=r.me.lvl>=2?'lead':'tm';L.me=r.me;L.mpw=r.me.lvl>=2?String(r.rk||''):r.me.ks?'ipad':'';L.trBy=r.me.name;var ch=was!==r.me.lvl||L.role!==role;L.role=role;purgeLocal();lsave();if(ch){location.reload();return}whoBar()}}).catch(function(){})}
 function showLogin(){var m='';try{m=sessionStorage.getItem('tt_lmsg')||'';sessionStorage.removeItem('tt_lmsg')}catch(e){}
   $('li_msg').textContent=m;$('li_err').textContent='';setTimeout(function(){try{$('li_num').focus()}catch(e){}},60)}
 $('li_go').onclick=function(){var n=$('li_num').value.replace(/\D/g,''),btn=this,err=$('li_err');if(n.length<4){err.textContent='Enter your clock-in number.';return}
