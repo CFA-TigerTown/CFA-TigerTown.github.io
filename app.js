@@ -286,7 +286,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v125';
+var APP_VER='tt-evals-v126';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -602,15 +602,21 @@ var HELP_ANIM='<div class="hanim" aria-hidden="true"><svg viewBox="0 0 320 190" 
   '<rect x="24" y="120" width="272" height="34" rx="8" fill="#ffffff" stroke="#c9d0d8"/><g class="hnote"><text x="34" y="142" font-size="12.5" fill="#1b2430">Right rack, bottom shelf, middle box: no date</text></g>'+
   '<text x="20" y="172" font-size="12.5" fill="#1b2430">No? Tap every still that shows it. Write what was missing.</text></g>'+
   '</svg></div>';
+var PDF_WAIT=10*60000;
+function pdfReady(k){var s=L.sheets[k];if(!s||!L.mine[k])return false;return !vidPending(s).length||Date.now()-(+s.submitted||0)>PDF_WAIT}
+/* After Submit: when the last video is up (or 10 minutes pass), save again so the one complete PDF goes out. */
+function pdfWatch(){if(!syncOn())return;var n=0;Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(s&&s.submitted&&EV(s.type)&&EV(s.type).ml&&!s.pdfu&&!L.dirty[k]&&pdfReady(k)&&Date.now()-(+s.submitted)<3*864e5){L.dirty[k]=1;n++}});if(n){lsave();push()}}
+setInterval(pdfWatch,30000);
 function vidPending(s){return Object.keys(s.vd||{}).filter(function(k){var v=s.vd[k];return (!v.u||(v.sn&&!v.su))&&!v.lost&&s.a[k]&&s.a[k]!=='na'})}
 var VUP=false;
 function b64(blob,cb){var fr=new FileReader();fr.onload=function(){cb(String(fr.result).split(',')[1]||'')};fr.onerror=function(){cb('')};fr.readAsDataURL(blob)}
-function vupload(){if(VUP||!syncOn())return;var s=null,id='';Object.keys(L.sheets).some(function(k){var x=L.sheets[k];if(!x.submitted||x.late)return false;var p=vidPending(x);if(p.length){s=x;id=p[0];return true}return false});if(!s)return;
+/* Videos upload right after they are recorded (not only after Submit), submitted checks first, so the report can go out complete. */
+function vupload(){if(VUP||!syncOn())return;var s=null,id='',ks=Object.keys(L.sheets).filter(function(k){var x=L.sheets[k];return x&&!x.late&&L.mine[k]}).sort(function(a,b){return (L.sheets[b].submitted?1:0)-(L.sheets[a].submitted?1:0)});ks.some(function(k){var x=L.sheets[k];var p=vidPending(x);if(p.length){s=x;id=p[0];return true}return false});if(!s)return;
   VUP=true;var key=s.id+'|'+id,v=s.vd[id];
   function fail(){VUP=false;setTimeout(vupload,30000)}
   vget(key,function(o){if(!o||!o.b){v.lost=1;VUP=false;s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();setTimeout(vupload,300);return}
     var blob=new Blob([o.b],{type:o.type||'video/mp4'}),n=Math.max(1,Math.ceil(blob.size/VCH)),name=(s.id+'_'+id).replace(/[^A-Za-z0-9_.-]/g,'_');
-    function saved(){s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();try{if(sh===s&&view==='sheet'){var box=document.querySelector('.vid[data-vid="'+id+'"]');if(box)box.innerHTML=vidHtml(id)}}catch(e){}}
+    function saved(){s.updated=Date.now();L.dirty[s.id]=1;lsave();queueSync();setTimeout(pdfWatch,1500);try{if(sh===s&&view==='sheet'){var box=document.querySelector('.vid[data-vid="'+id+'"]');if(box)box.innerHTML=vidHtml(id)}}catch(e){}}
     var SN=(o.sn||[]).filter(function(u){return (typeof u==='string'&&u.indexOf('data:image/jpeg')===0)||(u&&u.size)});
     if(v.sn&&!v.su){if(!SN.length){v.su='';v.sn=0;saved()}else{var B=4,nb=Math.ceil(SN.length/B);
       (function sb(j){var part=SN.slice(j*B,(j+1)*B),out=[],k=0;(function nx(){if(k>=part.length){send_();return}var x=part[k++];if(typeof x==='string'){out.push(x.split(',')[1]||'');nx()}else b64(x,function(d){out.push(d);nx()})})();
@@ -676,6 +682,8 @@ $('reset').onclick=function(){var b=this;if(!clr){clr=true;b.textContent='Tap ag
 /* Shows whether a submitted sheet has reached the shared sheet (and GroupMe). */
 function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">⚠️ Not sent.</b> This device isn’t connected. Sign out, then sign in again with your clock-in number.';
   if(L.dirty[s.id])return'<b style="color:var(--bad)">⏳ Sending…</b> Keep the app open and online until this says Sent.';
+  var vp=vidPending(s).length;
+  if(EV(s.type).ml&&!s.pdfu&&L.mine[s.id]&&vp)return'<b style="color:var(--bad)">⏳ Uploading videos: '+vp+' left.</b> Keep the app open. The report goes to the team with every photo and video when they finish.';
   return'<b style="color:var(--ok)">✅ Sent to the team.</b>'}
 function renderSubmit(){var shop=sh.type==='shop',done=!!sh.submitted;
   $('submit').hidden=!shop||done;subArmed=false;$('pdf1').textContent=(shop||done)?'Save PDF copy':'Submit';$('subcard').hidden=!shop&&!done;$('v_sheet').classList.toggle('locked',done);
@@ -988,7 +996,7 @@ function api(method,body){
 var TABS={ipos:'IPOS',fc:'Front Counter',fcr:'FC Runner',dte:'DT Expo',dts:'DT Stuffer',co:'Carry Out & Facilities',boh:'Back of House',am:'SAFE Daily AM',pm:'SAFE Daily PM',mock:'Full mock SAFE',fac:'Weekly facility',shop:'Secret Shopper'};
 function keep(s){return s&&(answered(s)||s.member||s.gen)}
 function push(){if(!syncOn()||syncing)return;var ids=Object.keys(L.dirty),dels=Object.keys(L.dels);if(!ids.length&&!dels.length)return;
-  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.submitted&&EV(s.type).photo)o.rq=reqKeys(s);if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml){var po={};Object.keys(s.a).forEach(function(id){if(s.a[id]==='n'){var pa=pics(s,id);if(pa[0]&&pa[0].length<700000)po[id]=pa[0]}});if(Object.keys(po).length)o.photos=po}var vw=s.submitted&&EV(s.type).ml&&!s.pdfu&&vidPending(s).length;if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.vpend=vidPending(s).length?1:0;if(s.submitted&&EV(s.type).ml&&!s.pdfu){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
+  var put=ids.filter(function(k){return keep(L.sheets[k])}).map(function(k){var s=L.sheets[k],o={id:k,tab:TABS[s.type],updated:s.updated,data:s,cols:rowOf(s)};if(s.submitted&&EV(s.type).photo)o.rq=reqKeys(s);if(s.p&&Object.keys(s.p).length){var dd=JSON.parse(JSON.stringify(s));dd.p={};dd.pn=Object.keys(s.p);o.data=dd}if(EV(s.type).ml){var mt={};allItems(s.type).forEach(function(x){var id=iid(s.type,x.it);if(s.a[id]==='n')mt[id]=x.it[3]});if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.mt=mt}if(s.submitted&&EV(s.type).ml){var po={};Object.keys(s.a).forEach(function(id){if(s.a[id]==='n'){var pa=pics(s,id);if(pa[0]&&pa[0].length<700000)po[id]=pa[0]}});if(Object.keys(po).length)o.photos=po}var vw=s.submitted&&EV(s.type).ml&&!s.pdfu&&vidPending(s).length;if(o.data===s)o.data=JSON.parse(JSON.stringify(s));o.data.vpend=vidPending(s).length?1:0;if(s.submitted&&EV(s.type).ml&&!s.pdfu&&pdfReady(k)){try{var pd=newDoc();if(pd){var py=pdfHeader(pd,EV(s.type).t+' Evaluation',fmtDate(s.date)+' - '+(s.part||''));sheetBody(pd,s,py);pdfFooter(pd);o.pdf=pd.output('datauristring').split(',')[1];o.pdfName=slug(EV(s.type).short)+'_'+(s.date||today())+'.pdf'}}catch(pe){}}if(s.type==='shop'&&s.submitted){var sc=score(s);o.alert=dayName(s.date)+' '+fmtDate(s.date)+' · '+s.part+' · '+(s.member||'(no name)')+' · '+(sc.pct==null?'–':sc.pct+'%')+' · Transaction #'+(s.txn||'(not given)')}return o});
   ids.forEach(function(k){if(!keep(L.sheets[k]))delete L.dirty[k]});
   if(!put.length&&!dels.length){lsave();setStatus();return}
   var sent={};put.forEach(function(x){sent[x.id]=x.updated});
