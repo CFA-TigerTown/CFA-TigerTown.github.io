@@ -428,6 +428,22 @@ body:not(.shop) .status:not(.warn){display:none}
 body:not(.shop) .lnic,body:not(.shop) .mbacts button span,body:not(.shop) .suico,body:not(.shop) .suicon{color:var(--accent)}
 body:not(.shop) .bpill .ic{width:1em;height:1em}
 body:not(.shop) .mbc{color:#c77700}
+/* setups: sections (swipe columns) and layout toggle (Dec 19 2026) */
+.sulaybar{display:flex;align-items:center;gap:10px;margin:0 2px 10px;flex-wrap:wrap}
+.sulay{display:inline-flex;background:var(--barbg);border-radius:10px;padding:3px;gap:2px}
+.sulay button{min-height:38px;border:0;border-radius:8px;padding:0 16px;background:transparent;color:var(--muted);font-weight:600;font-size:15px}
+.sulay button.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(20,24,30,.14)}
+.sucolsed{min-height:38px;font-size:15px;padding:0 10px;background:transparent!important;border:0!important;color:var(--accent);font-weight:700}
+.sucols{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -14px 12px;padding:2px 14px 10px;scroll-padding:0 14px}
+.sucols::-webkit-scrollbar{display:none}
+.sucol{flex:0 0 86%;max-width:440px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.sucolh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 4px 10px;border-bottom:1px solid var(--line)}
+.sucolh h3{margin:0!important}.sucolh .small{margin:0;white-space:nowrap}
+.sucol .sucard{background:var(--bg);border-color:var(--line)}
+@media (min-width:760px){.sucol{flex-basis:340px}}
+.sugrp{margin:14px 4px 8px;font-size:16px}
+.sucolrow{display:flex;gap:6px;align-items:center}.sucolrow input{flex:1;min-width:0}
+label.sucolpos{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;color:var(--text);font-size:15px;padding:4px 0;border-bottom:1px solid var(--line)}label.sucolpos select{width:auto;min-width:48%;min-height:42px}
 @media (min-width:700px){body:not(.shop) .opsbrand{padding:30px 32px 26px}body:not(.shop) .ob-title{font-size:52px}}
 @media (prefers-reduced-motion:reduce){body:not(.shop) .ob-quote{transition:none}}
 </style>

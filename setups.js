@@ -135,6 +135,73 @@ function blank(date,side,part,from,to){var key=side==='foh'?'foh':(part==='Break
 /* ---- setup templates (db.sutpl): positions with times, time frame and notes; no people ---- */
 function tpls(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
 function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
+/* ---- areas: positions grouped into swipe columns (Outside, Drive Thru, Front Counter...). Columns are editable and saved for the store. ---- */
+var AREA_DEF={foh:['Outside','Drive Thru','Front Counter','Other'],boh:['Back of House','Other']};
+function areaCols(side){var a=S.db&&S.db.suareas&&S.db.suareas[side];return (a&&a.length)?a:AREA_DEF[side==='boh'?'boh':'foh'].map(function(n){return{n:n,p:[]}})}
+function areaGuess(side,name){var x=String(name||'').toLowerCase();if(side==='boh')return'Back of House';
+  if(/ipos|expo|outside|traffic|captain/.test(x))return'Outside';
+  if(/\bdt\b|drive.?thru/.test(x))return'Drive Thru';
+  if(/\bfc\b|front counter|register|runner|mobile|secondary bagger|counter|cashier/.test(x))return'Front Counter';
+  if(/drink|matcher|dessert|stuffer|bagg|stock/.test(x))return'Drive Thru';
+  return'Other'}
+function areaOf(side,name,cols){var k=String(name||'').trim().toLowerCase(),i;
+  for(i=0;i<cols.length;i++)if((cols[i].p||[]).some(function(n){return String(n).trim().toLowerCase()===k}))return i;
+  var g=areaGuess(side,name).toLowerCase();for(i=0;i<cols.length;i++)if(cols[i].n.toLowerCase()===g)return i;
+  for(i=0;i<cols.length;i++)if(cols[i].n.toLowerCase()==='other')return i;return cols.length}
+function layKey(){return S.mode==='view'&&S.cur&&S.cur.id?'suLayV':'suLay'}
+function lay(){var k=layKey();if(S['_'+k])return S['_'+k];try{return localStorage.getItem(k)||'cols'}catch(e){return'cols'}}
+function reqFirst(ix,su){return ix.filter(function(i){return isReq(su.pos[i])}).concat(ix.filter(function(i){return!isReq(su.pos[i])}))}
+function canCols(){return !!(window.LV&&LV()>=2&&!KSD())}
+function layBar(su){var L0=lay();return'<div class="sulaybar"><div class="sulay" role="group" aria-label="Layout"><button type="button" data-lay="cols" class="'+(L0==='cols'?'on':'')+'" aria-pressed="'+(L0==='cols')+'">Sections</button><button type="button" data-lay="list" class="'+(L0==='list'?'on':'')+'" aria-pressed="'+(L0==='list')+'">List</button></div>'+(L0==='cols'&&canCols()?'<button type="button" class="sucolsed" id="su_cols">Edit sections</button>':'')+'</div>'}
+function layout(su,card){var ix=su.pos.map(function(p,i){return i});
+  if(lay()==='list'){var rq=ix.filter(function(i){return isReq(su.pos[i])}),ot=ix.filter(function(i){return!isReq(su.pos[i])});
+    return (rq.length?'<h4 class="sugrp">Required</h4><div class="supos">'+rq.map(function(i){return card(su.pos[i],i)}).join('')+'</div>':'')+(ot.length?(rq.length?'<h4 class="sugrp">Other positions</h4>':'')+'<div class="supos">'+ot.map(function(i){return card(su.pos[i],i)}).join('')+'</div>':'')}
+  var cols=areaCols(su.side),names=cols.map(function(c){return c.n}),G=cols.map(function(){return[]});
+  ix.forEach(function(i){var a=areaOf(su.side,su.pos[i].name,cols);if(a>=G.length){names.push('Other');G.push([])}G[Math.min(a,G.length-1)].push(i)});
+  var out='';G.forEach(function(g,ci){if(!g.length)return;var open=g.filter(function(i){return!su.pos[i].people.length}).length;
+    out+='<section class="sucol" aria-label="'+H(names[ci])+'"><div class="sucolh"><h3>'+H(names[ci])+'</h3><span class="small">'+g.length+' position'+(g.length===1?'':'s')+(open?' · '+open+' open':'')+'</span></div>'+reqFirst(g,su).map(function(i){return card(su.pos[i],i)}).join('')+'</section>'});
+  return '<div class="sucols">'+out+'</div>'}
+function wireLay(box,su){box.querySelectorAll('[data-lay]').forEach(function(b){b.onclick=function(){var k=layKey();S['_'+k]=b.dataset.lay;try{localStorage.setItem(k,b.dataset.lay)}catch(e){}render()}});
+  var c=box.querySelector('#su_cols');if(c)c.onclick=function(){S.sheet={t:'cols',side:su.side,c:fillCols(su,JSON.parse(JSON.stringify(areaCols(su.side))))};S.arm='';render()}}
+function fillCols(su,C){var names={};su.pos.forEach(function(p){names[p.name]=1});tmpl(su).forEach(function(n){names[n]=1});
+  Object.keys(names).forEach(function(n){var k=n.toLowerCase();if(C.some(function(c){return(c.p||[]).some(function(x){return String(x).toLowerCase()===k})}))return;var a=Math.min(areaOf(su.side,n,C),C.length-1);C[a].p=(C[a].p||[]).concat([n])});return C}
+function colsSheet(su){var C=S.sheet.c,names={};su.pos.forEach(function(p){names[p.name]=1});tmpl(su).forEach(function(n){names[n]=1});
+  var h='<div class="sushh"><h3>Edit sections</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>';
+  h+='<h4 class="sush4">Sections ('+(su.side==='foh'?'Front of House':'Back of House')+')</h4><div class="sulist">'+C.map(function(c,i){return'<div class="sucolrow"><input data-cn="'+i+'" value="'+H(c.n)+'" aria-label="Section name" maxlength="30"><button class="sumini" data-cu="'+i+'" aria-label="Move up"'+(i?'':' disabled')+'>↑</button><button class="sumini" data-cd="'+i+'" aria-label="Move down"'+(i<C.length-1?'':' disabled')+'>↓</button><button class="sumini" data-cx="'+i+'" aria-label="Remove section"'+(C.length>1?'':' disabled')+'>✕</button></div>'}).join('')+'</div>'+
+    '<button type="button" id="cl_add" style="margin-top:8px"'+(C.length>=12?' disabled':'')+'>+ Add section</button>';
+  h+='<h4 class="sush4">Which section each position goes in</h4><div class="sulist">'+Object.keys(names).sort().map(function(n){var a=areaOf(su.side,n,C);return'<label class="sucolpos"><span>'+H(n)+'</span><select data-cp="'+H(n)+'">'+C.map(function(c,i){return'<option value="'+i+'"'+(i===a?' selected':'')+'>'+H(c.n)+'</option>'}).join('')+'</select></label>'}).join('')+'</div>';
+  h+='<div class="actions" style="margin-top:14px"><button class="primary" id="cl_save">Save sections</button><button id="cl_reset">Use the standard sections</button></div><p class="small">Saved for every '+(su.side==='foh'?'FOH':'BOH')+' setup.</p>';
+  return h}
+function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelectorAll('.sush '+x)},g=function(id){return box.querySelector('.sush #'+id)};
+  var setPos=function(n,ci){C.forEach(function(c){c.p=(c.p||[]).filter(function(x){return String(x).toLowerCase()!==n.toLowerCase()})});if(C[ci])C[ci].p.push(n)};
+  q('[data-cn]').forEach(function(b){b.onchange=function(){var v=b.value.trim().slice(0,30);if(v)C[+b.dataset.cn].n=v;render()}});
+  q('[data-cu]').forEach(function(b){b.onclick=function(){var i=+b.dataset.cu;if(i<1)return;var t=C[i];C[i]=C[i-1];C[i-1]=t;render()}});
+  q('[data-cd]').forEach(function(b){b.onclick=function(){var i=+b.dataset.cd;if(i>=C.length-1)return;var t=C[i];C[i]=C[i+1];C[i+1]=t;render()}});
+  q('[data-cx]').forEach(function(b){b.onclick=function(){if(C.length<2)return;C.splice(+b.dataset.cx,1);render()}});
+  q('[data-cp]').forEach(function(b){b.onchange=function(){setPos(b.dataset.cp,+b.value);render()}});
+  g('cl_add').onclick=function(){if(C.length>=12)return;C.push({n:'New section',p:[]});render()};
+  g('cl_reset').onclick=function(){S.sheet.c=fillCols(su,AREA_DEF[su.side==='boh'?'boh':'foh'].map(function(n){return{n:n,p:[]}}));render()};
+  g('cl_save').onclick=function(){var b=this;b.disabled=true;
+    /* store every position's column by name, so a renamed column keeps its positions */
+    var names={};su.pos.forEach(function(p){names[p.name]=1});tmpl(su).forEach(function(n){names[n]=1});var fixed=C.map(function(c){return{n:c.n,p:[]}});
+    Object.keys(names).forEach(function(n){var a=areaOf(su.side,n,C);if(fixed[a])fixed[a].p.push(n)});
+    C.forEach(function(c,i){(c.p||[]).forEach(function(n){if(!names[n])fixed[i].p.push(n)})});
+    call({op:'suareas',side:su.side,cols:fixed}).then(function(){toast('Sections saved.');S.sheet=null;render()},function(e){b.disabled=false;toast(e.message)})}}
+function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
+    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
+function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
+    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
+      '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time" aria-label="Position time">'+IC('clock')+'</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
+      ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
+    p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
+      var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
+      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
+        (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
+        (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
+        (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
+    if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
+    h+='</div>'
+  return h}
 /* ---- break rules summary, shown on the Admin tab (Dec 19 2026) ---- */
 function rlHome(){if(S.rlFrom!=='admin')return false;S.rlFrom=null;location.hash='admin';return true}
 window.suRulesCard=function(el){if(!el)return;
@@ -291,19 +358,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
     '<button class="suic" id="se_brks" aria-label="Breaks"><span class="suico">'+IC('cup')+'</span><span>Breaks</span>'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button></div>'+
     (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">'+IC('shuffle')+' Auto-fill</button><button id="se_aces">'+IC('award')+' Aces in their places</button><button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap <b>'+IC('users')+' People</b> to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
-  h+='<div class="supos">';su.pos.forEach(function(p,i){var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
-    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
-      '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time" aria-label="Position time">'+IC('clock')+'</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
-      ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
-    p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
-      var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
-      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
-        (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
-        (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
-        (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
-    if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
-    h+='</div>'});
-  h+='</div>';
+  h+=layBar(su)+layout(su,function(p,i){return editCard(su,p,i,sel)});
   var rest=tmpl(su).filter(function(n){return!su.pos.some(function(p){return p.name===n})});
   h+='<div class="card"><div class="row"><label class="wide">Add a position<input id="se_posn" list="se_posl" placeholder="Position name"></label><button id="se_posadd">Add</button></div><datalist id="se_posl">'+rest.concat(tmpl(su)).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
     '<label style="margin-top:10px">Notes<textarea id="se_notes" rows="2">'+H(su.notes||'')+'</textarea></label></div>';
@@ -311,7 +366,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
   h+='<div class="trsave suft">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 6px;font-size:12px">'+pr.e.map(H).join(' ')+'</p>':'')+
     '<div class="suftb"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save</button><button id="se_text">Copy text</button><button id="se_tpl">Template</button></div></div>';
   if(S.sheet)h+=sheetHtml(su,P);
-  box.innerHTML=h;wire(box);if(S.sheet)wireSheet(box,su)}
+  box.innerHTML=h;wire(box);wireLay(box,su);if(S.sheet)wireSheet(box,su)}
 
 function openSu(id,quiet){var x=(S.db.setups||[]).filter(function(s){return s.id===id})[0];if(!x){S.view='list';S.cur=null;if(!quiet)render();return}
   S.cur=JSON.parse(JSON.stringify(x));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.mode='view';if(!quiet)render()}
@@ -323,17 +378,16 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   var h='<div class="suvh"><button class="back suvback" id="su_back" aria-label="Back to setups">‹</button><div class="suvt"><small>'+(su.side==='foh'?'Front of House':'Back of House')+' · '+H(dlabel(su.date))+(su.part?' · '+H(su.part):'')+'</small>'+
     '<div class="suvsel"><select id="sv_pick" aria-label="Pick a setup">'+same.map(function(x){return'<option value="'+H(x.id)+'"'+(x.id===su.id?' selected':'')+'>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+' · Posted</option>'}).join('')+'</select></div></div>'+
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">'+IC('users')+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">'+IC('cup')+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
-  h+='<p class="small" style="margin:0 4px 10px">'+IC('check')+' Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p><div class="supos">';
-  su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
-  h+='</div>'+(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
+  h+='<p class="small" style="margin:0 4px 10px">'+IC('check')+' Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
+  h+=layout(su,function(p){return viewCard(su,p)});
+  h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   box.innerHTML=h;
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
   $('sv_pick').onchange=function(){openSu(this.value)};
   $('sv_edit').onclick=function(){S.mode='edit';S.sheet=null;S.dirty=false;render();window.scrollTo(0,0)};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
-  box.querySelectorAll('.supos [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
+  box.querySelectorAll('.supos [data-per],.sucols [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});wireLay(box,su);
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   if(S.sheet)wireSheet(box,su)}
 
@@ -374,6 +428,7 @@ function btile(su,e,x,i,k,n,sh){var st=bState(su,x),armed=S.arm==='bk'+k+'.'+i&&
   else l='<span class="btime">'+H(tl(x.at))+'</span>';
   return'<div class="btile '+st+'"'+(armed||st==='done'?'':' role="button" tabindex="0" data-btap="'+i+'"')+'><div class="bleft">'+l+'</div><div class="bright"><b>'+H(n)+'</b><span>'+H(sh.length?shTxt(sh):'')+'</span><span class="bmin">'+x.min+'</span>'+(st==='need'?' <small class="bhint">owed a break · set a time</small>':st==='wait'?' <small class="bhint">tap to start</small>':st==='late'?' <small class="bhint">due · tap to start</small>':st==='on'?' <small class="bhint">on break · tap to end</small>':st==='over'?' <small class="bhint">over time · tap to end</small>':'')+'</div></div>'}
 function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg" data-shx></div><div class="sushc" role="dialog">';
+  if(sh.t==='cols')return h+colsSheet(su)+'</div></div>';
   if(sh.t==='ppl'&&S.mode==='view'){h+='<div class="sushh"><h3>Roster</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><div class="sulist">'+(P.length?P.map(function(p){var ps=[];su.pos.forEach(function(q){q.people.forEach(function(x){if(x.k===p.k)ps.push(q.name)})});
       return'<button class="suvp surowp" data-per="'+H(p.k)+'">'+av(p.n)+'<span class="suvn"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+' · '+(ps.length?H(ps.join(', ')):'<span style="color:#d0021b">not placed</span>')+'</small></span></button>'}).join(''):'<p class="small">No one on the schedule for this time.</p>')+'</div>'}
   else if(sh.t==='ppl'){h+='<div class="sushh"><h3>Available people</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
@@ -410,6 +465,7 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
   return h+'</div></div>'}
 function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush '+s)},sh=S.sheet,close=function(){S.sheet=null;S.arm='';render()};
   q('[data-shx]').forEach(function(b){b.onclick=close});
+  if(sh.t==='cols')return wireCols(box,su);
   q('[data-bopen]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.bopen};render()}});
   if(S.mode==='view')q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
   if(sh.t==='pos'){var g2=function(id){return box.querySelector('.sush #'+id)},P1=su.pos.filter(function(p){return p.id===sh.id})[0];if(!P1)return;
