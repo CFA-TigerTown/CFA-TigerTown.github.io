@@ -56,7 +56,11 @@ function skillFor(name){var P0=(S.db&&S.db.positions)||[],ck=P0.join('|');if(SKC
   if(!hit){var n=norm(lc);P0.forEach(function(q){if(!hit&&norm(q)===n)hit=q})}
   if(!hit){var w=norm(lc).split(' ').filter(Boolean),best=0;P0.forEach(function(q){var v=norm(q).split(' ').filter(Boolean),c=w.filter(function(x){return v.indexOf(x)>=0}).length,sc=c/Math.max(w.length,v.length);if(c&&sc>best&&sc>=0.5){best=sc;hit=q}})}
   if(!hit&&sk)hit=sk;SKC.m[lc]=hit||null;return SKC.m[lc]}
-function rating(k,posName){var sk=skillFor(posName);if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;return Number(p.s[sk])||0}
+function rating(k,posName){var sk=skillFor(posName);if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;if(p.u&&p.u[sk])return 0;return Number(p.s[sk])||0}
+/* trained but not rated yet (ratings were reset Dec 18 2026): the old number is kept but not used */
+function trainedU(k,posName){var sk=skillFor(posName);if(!sk||!S.db)return false;var p=S.db.people.filter(function(x){return x.id===k})[0];return!!(p&&p.u&&p.u[sk]&&Number((p.s||{})[sk])>0)}
+function rPill(k,posName){if(trainedU(k,posName))return'<span class="surate mid">trained</span>';var r=rating(k,posName);if(r==null)return'';return'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>'}
+function rScore(k,posName){if(trainedU(k,posName))return 0.5;var r=rating(k,posName);return r==null?-1:r}
 /* Side rules (Levi, Dec 18 2026). Same as trSide_ on the server, so schedules synced before the rule also follow it.
    Always BOH: [first name, start of last name]. Job with BOH = BOH; job with FOH, Leadership or Leader = FOH. */
 var ALWAYS_BOH=[['jatavious','jones'],['seashell',''],['aydan','a'],['ethan','jones']];
@@ -206,7 +210,7 @@ function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelector
 function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
     (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
 function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
-    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+i+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
+    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+i+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(sel?rPill(sel.k,p.name):'')+
       '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time" aria-label="Position time">'+IC('clock')+'</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
       ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
@@ -262,9 +266,9 @@ function wirePick(box,su){if(S.mode==='view'&&su.id)return;var open=function(i){
   box.querySelectorAll('[data-pickb]').forEach(function(b){b.onclick=function(e){e.stopPropagation();open(+b.dataset.pickb)}});
   box.querySelectorAll('.sucard.sutap[data-pick]').forEach(function(c){c.onclick=function(e){if(S.sel||e.target.closest('button,select,input,textarea,label,a'))return;open(+c.dataset.pick)}})}
 function pickSheet(su,P){var i=S.sheet.i,p=su.pos[i];if(!p)return'';
-  var row=function(x){var r=rating(x.k,p.name),on=[];su.pos.forEach(function(q){q.people.forEach(function(y){if(y.k===x.k)on.push(q.name)})});
-    return'<button class="suvp surowp" data-pickp="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.sh.length?shTxt(x.sh):'added')+(on.length?' · on '+H(on.join(', ')):'')+'</small></span>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+'</button>'};
-  var by=function(a,b){var ra=rating(a.k,p.name),rb=rating(b.k,p.name);ra=ra==null?-1:ra;rb=rb==null?-1:rb;return rb-ra||a.n.localeCompare(b.n)};
+  var row=function(x){var on=[];su.pos.forEach(function(q){q.people.forEach(function(y){if(y.k===x.k)on.push(q.name)})});
+    return'<button class="suvp surowp" data-pickp="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.sh.length?shTxt(x.sh):'added')+(on.length?' · on '+H(on.join(', ')):'')+'</small></span>'+rPill(x.k,p.name)+'</button>'};
+  var by=function(a,b){return rScore(b.k,p.name)-rScore(a.k,p.name)||a.n.localeCompare(b.n)};
   var free=P.filter(function(x){return total(su,x.k)-placed(su,x.k)>0}).sort(by),busy=P.filter(function(x){return total(su,x.k)-placed(su,x.k)<=0}).sort(by);
   return'<div class="sushh"><h3>Place on '+H(p.name)+'</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
     '<label class="small suall surow2"><input type="checkbox" id="pk_all"'+(S.showAll?' checked':'')+'> Show everyone '+(su.side==='foh'?'FOH':'BOH')+' today</label>'+
