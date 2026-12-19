@@ -60,13 +60,16 @@ function rating(k,posName){var sk=skillFor(posName);if(!sk||!S.db)return null;va
 /* Side rules (Levi, Dec 18 2026). Same as trSide_ on the server, so schedules synced before the rule also follow it.
    Always BOH: [first name, start of last name]. Job with BOH = BOH; job with FOH, Leadership or Leader = FOH. */
 var ALWAYS_BOH=[['jatavious','jones'],['seashell',''],['aydan','a'],['ethan','jones']];
+/* never on setups (Levi, Dec 19 2026): [first name, last name] */
+var NO_SETUP=[['levi','waters'],['michael','calton']];
+function noSetup(n){var w=NK(n).split(' ');return NO_SETUP.some(function(r){return w[0]===r[0]&&w[w.length-1]===r[1]})}
 function sideOf(x){var w=NK(x.n).split(' '),f=w[0],l=w[w.length-1];
-  if(ALWAYS_BOH.some(function(r){return f===r[0]&&(r[1]===''||(w.length>1&&l.indexOf(r[1])===0))}))return'boh';
+  if(ALWAYS_BOH.some(function(r){return(f===r[0]||(w.length>2&&w[0]+w[1]===r[0]))&&(r[1]===''||(w.length>1&&l.indexOf(r[1])===0))}))return'boh';
   var job=String(x.j||'').split(' (')[0];if(/BOH/i.test(job))return'boh';if(/FOH|leadership|leader/i.test(job))return'foh';return x.sd==='boh'?'boh':'foh'}
 function shifts(date){return ((S.db&&S.db.sched&&S.db.sched[date])||[]).map(function(x){var sd=sideOf(x);return sd!==x.sd?Object.assign({},x,{sd:sd}):x})}
 /* pool for a setup: scheduled people on that side (overlapping the time frame unless "show all"), plus people added by hand */
 function pool(su){var a=t2m(su.from),b=t2m(su.to);if(b!=null&&a!=null&&b<=a)b+=1440;var m={},out=[];
-  shifts(su.date).forEach(function(x){if(x.sd!==su.side)return;if(!S.showAll&&a!=null&&b!=null&&!(x.s<b&&x.e>a))return;var k=keyOf(x.n);
+  shifts(su.date).forEach(function(x){if(x.sd!==su.side||noSetup(x.n))return;if(!S.showAll&&a!=null&&b!=null&&!(x.s<b&&x.e>a))return;var k=keyOf(x.n);
     if(m[k]){m[k].sh.push(x);return}m[k]={k:k,n:x.n,sh:[x]};out.push(m[k])});
   (su.add||[]).forEach(function(x){if(!m[x.k]){m[x.k]={k:x.k,n:x.n,sh:[],added:1};out.push(m[x.k])}});
   return out.sort(function(p,q){return (p.sh[0]?p.sh[0].s:9999)-(q.sh[0]?q.sh[0].s:9999)||p.n.localeCompare(q.n)})}
