@@ -111,6 +111,13 @@ function brkList(su){var out=[];onSetup(su).forEach(function(p){var e=plan(su,p.
   var nx=function(o){var x=o.e.b.filter(function(y){return y.st!=='done'})[0];return x?(x.st?-1:x.at?t2m(x.at):-0.5):9999};return out.sort(function(a,b){return nx(a)-nx(b)||a.p.n.localeCompare(b.p.n)})}
 function nameOf(su,k){var n='';pool(su).concat([]).forEach(function(p){if(p.k===k)n=p.n});su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k)n=x.n})});var r=pRec(k);return n||(r?r.name:k.replace(/^n:/,''))}
 function dueCount(su){var n=0;brkList(su).forEach(function(o){o.e.b.forEach(function(x){var st=bState(su,x);if(st==='late'||st==='over'||st==='need')n++})});return n}
+/* buddies are always two-way: A↔B. Old links of both people are cleared. */
+function setBuddy(su,k,v){var ent=function(x){return JSON.parse(JSON.stringify((su.brk&&su.brk[x])||{b:[],bud:'',bn:'',note:''}))},out={},touch=function(x,e){e.upd=Date.now();delete e.auto;if(!(e.b||[]).length&&!e.cl&&!e.bud&&!e.note)e.cl=0;out[x]=e};
+  var oldA=budOf(su,k);if(oldA&&oldA!==v){var e0=ent(oldA);if(e0.bud===k){e0.bud='';e0.bn='';touch(oldA,e0)}}
+  if(v){var oldB=budOf(su,v);if(oldB&&oldB!==k){var e1=ent(oldB);if(e1.bud===v){e1.bud='';e1.bn='';touch(oldB,e1)}}}
+  var a=ent(k);a.bud=v;a.bn=v?nameOf(su,v):'';touch(k,a);if(v){var b=ent(v);b.bud=k;b.bn=nameOf(su,k);touch(v,b)}
+  su.brk=su.brk||{};Object.keys(out).forEach(function(x){su.brk[x]=out[x]});render();
+  if(!su.id){chg();return}var keep=S.dirty;call({op:'subrkall',id:su.id,brk:out}).then(function(){S.dirty=keep;render()},function(er){toast(er.message)})}
 function setBrk(su,k,e){e=JSON.parse(JSON.stringify(e));delete e.auto;e.upd=Date.now();su.brk=su.brk||{};su.brk[k]=e;render();
   if(!su.id){chg();toast('Save the setup to keep breaks.');return}
   var keep=S.dirty;call({op:'subrk',id:su.id,k:k,n:nameOf(su,k),brk:e}).then(function(){S.dirty=keep;render()},function(er){toast(er.message)})}
@@ -167,10 +174,14 @@ function altInfo(su,k){var b=budOf(su,k);if(!b||b===k||!S.db)return null;var pa=
   var a=t2m(su.from),z=t2m(su.to);if(z<=a)z+=1440;var to=z;if(sa.length)to=Math.min(to,sa[sa.length-1].e);if(sb.length)to=Math.min(to,sb[sb.length-1].e);var L=[];
   for(var t=bs,i=0;t<to&&i<24;t+=len,i++)L.push({from:t,to:Math.min(t+len,to),pos:i%2===0?pa[0].p.name:pb[0].p.name});
   return L.length>1?{b:b,bn:nameOf(su,b),len:len,list:L}:null}
+function bzKey(su,k){var b=budOf(su,k);return b?[k,b].sort().join('|'):''}
+/* one summary for a buddy-swap pair on one position: overall time range of all its rows there */
+function bzRange(su,p,k){var key=bzKey(su,k),L=p.people.filter(function(x){return x.bz===key||(!x.bz&&(x.k===k))}).filter(function(x){return x.from&&x.to});if(!L.length)return'';
+  var a=Math.min.apply(null,L.map(function(x){return t2m(x.from)})),z=Math.max.apply(null,L.map(function(x){var e=t2m(x.to);return e<=t2m(x.from)?e+1440:e}));return hm(a)+'–'+hm(z)}
 function every(a){var h=a.len/60;return h===Math.round(h)?h+' h':a.len+' min'}
 function altTxt(su,k){var a=altInfo(su,k);return a?a.list.map(function(x){return hm(x.from)+'–'+hm(x.to)+' '+x.pos}).join(' · '):''}
 function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.date)+(su.part?' · '+su.part:'')+' · '+rng(su.from,su.to);
-  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.map(function(x){var al=altInfo(su,x.k);return x.n+(x.from&&x.to?' ('+rng(x.from,x.to)+')':'')+(x.bz?' (buddy swap)':'')}).join(', ')});
+  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.filter(function(x){return!x.bz}).map(function(x){var al=altInfo(su,x.k);return x.n+(al?' ('+bzRange(su,p,x.k)+', swaps with '+al.bn+' every '+every(al)+')':(x.from&&x.to?' ('+rng(x.from,x.to)+')':''))}).join(', ')});
   var open=su.pos.filter(function(p){return!p.people.length}).map(function(p){return p.name});if(open.length)t+='\nOpen: '+open.join(', ');
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
@@ -277,11 +288,12 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
     h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(r!=null?'<span class="surate '+(r<=0?'z':r<=4?'lo':r<=7?'mid':'hi')+'">'+(r<=0?'not trained':r+'/10')+'</span>':'')+
       '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time">⏱</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
       ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
-    p.people.forEach(function(x,j){var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
+    p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
-      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
+      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
         (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time">⏱</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
-        (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
+        (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
+        (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
     if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
     h+='</div>'});
   h+='</div>';
@@ -306,7 +318,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">👥'+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">☕'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">✅ Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p><div class="supos">';
   su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(x.bz?'<small class="sualt">↔ buddy swap</small>':altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
+    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
   h+='</div>'+(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   box.innerHTML=h;
@@ -384,7 +396,8 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
     var alx=altInfo(su,k);if(alx)h+='<div class="sbbox"><small>↔ Swaps with '+H(alx.bn)+' every '+every(alx)+'</small>'+alx.list.map(function(x){return'<span>'+H(hm(x.from)+'–'+hm(x.to))+' · <b>'+H(x.pos)+'</b></span>'}).join('')+'</div>';
     h+='<h4 class="sush4">Notes</h4><textarea id="sb_note" rows="2" placeholder="No notes">'+H(e.note||'')+'</textarea>';
     var ps=[];su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(x.k===k)ps.push({p:p,x:x,pi:pi,j:j})})});
-    h+='<h4 class="sush4">Positions</h4>'+(ps.length?ps.map(function(o){var r=o.x.from&&o.x.to?rng(o.x.from,o.x.to):o.p.from&&o.p.to?rng(o.p.from,o.p.to):rng(su.from,su.to);return'<div class="sbbox"><small>'+(su.side==='foh'?'Front of House':'Back of House')+'</small><b>'+H(o.p.name)+'</b><span>'+H(r)+'</span></div>'}).join(''):'<p class="small" style="margin:0">Not placed yet.</p>');
+    var gp={},go=[];ps.forEach(function(o){var r=o.x.from&&o.x.to?rng(o.x.from,o.x.to):o.p.from&&o.p.to?rng(o.p.from,o.p.to):rng(su.from,su.to);if(!gp[o.p.name]){gp[o.p.name]=[];go.push(o.p.name)}gp[o.p.name].push(r)});
+    h+='<h4 class="sush4">Positions</h4>'+(go.length?go.map(function(n){return'<div class="sbbox"><small>'+(su.side==='foh'?'Front of House':'Back of House')+'</small><b>'+H(n)+'</b><span>'+H(gp[n].join(', '))+'</span></div>'}).join(''):'<p class="small" style="margin:0">Not placed yet.</p>');
     h+='<h4 class="sush4">Schedule</h4>'+(dsh.length?dsh.map(function(x){return'<div class="sbbox"><small>🕒 '+(x.sd==='boh'?'Back of House':'Front of House')+(x.j?' · '+H(String(x.j).split(' (')[0]):'')+'</small><span>'+H(hm(x.s)+' – '+hm(x.e))+'</span></div>'}).join(''):'<p class="small" style="margin:0">Not on the schedule today.</p>');
     var left=S.mode==='view'?0:total(su,k)-placed(su,k);h+='<div class="actions" style="margin-top:12px">'+(left>0?'<button class="primary" id="sb_place">Place on a position</button>':'')+(ps.length&&S.mode!=='view'?'<button id="sb_move">Move</button>':'')+'</div>'}
   return h+'</div></div>'}
@@ -411,7 +424,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   var g=function(id){return box.querySelector('.sush #'+id)};
   g('sb_add').onclick=function(){var e=cur();e.cl=0;e.b.push({at:'',min:(ruleFor(su,k)||{}).min||30,st:'',t0:0,t1:0});setBrk(su,k,e)};
   var u=g('sb_u15');if(u)u.onchange=function(){var on=u.checked;call({op:'suu15',pid:k,on:on}).then(function(){render()},function(er){toast(er.message);render()})};
-  g('sb_bud').onchange=function(){var e=cur(),v=this.value;e.bud=v;e.bn=v?nameOf(su,v):'';setBrk(su,k,e)};
+  g('sb_bud').onchange=function(){var v=this.value;setBuddy(su,k,v)};
   g('sb_note').onchange=function(){var e=cur();e.note=this.value.slice(0,300);setBrk(su,k,e)};
   var pl=g('sb_place');if(pl)pl.onclick=function(){S.sel={from:'pool',k:k,n:nameOf(su,k)};S.sheet=null;render();toast('Now tap Place here on a position.')};
   var mv=g('sb_move');if(mv)mv.onclick=function(){var f=null;su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(!f&&x.k===k)f={from:'pos',pi:pi,ii:j,k:k,n:x.n}})});S.sel=f;S.sheet=null;render();toast('Now tap Place here on a position.')}}
@@ -482,6 +495,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     if(s.from==='pool'){su.pos[i].people.push({k:s.k,n:s.n,from:'',to:''});var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
+  q('[data-bzt]').forEach(function(b){b.onclick=function(){var t='bz'+b.dataset.bzt;S.ot[t]=!S.ot[t];render()}});
   q('[data-pedit]').forEach(function(b){b.onclick=function(){S.sheet={t:'pos',id:su.pos[+b.dataset.pedit].id};render()}});
   q('[data-ptog]').forEach(function(b){b.onclick=function(){var p=su.pos[+b.dataset.ptog];S.ot['p'+p.id]=!S.ot['p'+p.id];render()}});
   q('[data-xtog]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xtog);S.ot['x'+su.pos[a[0]].id+'.'+a[1]]=1;render()}});
