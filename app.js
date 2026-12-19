@@ -288,7 +288,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v157';
+var APP_VER='tt-evals-v158';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -338,7 +338,7 @@ function psave(){if(!PDB)return;try{var tx=PDB.transaction('p','readwrite'),st=t
   Object.keys(PSIG).forEach(function(k){if(!L.sheets[k]){st['delete'](k);delete PSIG[k]}})}catch(e){}}
 function pruneOld(){var lim=Date.now()-3*86400000;Object.keys(L.sheets).forEach(function(k){var x=L.sheets[k];if(x.submitted&&x.submitted<lim&&!L.dirty[k]&&x.pdfu&&x.p&&Object.keys(x.p).length)x.p={}})}
 function lsave(){var txt;try{txt=JSON.stringify(L,function(k,v){return PDB&&k==='p'&&v&&typeof v==='object'&&!Array.isArray(v)?undefined:v})}catch(e){txt=''}
-  try{localStorage.setItem(KEY,txt);if(!storeOk){storeOk=true;setStatus()}}catch(e){if(storeOk){storeOk=false;setStatus();toast('⚠️ This device is out of space and did not save. Keep the app open until the check says Sent.')}}
+  try{localStorage.setItem(KEY,txt);if(!storeOk){storeOk=true;setStatus()}}catch(e){if(storeOk){storeOk=false;setStatus();toast('This device is out of space and did not save. Keep the app open until the check says Sent.')}}
   psave()}
 function pload(){pdbOpen(function(db){if(!db)return;var tx,got={};try{tx=db.transaction('p','readonly');var st=tx.objectStore('p'),c=st.openCursor();
   c.onsuccess=function(){var cur=c.result;if(cur){got[cur.key]=cur.value;cur['continue']()}else{PDB=db;var re=false;
@@ -368,13 +368,13 @@ function applyRole(){var M=MENU();if(!SUB0)SUB0=$('subline').innerHTML;
 /* Full mock SAFE is weekly (Monday to Sunday). */
 function weekStart(d){var x=new Date(d+'T12:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return x.toISOString().slice(0,10)}
 function mockWeek(t){var ws=weekStart(today()),last='';Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(s.type===t&&answered(s)&&s.date>last)last=s.date});
-  return last&&last>=ws?'✅ Done this week ('+fmtDate(last)+').':'⚠️ Not done this week yet.'}
+  return last&&last>=ws?''+IC('check')+' Done this week ('+fmtDate(last)+').':IC('alert')+' Not done this week yet.'}
 /* Time from the first answer to Submit, like "14 min" or "1 hr 5 min". */
 function elapsed(s){var a=+s.t0||+s.created||0,b=+s.submitted||0;if(!a||!b||b<a)return'';var m=Math.max(1,Math.round((b-a)/60000));return m<60?m+' min':Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':'')}
 function dayStatus(t){var d=today(),who='';if(new Date().getDay()===0)return'Closed Sundays: not required today.';Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(s.type===t&&s.submitted&&s.date===d)who=s.by||who||'someone'});
-  return who?'✅ Done today ('+who+').':'⚠️ Not done today yet.'}
+  return who?IC('check')+' Done today ('+esc(who)+').':IC('alert')+' Not done today yet.'}
 function renderHome(){applyRole();var MN=MENU();if(!MN){$('recentcard').hidden=true;$('lockcard').hidden=true;return}
-  $('pickers').innerHTML=MN.evals.map(function(t,i){var e=EVALS[t];return'<button data-new="'+t+'"><b>'+(e.locked?(L.spw?'🔓 ':'🔒 '):'')+esc(e.t)+'</b><span>'+esc(e.d)+((t==='mock'||t==='fac')?' '+mockWeek(t):(t==='am'||t==='pm')?' '+dayStatus(t):'')+'</span></button>'}).join('');
+  $('pickers').innerHTML=MN.evals.map(function(t,i){var e=EVALS[t];return'<button data-new="'+t+'"><b>'+(e.locked?(L.spw?IC('unlock')+' ':IC('lock')+' '):'')+esc(e.t)+'</b><span>'+esc(e.d)+((t==='mock'||t==='fac')?' '+mockWeek(t):(t==='am'||t==='pm')?' '+dayStatus(t):'')+'</span></button>'}).join('');
   $('relock').hidden=!L.spw||MN.evals.indexOf('shop')<0;
   var M=mine().filter(function(s){return !s.submitted&&MN.evals.indexOf(s.type)>=0&&(answered(s)||s.member||s.gen)}).sort(function(a,b){return b.updated-a.updated}).slice(0,15);
   $('recentcard').hidden=!M.length;
@@ -463,9 +463,9 @@ function slotsHtml(it,id,v){return'<div class="slots"'+(v==='y'||v==='n'?'':' hi
   return'<div class="slot"><div class="slotname"><b>'+(i+1)+'. '+esc(sl[1])+'</b>'+(sl[2]?'<button type="button" class="exbtn" data-ex="'+esc(sl[2])+'"><img src="'+esc(sl[2])+'" alt=""> Example</button>':'')+'</div><div class="photo" data-pid="'+esc(k)+'">'+photoHtml(k)+'</div></div>'}).join('')+'</div>'}
 function slotMissing(id,it){if(!it[15])return null;for(var i=0;i<it[15].length;i++){if(!pics(sh,id+'#'+it[15][i][0]).length)return it[15][i]}return null}
 function photoHtml(id){var a=pics(sh,id),inp='<input type="file" accept="image/*" capture="environment" data-photo="'+esc(id)+'" hidden>';
-  if(!a.length)return'<label class="pbtn">📷 Add photo (required)'+inp+'</label>';
+  if(!a.length)return'<label class="pbtn">'+IC('camera')+' Add photo (required)'+inp+'</label>';
   return'<div class="pgrid">'+a.map(function(u,i){return'<div class="pcell"><img src="'+u+'" alt="Photo '+(i+1)+'"><button class="plain" data-pdel="'+esc(id)+'" data-pi="'+i+'">Remove</button></div>'}).join('')+'</div>'+
-    (a.length<MAXPH?'<label class="pbtn have">📷 Add another photo'+inp+'</label>':'<small style="color:var(--muted)">'+MAXPH+' photos is the most for one question.</small>')}
+    (a.length<MAXPH?'<label class="pbtn have">'+IC('camera')+' Add another photo'+inp+'</label>':'<small style="color:var(--muted)">'+MAXPH+' photos is the most for one question.</small>')}
 function shrink(file,cb){var img=new Image(),url=URL.createObjectURL(file);
   img.onload=function(){var m=960,w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,m/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);cb(c.toDataURL('image/jpeg',0.6))};
@@ -483,14 +483,14 @@ function vprune(){vdbOpen(function(db){if(!db)return;try{var c=db.transaction('v
 function vidMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return'';for(var i=0;i<c.length;i++){try{if(MediaRecorder.isTypeSupported(c[i]))return c[i]}catch(e){}}return''}
 function mmss(n){n=Math.round(n||0);return Math.floor(n/60)+':'+('0'+n%60).slice(-2)}
 function vidHtml(id){var v=sh.vd&&sh.vd[id],st=pics(sh,id+'#v'),K=labKind(id),W=LABW[K];
-  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> '+W.s1+'</div><div class="recrow"><button class="pbtn" type="button" data-rec="'+esc(id)+'">🎥 Record video (required)</button><button type="button" class="qhelp" data-help="'+K+'" aria-label="How to do this check">?</button></div>';
+  if(!v)return sh.submitted?'<div class="vok">No video.</div>':'<div class="labstep"><b>Step 1:</b> '+W.s1+'</div><div class="recrow"><button class="pbtn" type="button" data-rec="'+esc(id)+'">'+IC('video')+' Record video (required)</button><button type="button" class="qhelp" data-help="'+K+'" aria-label="How to do this check">?</button></div>';
   return(st.length?'<div class="vstill">'+st.map(function(u){return'<img src="'+u+'" alt="Still from video">'}).join('')+'</div>':'')+
     '<div class="vok">✓ Video saved ('+mmss(v.dur)+')'+(v.sn?' · '+v.sn+' sharp still'+(v.sn===1?'':'s'):'')+(v.u&&(!v.sn||v.su)?' · uploaded':v.lost?' · not on this device':sh.submitted?' · uploading…':'')+'</div>'+
-    (sh.submitted?'':'<div class="recrow"><button class="pbtn have" type="button" data-rec="'+esc(id)+'">🎥 Record again</button><button type="button" class="qhelp" data-help="'+K+'" aria-label="How to do this check">?</button></div>')}
+    (sh.submitted?'':'<div class="recrow"><button class="pbtn have" type="button" data-rec="'+esc(id)+'">'+IC('video')+' Record again</button><button type="button" class="qhelp" data-help="'+K+'" aria-label="How to do this check">?</button></div>')}
 function pickHtml(id){if(sh.a[id]!=='n')return'';var W=LABW[labKind(id)];
   if(sh.submitted)return pics(sh,id).length?'<div class="vok">Still picked for this No: '+pics(sh,id).length+'</div>':'';
   if(!(sh.vd&&sh.vd[id]))return'';
-  return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: '+W.s3+'</b> Pick as many as you need (at least 1). Tap 🔍 to zoom in. Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
+  return'<div class="vpick" data-vp="'+esc(id)+'"><b>Step 3: '+W.s3+'</b> Pick as many as you need (at least 1). Tap '+IC('zoom')+' to zoom in. Tap a still again to unpick it.'+(function(){var n=((sh.vd[id]&&sh.vd[id].pick)||[]).length;return'<div class="vpcount">'+(n?n+' still'+(n>1?'s':'')+' picked':'None picked yet')+'</div>'})()+'<div class="vpgrid">Loading stills…</div></div>'}
 function vidBox(id){var q=id.replace(/"/g,''),row=document.querySelector('.item[data-id="'+q+'"]'),box=document.querySelector('.vid[data-vid="'+q+'"]');if(!box)return;box.innerHTML=vidHtml(id);
   var pw=document.querySelector('.vpw[data-vpw="'+q+'"]');if(pw)pw.innerHTML=pickHtml(id);vpFill(id);
   if(row&&row.dataset.lab){var lock=!vidOK(sh,id)&&!sh.submitted;row.querySelectorAll('.opts button').forEach(function(b){b.disabled=lock&&b.dataset.v!=='na'});var ls=row.querySelector(':scope > .labstep');if(ls)ls.innerHTML='<b>Step 2:</b> '+esc(lock?row.dataset.lk:row.dataset.q2);
@@ -498,7 +498,7 @@ function vidBox(id){var q=id.replace(/"/g,''),row=document.querySelector('.item[
 function srcOf(x){return typeof x==='string'?x:(x&&x.size?URL.createObjectURL(x):'')}
 function vpFill(id){var el=document.querySelector('.vpick[data-vp="'+id.replace(/"/g,'')+'"] .vpgrid');if(!el)return;var s0=sh;
   vget(s0.id+'|'+id,function(o){if(sh!==s0||!el.isConnected)return;var sn=(o&&o.sn)||[];if(!sn.length){el.textContent='The stills are not on this device. Tap Record again.';return}
-    var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){var src=srcOf(u);return'<div class="vpcell"><button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+src+'" alt="" loading="lazy" decoding="async"><span>'+(i+1)+'</span></button><button type="button" class="vpz" data-vpz="'+src+'" aria-label="Zoom in on still '+(i+1)+'">🔍</button></div>'}).join('')})}
+    var pk=(s0.vd[id]&&s0.vd[id].pick)||[];el.innerHTML=sn.map(function(u,i){var src=srcOf(u);return'<div class="vpcell"><button type="button" class="vpc'+(pk.indexOf(i)>=0?' on':'')+'" data-vpi="'+i+'" aria-pressed="'+(pk.indexOf(i)>=0)+'" aria-label="Still '+(i+1)+'"><img src="'+src+'" alt="" loading="lazy" decoding="async"><span>'+(i+1)+'</span></button><button type="button" class="vpz" data-vpz="'+src+'" aria-label="Zoom in on still '+(i+1)+'">'+IC('zoom')+'</button></div>'}).join('')})}
 /* Full-size view of a still, to check the labels. Tap the picture to switch between fit and close-up. */
 function zoomStill(src){var m=document.createElement('div');m.className='zmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Still, full size');
   m.innerHTML='<div class="zbar"><span>Tap the picture to zoom in or out. Drag to move.</span><button type="button" class="hx" aria-label="Close">✕</button></div><div class="zbox"><img src="'+src+'" alt="Still, full size"></div>';document.body.appendChild(m);
@@ -520,7 +520,7 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
   unzoom();
   var mime=vidMime(),ov=document.createElement('div');ov.className='vrec';
   ov.innerHTML='<video playsinline muted autoplay></video><div class="vtop"><b>'+esc(it0?qt(s0,it0):'Video')+'</b><br>'+LABW[labKind(id)].tip+'</div>'+
-    '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">📸 0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">📸 Snap</button><button class="vtorch" type="button" hidden aria-pressed="false" aria-label="Turn the flashlight on or off">🔦 Light</button>'+
+    '<div class="vstate off">Not recording yet. Tap Start.</div><div class="vsn">0 sharp stills</div><button class="vsnapbtn" type="button" hidden aria-label="Take an extra still now">'+IC('camera')+' Snap</button><button class="vtorch" type="button" hidden aria-pressed="false" aria-label="Turn the flashlight on or off">'+IC('flash')+' Light</button>'+
     '<div class="vbot"><div class="vtime">0:00 / '+mmss(VMAX)+'</div><button class="vgo" type="button" disabled>● Start recording</button><button class="vdone" type="button" hidden>■ Done</button><button class="vx" type="button">Cancel</button></div>';
   document.body.appendChild(ov);CAM=Date.now();
   var vel=ov.querySelector('video'),go_=ov.querySelector('.vgo'),dn=ov.querySelector('.vdone'),tm=ov.querySelector('.vtime'),vst=ov.querySelector('.vstate'),stream=null,rec=null,parts=[],snaps=[],acc=0,seg=0,tick=null,steady=null,done=false,vsn=ov.querySelector('.vsn');
@@ -536,12 +536,12 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
     if(lastG){df=0;for(i=0;i<n;i++)df+=Math.abs(g[i]-lastG[i]);df/=n}
     var now=Date.now();if(calm>=3&&df>=VNEW&&now-lastSnap>=VGAP){snap();lastSnap=now;lastG=g;calm=0}}catch(e){}}
   var snapBusy=0;function snap(){try{var w=vel.videoWidth,h=vel.videoHeight;if(!w||!h)return;var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(vel,0,0,w,h);snapBusy++;ov.classList.add('snapfx');setTimeout(function(){ov.classList.remove('snapfx')},180);
-    c.toBlob(function(bl){snapBusy--;if(!bl)return;snaps.push(bl);vsn.textContent='📸 '+snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'')},'image/jpeg',0.8)}catch(e){}}
+    c.toBlob(function(bl){snapBusy--;if(!bl)return;snaps.push(bl);vsn.textContent=snaps.length+' sharp still'+(snaps.length===1?'':'s')+(snaps.length>=VSNAPS?' (most allowed)':'')},'image/jpeg',0.8)}catch(e){}}
   /* Flashlight: shown only when the camera reports a torch it can control (most phones; not most iPads). */
   var tb=ov.querySelector('.vtorch'),torchOn=false;
   function vtrack(){return stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null}
   function torchCheck(){var t=vtrack();try{var c=t&&t.getCapabilities?t.getCapabilities():{};if(c&&c.torch)tb.hidden=false}catch(e){}}
-  function torchSet(on){var t=vtrack();if(!t)return;t.applyConstraints({advanced:[{torch:on}]}).then(function(){torchOn=on;tb.classList.toggle('on',on);tb.setAttribute('aria-pressed',on?'true':'false');tb.textContent=on?'🔦 Light off':'🔦 Light'},function(){if(on)toast('This device could not turn on the light.')})}
+  function torchSet(on){var t=vtrack();if(!t)return;t.applyConstraints({advanced:[{torch:on}]}).then(function(){torchOn=on;tb.classList.toggle('on',on);tb.setAttribute('aria-pressed',on?'true':'false');tb.innerHTML=IC('flash')+(on?' Light off':' Light')},function(){if(on)toast('This device could not turn on the light.')})}
   tb.onclick=function(){torchSet(!torchOn)};
   function end(){done=true;clearInterval(tick);clearInterval(steady);try{if(torchOn){var t_=vtrack();t_&&t_.applyConstraints({advanced:[{torch:false}]})['catch'](function(){})}}catch(e){}try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}ov.remove();CAM=Date.now()}
   function finish(){if(rec&&rec.state!=='inactive'){if(seg){acc+=(Date.now()-seg)/1000;seg=0}try{rec.stop()}catch(e){}}}
@@ -552,8 +552,8 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
     if(done){st.getTracks().forEach(function(t){t.stop()});return}stream=st;vel.srcObject=st;var p=vel.play();if(p&&p['catch'])p['catch'](function(){});go_.disabled=false;torchCheck();setTimeout(torchCheck,800)},
     function(){end();toast('Camera not allowed. Allow camera access for this app in Settings, then try again.')});
   go_.onclick=function(){
-    if(rec){if(rec.state==='recording'){if(!rec.pause){finish();return}try{rec.pause()}catch(e){finish();return}acc+=(Date.now()-seg)/1000;seg=0;go_.textContent='▶ Resume';go_.classList.remove('on');ov.querySelector('.vsnapbtn').hidden=true;state('⏸ Paused. Not recording. Tap Resume when you are ready.','pause')}
-      else if(rec.state==='paused'){try{rec.resume()}catch(e){return}seg=Date.now();go_.textContent='⏸ Pause';go_.classList.add('on');ov.querySelector('.vsnapbtn').hidden=false;state('● Recording','rec')}return}
+    if(rec){if(rec.state==='recording'){if(!rec.pause){finish();return}try{rec.pause()}catch(e){finish();return}acc+=(Date.now()-seg)/1000;seg=0;go_.textContent='▶ Resume';go_.classList.remove('on');ov.querySelector('.vsnapbtn').hidden=true;state('Paused. Not recording. Tap Resume when you are ready.','pause')}
+      else if(rec.state==='paused'){try{rec.resume()}catch(e){return}seg=Date.now();go_.textContent='Pause';go_.classList.add('on');ov.querySelector('.vsnapbtn').hidden=false;state('● Recording','rec')}return}
     try{rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000})}catch(e){try{rec=new MediaRecorder(stream)}catch(e2){end();toast('This device can’t record video in the app.');return}}
     rec.ondataavailable=function(e){if(e.data&&e.data.size)parts.push(e.data)};
     rec.onstop=function(){var dur=recSec();clearInterval(tick);clearInterval(steady);if(done){return}
@@ -567,14 +567,14 @@ function recVideo(id){if(sh.submitted)return;var s0=sh,it0=(allItems(s0.type).fi
       toast('Saving video…');
       thumbs(pick4,function(pick4){
       (blob.arrayBuffer?blob.arrayBuffer():new Response(blob).arrayBuffer()).then(function(ab){
-        vput(s0.id+'|'+id,{b:ab,type:type,sn:snaps},function(ok){if(!ok){toast('⚠️ Could not save the video. This device may be out of space.');return}
+        vput(s0.id+'|'+id,{b:ab,type:type,sn:snaps},function(ok){if(!ok){toast('Could not save the video. This device may be out of space.');return}
           s0.vd=s0.vd||{};s0.vd[id]={t:Date.now(),ext:type.indexOf('webm')>=0?'webm':'mp4',sz:blob.size,dur:Math.round(dur),u:'',sn:snaps.length,su:'',pick:[],lost:0};delete s0.p[id];
           if(pick4.length)s0.p[id+'#v']=pick4;else delete s0.p[id+'#v'];
           if(sh===s0)touch();else{s0.updated=Date.now();L.dirty[s0.id]=1;lsave()}
           if(sh===s0)vidBox(id);
           var row=document.querySelector('.item[data-id="'+id.replace(/"/g,'')+'"]');if(row&&sh===s0){row.classList.add('flash');setTimeout(function(){row.classList.remove('flash')},1500)}
-          toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('⚠️ Could not save the video.')})};
-    rec.start(1000);seg=Date.now();go_.textContent=rec.pause?'⏸ Pause':'■ Stop';go_.classList.add('on');dn.hidden=!rec.pause;ov.querySelector('.vsnapbtn').hidden=false;state('● Recording','rec');steady=setInterval(sample,120);
+          toast('Video saved to: '+(it0?shortQ(it0):'this question'))})})},function(){toast('Could not save the video.')})};
+    rec.start(1000);seg=Date.now();go_.textContent=rec.pause?'Pause':'Stop';go_.classList.add('on');dn.hidden=!rec.pause;ov.querySelector('.vsnapbtn').hidden=false;state('● Recording','rec');steady=setInterval(sample,120);
     tick=setInterval(function(){var n=recSec();CAM=Date.now();tm.textContent=mmss(n)+' / '+mmss(VMAX);if(n>=VMAX&&rec.state!=='inactive'){toast('Time is up. The video was saved.');finish()}},250)}}
 function thumbs(a,cb){thumbsAt(640,0.6,a,cb)}
 function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);return}var img=new Image();img.onload=function(){var k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',0.6));i++;nx()};img.onerror=function(){i++;nx()};img.src=a[i]})()}
@@ -582,10 +582,10 @@ function thumbsOld(a,cb){var out=[],i=0;(function nx(){if(i>=a.length){cb(out);r
 function showHelp(kind){if(document.querySelector('.hmodal'))return;var G=kind==='g';unzoom();var m=document.createElement('div');m.className='hmodal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','htitle');
   m.innerHTML='<div class="hcard"><div class="hhead"><h3 id="htitle">How to do a video check</h3><button type="button" class="hx" aria-label="Close">✕</button></div>'+(G?'':HELP_ANIM)+
   '<ol class="hsteps"><li><b>Record.</b> Tap Start recording. '+(G?'Pan slowly so every part the question lists can be seen.':'Pan slowly over every item, close enough to see if each one has a label.')+'</li>'+
-  '<li><b>Stills save as you go.</b> When you slow down and hold the phone steady for a moment, the screen flashes and a still saves. Tap 📸 Snap to log a still of anything not compliant.</li>'+
+  '<li><b>Stills save as you go.</b> When you slow down and hold the phone steady for a moment, the screen flashes and a still saves. Tap '+IC('camera')+' Snap to log a still of anything not compliant.</li>'+
   '<li><b>Pause to skip dead time.</b> Tap Pause before you open a door, walk to the next spot or do anything that is not part of the check, so the video only shows the items. Tap Resume when you are ready. Tap Done at the end.</li>'+
   '<li><b>Answer.</b> '+(G?'Yes = it meets the standard. No = it does not.':'Yes = every item is labeled. No = something is not.')+'</li>'+
-  '<li><b>If No:</b> tap every still that shows a problem (🔍 to zoom), then write '+(G?'what is wrong':'what was not labeled')+' and where.</li></ol>'+
+  '<li><b>If No:</b> tap every still that shows a problem ('+IC('zoom')+' to zoom), then write '+(G?'what is wrong':'what was not labeled')+' and where.</li></ol>'+
   '<p class="hwhy">Why: a leader should be able to watch your video and stills and know the answer without seeing yours.</p></div>';
   document.body.appendChild(m);var x=m.querySelector('.hx');x.focus();
   function close(){m.remove();document.removeEventListener('keydown',esc_)}function esc_(e){if(e.key==='Escape')close()}
@@ -596,8 +596,8 @@ var HELP_ANIM='<div class="hanim" aria-hidden="true"><svg viewBox="0 0 320 190" 
   [0,1].map(function(u){var ux=18+u*154;return'<rect x="'+ux+'" y="48" width="134" height="96" rx="8" fill="none" stroke="#b9ab98"/>'+
     [0,1].map(function(r){var y=60+r*38;return'<rect x="'+(ux+6)+'" y="'+(y+28)+'" width="122" height="4" rx="1" fill="#b9ab98"/>'+[0,1,2].map(function(j){var x=ux+10+j*40;var miss=(u===1&&r===1&&j===1);return'<rect x="'+x+'" y="'+y+'" width="34" height="28" rx="3" fill="#ffffff" stroke="#c9bfb2"/>'+(miss?'':'<rect x="'+(x+5)+'" y="'+(y+8)+'" width="24" height="12" rx="2" fill="#fff6c8" stroke="#d6b84a"/>')}).join('')}).join('')}).join('')+
   '<g class="hph"><g class="hdim"><rect x="20" y="55" width="130" height="38" rx="6" fill="none" stroke="#1b2430" stroke-width="3.5"/><rect class="hfl" x="22" y="57" width="126" height="34" rx="4" fill="#ffffff" opacity="0"/></g></g>'+
-  '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">⏸ Paused: moving</text>'+
-  [1,2,3,4,5,6,7,8].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">📸 '+n+'</text>'}).join('')+
+  '<text class="hrec" x="20" y="30" font-size="13" font-weight="700" fill="#c8102e">● Recording</text><text class="hpau" x="20" y="30" font-size="13" font-weight="700" fill="#56606c">Paused: moving</text>'+
+  [1,2,3,4,5,6,7,8].map(function(n){return'<text class="hc hc'+n+'" x="300" y="30" text-anchor="end" font-size="13" font-weight="700" fill="#1b2430">Stills: '+n+'</text>'}).join('')+
   '<text x="20" y="176" font-size="12.5" fill="#1b2430">Slow down for a moment to save a still.</text></g>'+
   '<g class="hs2"><rect x="8" y="8" width="304" height="174" rx="10" fill="#f6f7f9"/>'+
   '<rect x="24" y="22" width="130" height="30" rx="8" fill="#ffffff" stroke="#c9d0d8"/><text x="89" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#1f7a4d">Yes</text>'+
@@ -684,17 +684,17 @@ $('reset').onclick=function(){var b=this;if(!clr){clr=true;b.textContent='Tap ag
 
 /* ===== Secret Shopper submit ===== */
 /* Shows whether a submitted sheet has reached the shared sheet (and GroupMe). */
-function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">⚠️ Not sent.</b> This device isn’t connected. Sign out, then sign in again with your clock-in number.';
-  if(L.dirty[s.id])return'<b style="color:var(--bad)">⏳ Sending…</b> Keep the app open and online until this says Sent.';
+function sentNote(s){if(!syncOn())return'<b style="color:var(--bad)">'+IC('alert')+' Not sent.</b> This device isn’t connected. Sign out, then sign in again with your clock-in number.';
+  if(L.dirty[s.id])return'<b style="color:var(--bad)">'+IC('clock')+' Sending…</b> Keep the app open and online until this says Sent.';
   var vp=vidPending(s).length;
-  if(EV(s.type).ml&&!s.pdfu&&L.mine[s.id]&&vp)return'<b style="color:var(--bad)">⏳ Uploading videos: '+vp+' left.</b> Keep the app open. The report goes to the team with every photo and video when they finish.';
-  return'<b style="color:var(--ok)">✅ Sent to the team.</b>'}
+  if(EV(s.type).ml&&!s.pdfu&&L.mine[s.id]&&vp)return'<b style="color:var(--bad)">'+IC('clock')+' Uploading videos: '+vp+' left.</b> Keep the app open. The report goes to the team with every photo and video when they finish.';
+  return'<b style="color:var(--ok)">'+IC('check')+' Sent to the team.</b>'}
 function renderSubmit(){var shop=sh.type==='shop',done=!!sh.submitted;
   $('submit').hidden=!shop||done;subArmed=false;$('pdf1').textContent=(shop||done)?'Save PDF copy':'Submit';$('subcard').hidden=!shop&&!done;$('v_sheet').classList.toggle('locked',done);
   $('del').hidden=done;$('reset').hidden=done;['f_member','f_by','f_date','f_part','f_gen','f_txn','f_ph','f_inperson','f_vt'].forEach(function(k){$(k).disabled=done});
   if(!shop&&done)$('substate').innerHTML='<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> This sheet is final.<br>'+sentNote(sh);
   var tipsHtml=shop&&!done?'<details class="tips"><summary>Secret shopper tips</summary><ol class="guide">'+$('guidelist').innerHTML+'</ol></details>':'';
-  if(shop)$('substate').innerHTML=done&&sh.late?'<b style="color:var(--bad)">❌ Not accepted.</b> Secret shopper visits must be dated today and submitted the same day.':done?'<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> Thank you! This sheet is final.':'When you finish, tap <b>Submit to store</b> at the bottom. The sheet is then final.'+tipsHtml}
+  if(shop)$('substate').innerHTML=done&&sh.late?'<b style="color:var(--bad)">'+IC('x')+' Not accepted.</b> Secret shopper visits must be dated today and submitted the same day.':done?'<b style="color:var(--ok)">Submitted '+esc(new Date(sh.submitted).toLocaleString('en-US'))+'.</b> Thank you! This sheet is final.':'When you finish, tap <b>Submit to store</b> at the bottom. The sheet is then final.'+tipsHtml}
 var subArmed=false;
 $('submit').onclick=function(){var b=this;
   if(!answered(sh)){toast('Answer the items first.');return}

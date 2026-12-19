@@ -36,21 +36,21 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
   var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p></div>';
   var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
-  if(my.length)h+='<div class="card lnasgme"><b>📌 Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
+  if(my.length)h+='<div class="card lnasgme"><b>'+IC('pin')+' Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
   LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
-    h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">📘</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · '+H(evName(m))+'</small></span>'+
-      ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">📌 Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
-  if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">📊 Team progress and assign</button></div>';
+    h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">'+IC('book')+'</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · '+H(evName(m))+'</small></span>'+
+      ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">'+IC('pin')+' Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
+  if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">'+IC('chart')+' Team progress and assign</button></div>';
   box.innerHTML=h;
   box.querySelectorAll('.lnmod').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.m;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
   var t=$('ln_team');if(t)t.onclick=function(){LN.team=true;render();scrollTo(0,0)}}
 
 function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back" type="button" id="ln_back">‹ All modules</button>';
   h+='<div class="card"><h3>'+H(m.t)+'</h3><p class="small" style="margin:0 0 8px">'+H(m.intro)+'</p>'+(b&&b.pass?'<p class="lnpass">✓ You passed on '+fmt(b.at)+' ('+b.score+'/'+b.of+').</p>':'')+'</div>';
-  if(m.hasVid){h+='<div class="card"><h4 class="lnh">🎥 '+H(m.vidT)+'</h4><div id="ln_vbox">'+(LN.vurl[m.id]?'<video class="lnvid" controls playsinline preload="auto" src="'+LN.vurl[m.id]+'"></video>':'<div class="lnvload"><span>🎥</span><p class="small" id="ln_vmsg">Loading the video…</p><button class="primary" id="ln_vgo" hidden>▶ Load the video</button></div>')+'</div></div>'}
+  if(m.hasVid){h+='<div class="card"><h4 class="lnh">'+IC('video')+' '+H(m.vidT)+'</h4><div id="ln_vbox">'+(LN.vurl[m.id]?'<video class="lnvid" controls playsinline preload="auto" src="'+LN.vurl[m.id]+'"></video>':'<div class="lnvload"><span>'+IC('video')+'</span><p class="small" id="ln_vmsg">Loading the video…</p><button class="primary" id="ln_vgo" hidden>▶ Load the video</button></div>')+'</div></div>'}
   m.lessons.forEach(function(l,i){
     h+='<div class="card lnles"><h4 class="lnh"><span class="lnn">'+(i+1)+'</span>'+H(l.t)+'</h4>'+(m.ev?'<div class="lncodes">'+l.codes.map(function(c){return'<span>'+H(c)+'</span>'}).join('')+'</div>':'')+'<ul class="lnpts">'+l.pts.map(function(p){return'<li>'+p+'</li>'}).join('')+'</ul>'+
-      '<div class="lnlinks">'+l.links.map(function(k,j){var key=i+'_'+j;return(IOS?'<div class="lnpw"><a class="lnpwb ext" href="'+H(k.u)+'" target="_blank" rel="noopener">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</a></div>':'<div class="lnpw"><button type="button" class="lnpwb" data-pw="'+key+'" data-u="'+H(k.u)+'">'+(k.v?'🎬 Watch':'📄 Read')+': '+H(k.t)+'</button><div class="lnfr" id="lnfr_'+key+'" hidden></div></div>')}).join('')+'</div></div>'});
+      '<div class="lnlinks">'+l.links.map(function(k,j){var key=i+'_'+j;return(IOS?'<div class="lnpw"><a class="lnpwb ext" href="'+H(k.u)+'" target="_blank" rel="noopener">'+(k.v?IC('play')+' Watch':IC('doc')+' Read')+': '+H(k.t)+'</a></div>':'<div class="lnpw"><button type="button" class="lnpwb" data-pw="'+key+'" data-u="'+H(k.u)+'">'+(k.v?IC('play')+' Watch':IC('doc')+' Read')+': '+H(k.t)+'</button><div class="lnfr" id="lnfr_'+key+'" hidden></div></div>')}).join('')+'</div></div>'});
   h+='<div class="card" id="ln_quiz"><h3>Check: '+m.quiz.length+' questions</h3><p class="small" style="margin:0 0 8px">Get '+m.pass+' of '+m.quiz.length+' right to pass.</p>';
   m.quiz.forEach(function(q,i){var r=LN.res&&LN.res.right?LN.res.right[i]:null;
     h+='<fieldset class="lnq'+(r===true?' ok':r===false?' no':'')+'"><legend>'+(i+1)+'. '+H(q.q)+(r===true?' ✓':r===false?' ✗':'')+'</legend>'+perm(m,i,q.a.length).map(function(j){var a=q.a[j];return'<label><input type="radio" name="lnq'+i+'" value="'+j+'"'+(LN.ans[i]===j?' checked':'')+'> '+H(a)+'</label>'}).join('')+'</fieldset>'});
@@ -70,7 +70,7 @@ function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back"
     call({op:'done',m:m.id,ans:m.quiz.map(function(_,i){return LN.ans[i]})}).then(function(r){LN.sending=false;LN.res=r;
       LN.d.mine=[{m:m.id,score:r.score,of:r.of,pass:r.pass,at:Date.now(),name:(L.me&&L.me.name)||''}].concat(LN.d.mine||[]);
       if(LN.d.all)LN.d.all=[{m:m.id,uid:(L.me&&L.me.id)||'',name:(L.me&&L.me.name)||'',score:r.score,of:r.of,pass:r.pass,at:Date.now()}].concat(LN.d.all);
-      renderKeep(box,m);if(r.bonus)toast('🐮 +'+r.bonus+' Moo Bucks for passing!');var q=$('ln_quiz');if(q)q.scrollIntoView({block:'end'})},function(e){LN.sending=false;renderKeep(box,m);var x=$('ln_qmsg');if(x)x.textContent=e.message})}}
+      renderKeep(box,m);if(r.bonus)toast('+'+r.bonus+' Moo Bucks for passing!');var q=$('ln_quiz');if(q)q.scrollIntoView({block:'end'})},function(e){LN.sending=false;renderKeep(box,m);var x=$('ln_qmsg');if(x)x.textContent=e.message})}}
 function renderKeep(box,m){var y=window.scrollY;renderMod(box,m);window.scrollTo(0,y)}
 
 /* The store video loads by itself (when Learn opens) and is kept on the device after the first time. */
@@ -122,7 +122,7 @@ function picker(mid){var el=$('ln_pick_'+mid);if(!el)return;if(el.innerHTML){el.
 
 /* link on the IPOS evaluation sheet */
 function evLink(){var t=$('evtitle');if(!t||LV()<1)return;var s=window.sh,l=$('ln_evlink');
-  if(s&&EVN[s.type]){if(!l){l=document.createElement('button');l.type='button';l.id='ln_evlink';l.className='lnevl';t.parentNode.insertBefore(l,t.nextSibling)}var ty=s.type;l.textContent='📘 '+EVN[ty]+' training module';l.onclick=function(){window.lnOpen(ty)};l.hidden=false}else if(l)l.hidden=true}
+  if(s&&EVN[s.type]){if(!l){l=document.createElement('button');l.type='button';l.id='ln_evlink';l.className='lnevl';t.parentNode.insertBefore(l,t.nextSibling)}var ty=s.type;l.textContent=EVN[ty]+' training module';l.onclick=function(){window.lnOpen(ty)};l.hidden=false}else if(l)l.hidden=true}
 try{new MutationObserver(evLink).observe($('evtitle'),{childList:true,characterData:true,subtree:true})}catch(e){}
 
 var st=document.createElement('style');st.textContent=

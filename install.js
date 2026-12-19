@@ -101,11 +101,11 @@ function phone(os){
   var ios=os==='ios';
   var page='<div class="hd"><small>CHICK-FIL-A TIGERTOWN</small>Digital Operations<br>Portal</div><div class="cd"><b>SIGN IN</b><div class="in">Your clock-in number</div><div class="bt">Sign in</div></div><div class="ln" style="width:70%"></div><div class="ln" style="width:50%"></div>';
   var home='<div class="grid">'+Array(11).join('<div class="a"><i></i>&nbsp;</div>')+'<div class="a new"><img src="'+ICON+'" alt="">Portal</div></div>';
-  var h='<div class="ph"><div class="scr"><div class="sb"><span>9:41</span><span>▮▮▮ 🔋</span></div>'+(ios?'<div class="isl"></div>':'')+
+  var h='<div class="ph"><div class="scr"><div class="sb"><span>9:41</span><span>▮▮▮ '+IC('battery')+'</span></div>'+(ios?'<div class="isl"></div>':'')+
     '<div class="L pg on" data-l="pg"'+(ios?'':' style="top:64px"')+'>'+page+'</div>';
   if(ios){
-    h+='<div class="L ibar on" data-l="bar"><span>‹</span><span class="u">🔒 cfa-tigertown.github.io</span><span class="dots">···</span></div>'+
-      '<div class="L menu imenu" data-l="menu"><div class="hi">Share <span>⇪</span></div><div>Add to Bookmarks <span>📖</span></div><div>Add to Favorites <span>☆</span></div><div>Find on Page <span>🔍</span></div></div>'+
+    h+='<div class="L ibar on" data-l="bar"><span>‹</span><span class="u">'+IC('lock')+' cfa-tigertown.github.io</span><span class="dots">···</span></div>'+
+      '<div class="L menu imenu" data-l="menu"><div class="hi">Share <span>⇪</span></div><div>Add to Bookmarks <span>'+IC('book')+'</span></div><div>Add to Favorites <span>☆</span></div><div>Find on Page <span>'+IC('zoom')+'</span></div></div>'+
       '<div class="L dim" data-l="dim"></div>'+
       '<div class="L sheet" data-l="sheet"><div class="tt"><img src="'+ICON+'" alt=""><div><b>Digital Operations Portal</b><br>cfa-tigertown.github.io</div></div>'+
         '<div class="apps"><i style="background:#34c759"></i><i style="background:#0a84ff"></i><i style="background:#ffcc00"></i><i style="background:#ff375f"></i><i style="background:#8e8e93"></i></div>'+
@@ -114,7 +114,7 @@ function phone(os){
         '<div class="row"><img src="'+ICON+'" alt=""><div><b>Portal</b><br><span style="color:#888">cfa-tigertown.github.io</span></div></div>'+
         '<div class="row"><span>Open as Web App</span><span class="tg"></span></div><p style="color:#777;margin:6px 4px">An icon will be added to your Home Screen.</p></div>';
   }else{
-    h+='<div class="L abar on" data-l="bar"><span>⌂</span><span class="u">🔒 cfa-tigertown.github.io</span><span class="dots">⋮</span></div>'+
+    h+='<div class="L abar on" data-l="bar"><span>⌂</span><span class="u">'+IC('lock')+' cfa-tigertown.github.io</span><span class="dots">⋮</span></div>'+
       '<div class="L menu amenu" data-l="menu"><div>New tab</div><div>History</div><div>Downloads</div><div>Bookmarks</div><div>Share…</div><div class="hi">Add to Home screen</div><div>Desktop site</div></div>'+
       '<div class="L dim" data-l="dim"></div>'+
       '<div class="L dlg" data-l="dlg"><h4>Install app</h4><div class="ap"><img src="'+ICON+'" alt=""><div><b>Digital Operations Portal</b><br><span style="color:#777">cfa-tigertown.github.io</span></div></div><div class="bb"><span>Cancel</span><span class="ins">Install</span></div></div>';
@@ -158,14 +158,14 @@ function setOS(os){clear();G.os=os;G.i=0;$('igph').innerHTML=phone(os);
   $('ignote').innerHTML=os==='ios'?'Use <b>Safari</b>. On older iPhones the Share button (⇪) is in the bottom bar: tap it, then <b>Add to Home Screen</b>.':'Use <b>Chrome</b>. If you see an <b>Install</b> banner at the bottom, you can tap that instead.';
   setTimeout(draw,60)}
 function open(card){if($('ig'))return;var d=document.createElement('div');d.id='ig';var inl=!!(card&&card.nodeType===1);if(inl)d.className='inl';
-  d.innerHTML='<div class="igbox" role="dialog" aria-label="Put the portal on your device"><div class="ighead"><b>📲 Put the portal on your device</b><button class="igx" aria-label="Close">✕</button></div>'+
+  d.innerHTML='<div class="igbox" role="dialog" aria-label="Put the portal on your device"><div class="ighead"><b>Put the portal on your device</b><button class="igx" aria-label="Close">✕</button></div>'+
     '<div class="igtabs"><button data-os="ios">iPhone / iPad</button><button data-os="android">Android</button></div>'+
     '<div class="igstage" id="igph"></div><div class="igcap" id="igcap"></div><div class="igdots" id="igdots"></div>'+
-    '<div class="igctl"><button id="igprev" aria-label="Back">◀</button><button id="igplay">⏸ Pause</button><button id="ignext" aria-label="Next">▶</button></div><p class="ignote" id="ignote"></p></div>';
+    '<div class="igctl"><button id="igprev" aria-label="Back">◀</button><button id="igplay">Pause</button><button id="ignext" aria-label="Next">▶</button></div><p class="ignote" id="ignote"></p></div>';
   if(inl)card.parentNode.insertBefore(d,card.nextSibling);else document.body.appendChild(d);G.play=true;
   if(!inl)d.addEventListener('click',function(e){if(e.target===d)close()});d.querySelector('.igx').onclick=close;
   d.querySelectorAll('.igtabs button').forEach(function(b){b.onclick=function(){setOS(b.dataset.os)}});
-  $('igplay').onclick=function(){G.play=!G.play;this.textContent=G.play?'⏸ Pause':'▶ Play';clear();draw()};
+  $('igplay').onclick=function(){G.play=!G.play;this.textContent=G.play?'Pause':'Play';clear();draw()};
   $('igprev').onclick=function(){clear();G.i=(G.i-1+STEPS[G.os].length)%STEPS[G.os].length;draw()};
   $('ignext').onclick=function(){clear();G.i=(G.i+1)%STEPS[G.os].length;draw()};
   setOS(isAndroid()?'android':'ios')}
@@ -175,6 +175,6 @@ var st=document.createElement('style');st.textContent=CSS;document.head.appendCh
 /* the button on the sign-in card (hidden when already running as the installed app) */
 function addBtn(){var card=document.querySelector('#v_login .logincard');if(!card||$('ig'))return;
   var inApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-  open(card);var h=document.querySelector('#ig .ighead b');if(h)h.textContent=inApp?'📲 How to add this app to a device':'📲 Put the portal on your device like an app'}
+  open(card);var h=document.querySelector('#ig .ighead b');if(h)h.textContent=inApp?'How to add this app to a device':'Put the portal on your device like an app'}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addBtn);else addBtn();
 })();

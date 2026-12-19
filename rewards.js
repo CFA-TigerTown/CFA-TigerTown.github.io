@@ -4,7 +4,7 @@
    Directors and admin (lvl 3+): store items and who delivers rewards. Balances live on the server. */
 (function(){
 var MB={d:null,busy:false,err:'',view:'home',sure:'',hist:{who:'',from:'',to:'',item:''},send:{uid:'',amt:0,q:''},gift:{uid:'',item:'',q:''},edit:null};
-var COIN='<span class="mbc" aria-hidden="true">🐮</span>';
+var COIN='<span class="mbc" aria-hidden="true">'+IC('coin')+'</span>';
 function H(s){return esc(s)}
 function call(t){return api('POST',{rw:t}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)==='no_access'?'Sign in to use Moo Bucks.':((r&&r.error)||'Something went wrong.'));return r})}
 function load(quiet){if(MB.busy)return;MB.busy=true;MB.err='';if(!quiet)render();call({op:'get'}).then(function(r){MB.busy=false;MB.d=r;render();badge()},function(e){MB.busy=false;MB.err=e.message;render()})}
@@ -13,7 +13,7 @@ function ymd(t){var d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()
 function ini(n){return String(n||'?').trim().split(/\s+/).map(function(w){return w.charAt(0)}).slice(0,2).join('').toUpperCase()}
 function av(n){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;var c=['#e2513c','#2f7fbf','#1f7a4d','#c8102e','#7a4fb5','#d88a00','#16838c'][h%7];return'<span class="mbav" style="background:'+c+'">'+H(ini(n))+'</span>'}
 function lead(){return MB.d&&MB.d.lead}
-function img(it){return it&&it.img?'<img src="'+H(it.img)+'" alt="">':'<span class="mbnoimg">🎁</span>'}
+function img(it){return it&&it.img?'<img src="'+H(it.img)+'" alt="">':'<span class="mbnoimg">'+IC('gift')+'</span>'}
 function itemById(id){return (MB.d.cat||[]).filter(function(c){return c.id===id})[0]}
 function sure(key,btn,label){if(MB.sure!==key){MB.sure=key;btn.textContent=label||'Tap again to confirm';btn.classList.add('sure');setTimeout(function(){if(MB.sure===key){MB.sure='';render()}},3500);return false}MB.sure='';return true}
 function badge(){var t=$('t_mb');if(!t)return;var L=lead(),n=L?L.red.filter(function(r){return r.status==='pending'}).length:0;t.innerHTML='Moo Bucks'+(n?' <span class="mbbadge">'+n+'</span>':'')}
@@ -31,7 +31,7 @@ function render(){var box=$('v_mb');if(!box||box.hidden)return;
 function home(box){var d=MB.d,me=d.me,L=lead(),h='';
   h+='<div class="card mbbal"><div class="mbbig">'+COIN+'<b>'+me.bal+'</b></div><div>Moo Bucks</div><p class="small">Earn them when a leader recognizes you'+(d.learnBonus?' and when you pass a Learn module (+'+d.learnBonus+')':'')+'. Spend them in the store.</p></div>';
   if(L){var pend=L.red.filter(function(r){return r.status==='pending'}).length;
-    h+='<div class="mbacts"><button data-go="send"><span>⭐</span>Recognize</button><button data-go="rewards"><span>🎁</span>Rewards'+(pend?' <i class="mbbadge">'+pend+'</i>':'')+'</button><button data-go="hist"><span>🕘</span>History</button>'+(L.lvl>=3?'<button data-go="settings"><span>⚙️</span>Store settings</button>':'')+'</div>'}
+    h+='<div class="mbacts"><button data-go="send"><span>'+IC('star')+'</span>Recognize</button><button data-go="rewards"><span>'+IC('gift')+'</span>Rewards'+(pend?' <i class="mbbadge">'+pend+'</i>':'')+'</button><button data-go="hist"><span>'+IC('history')+'</span>History</button>'+(L.lvl>=3?'<button data-go="settings"><span>'+IC('settings')+'</span>Store settings</button>':'')+'</div>'}
   h+='<div class="card"><h3>Reward store</h3>'+(d.cat.length?'<div class="mbgrid">'+d.cat.map(function(c){var can=me.bal>=c.cost;return'<div class="mbitem">'+img(c)+'<b>'+H(c.name)+'</b><span class="mbcost">'+c.cost+' '+COIN+'</span><button class="'+(can?'primary':'')+'" data-buy="'+H(c.id)+'"'+(can?'':' disabled')+'>'+(can?'Redeem':'Need '+(c.cost-me.bal)+' more')+'</button></div>'}).join('')+'</div>':'<p class="empty">The store is empty.</p>')+'</div>';
   var mr=me.red||[];if(mr.length)h+='<div class="card"><h3>My rewards</h3>'+mr.map(function(r){return'<div class="mbrow"><div><b>'+H(r.item)+'</b><small>'+fmt(r.at)+(r.gift?' · gift from '+H(r.by||'a leader'):'')+'</small></div>'+st(r)+'</div>'}).join('')+'</div>';
   var tx=(me.tx||[]).filter(function(x){return x.amt>0});
@@ -47,7 +47,7 @@ function picker(id,sel,q){var P=(lead().people||[]).filter(function(p){return p.
   return'<input type="search" id="'+id+'_q" placeholder="Find a team member" value="'+H(q||'')+'"><div class="mbpick">'+P.slice(0,60).map(function(p){return'<button type="button" class="mbper'+(p.id===sel?' on':'')+'" data-pick="'+H(p.id)+'">'+av(p.name)+'<span>'+H(p.name)+'</span><small>'+p.bal+' '+COIN+'</small></button>'}).join('')+(P.length?'':'<p class="empty">No match.</p>')+'</div>'}
 
 /* ---- send recognition ---- */
-function send(box){var S=MB.send,h=back()+'<div class="card"><h3>⭐ Recognition</h3><label class="mblbl">Team member <i>*</i></label>'+picker('mbs',S.uid,S.q)+
+function send(box){var S=MB.send,h=back()+'<div class="card"><h3>Recognition</h3><label class="mblbl">Team member <i>*</i></label>'+picker('mbs',S.uid,S.q)+
   '<label class="mblbl">How many Moo Bucks? <i>*</i></label><div class="mbamts">'+MB.d.amounts.map(function(a){return'<button type="button" data-amt="'+a+'" class="'+(S.amt===a?'on':'')+'">'+a+' '+COIN+'</button>'}).join('')+'</div>'+
   '<label class="mblbl">Share an encouraging note <i>*</i><textarea id="mbs_note" rows="4" maxlength="500" placeholder="What did they do great?">'+H(S.note||'')+'</textarea></label>'+
   '<div class="actions"><button class="primary" id="mbs_go">Send</button></div><p class="small" id="mbs_msg" style="color:var(--bad)"></p></div>';
@@ -63,14 +63,14 @@ function send(box){var S=MB.send,h=back()+'<div class="card"><h3>⭐ Recognition
 /* ---- rewards: pending delivery ---- */
 function rewards(box){var L=lead(),P=L.red.filter(function(r){return r.status==='pending'}),h=back();
   var rs=(L.resp||[]).map(function(id){return(L.people.filter(function(p){return p.id===id})[0]||{}).name}).filter(Boolean);
-  h+='<div class="card"><div class="mbpend">🎁 Pending delivery <b>'+P.length+'</b></div>'+(rs.length?'<p class="small">Responsible: '+H(rs.join(', '))+'</p>':'')+'<div class="actions"><button data-go="gift">＋ Gift reward</button><button data-go="hist">🕘 History</button></div></div>';
-  h+='<div class="card">'+(P.length?P.map(function(r){var it=itemById(r.itemId);return'<div class="mbred"><div class="mbredimg">'+img(it)+'</div><div class="mbredm"><b>'+H(r.item)+'</b><span>'+av(r.name)+H(r.name)+'</span><small>'+fmt(r.at)+(r.gift?' · gift from '+H(r.by||''):' · '+r.cost+' Moo Bucks')+'</small></div><div class="mbredb"><button class="primary" data-del="'+H(r.id)+'">Delivered</button><button data-can="'+H(r.id)+'">Cancel</button></div></div>'}).join(''):'<p class="empty">Nothing waiting. 🎉</p>')+'</div>';
+  h+='<div class="card"><div class="mbpend">'+IC('gift')+' Pending delivery <b>'+P.length+'</b></div>'+(rs.length?'<p class="small">Responsible: '+H(rs.join(', '))+'</p>':'')+'<div class="actions"><button data-go="gift">＋ Gift reward</button><button data-go="hist">'+IC('history')+' History</button></div></div>';
+  h+='<div class="card">'+(P.length?P.map(function(r){var it=itemById(r.itemId);return'<div class="mbred"><div class="mbredimg">'+img(it)+'</div><div class="mbredm"><b>'+H(r.item)+'</b><span>'+av(r.name)+H(r.name)+'</span><small>'+fmt(r.at)+(r.gift?' · gift from '+H(r.by||''):' · '+r.cost+' Moo Bucks')+'</small></div><div class="mbredb"><button class="primary" data-del="'+H(r.id)+'">Delivered</button><button data-can="'+H(r.id)+'">Cancel</button></div></div>'}).join(''):'<p class="empty">Nothing waiting.</p>')+'</div>';
   box.innerHTML=h;bindBack();box.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.dataset.go)}});
   box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){if(!sure('d'+b.dataset.del,b,'Tap again'))return;b.disabled=true;call({op:'deliver',id:b.dataset.del}).then(function(){toast('Marked delivered.');load(true)},function(e){toast(e.message)})}});
   box.querySelectorAll('[data-can]').forEach(function(b){b.onclick=function(){if(!sure('c'+b.dataset.can,b,'Cancel + refund?'))return;b.disabled=true;call({op:'cancel',id:b.dataset.can}).then(function(){toast('Cancelled. Moo Bucks refunded.');load(true)},function(e){toast(e.message)})}})}
 
 /* ---- gift ---- */
-function gift(box){var G=MB.gift,h=back()+'<div class="card"><h3>🎁 Gift reward</h3><p class="small">Free for the team member. It goes on the pending delivery list.</p><label class="mblbl">Recipient <i>*</i></label>'+picker('mbg',G.uid,G.q)+
+function gift(box){var G=MB.gift,h=back()+'<div class="card"><h3>Gift reward</h3><p class="small">Free for the team member. It goes on the pending delivery list.</p><label class="mblbl">Recipient <i>*</i></label>'+picker('mbg',G.uid,G.q)+
   '<label class="mblbl">Reward <i>*</i><select id="mbg_item"><option value="">Select reward</option>'+MB.d.cat.map(function(c){return'<option value="'+H(c.id)+'"'+(c.id===G.item?' selected':'')+'>'+H(c.name)+' ('+c.cost+')</option>'}).join('')+'</select></label>'+
   '<div class="actions"><button class="primary" id="mbg_go">Gift reward</button></div><p class="small" id="mbg_msg" style="color:var(--bad)"></p></div>';
   box.innerHTML=h;bindBack();

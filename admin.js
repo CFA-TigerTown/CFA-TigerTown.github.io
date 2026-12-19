@@ -34,6 +34,7 @@ function render(){var box=$('v_ad');if(!box||box.hidden)return;
   var h='<div class="trhead"><h2 style="margin:0">Admin</h2><p class="small" style="margin:2px 0 0">Who can sign in, and what they can see.</p></div>';
   if(A.err)h+='<div class="card trerr">'+H(A.err)+' <button id="ad_retry">Try again</button></div>';
   if(A.msg)h+='<div class="card" style="border-left:6px solid var(--ok)">'+H(A.msg)+'</div>';
+  h+='<div id="ad_brk"></div>';
   if(A.locked)h+='<div class="card trwarn"><b>Sign-in is paused.</b> Too many wrong clock-in numbers in 15 minutes. <button id="ad_unlock">Clear the pause now</button></div>';
   h+='<div class="kpis trk"><div class="kpi"><div class="v">'+act.length+'</div><div class="l">People with access</div></div><div class="kpi"><div class="v">'+on+'</div><div class="l">Signed in now</div></div><div class="kpi"><div class="v">'+(by[2]+by[3]+by[4])+'</div><div class="l">Leaders</div></div></div>';
   h+='<div class="card"><div class="actions"><button class="primary" id="ad_add">+ Add person</button><button id="ad_imp">Load clock-in report</button><button id="ad_log">Sign-in activity</button><button id="ad_all" class="'+(A.arm==='all'?'danger':'')+'">'+(A.arm==='all'?'Tap again: sign everyone out':'Sign everyone out')+'</button></div>'+
@@ -48,7 +49,7 @@ function render(){var box=$('v_ad');if(!box||box.hidden)return;
   if(!A.users)h+='<p class="small">'+(A.busy?'Loading…':'')+'</p>';
   else{var q=A.q.toLowerCase(),list=U.filter(function(u){return(!q||(u.name+' '+u.nick).toLowerCase().indexOf(q)>=0)&&(A.lvl===''||(A.lvl==='off'?!u.active:(u.active&&String(u.lvl)===A.lvl)))}).sort(function(a,b){return b.lvl-a.lvl||a.name.localeCompare(b.name)});
     h+='<p class="small" style="margin:8px 0 0">'+list.length+' shown</p><div>'+list.map(row).join('')+'</div>'}
-  h+='</div>';box.innerHTML=h;wire(box)}
+  h+='</div>';box.innerHTML=h;wire(box);if(window.suRulesCard)suRulesCard($('ad_brk'))}
 function row(u){var me=L.me&&u.id===L.me.id,ed=A.edit===u.id,s=A.sess[u.id]||0;
   return'<div class="adrow'+(u.active?'':' adoff')+'"><div class="adname"><b>'+H(u.name)+'</b>'+(u.nick?' <span class="small">('+H(u.nick)+')</span>':'')+(me?' <span class="adlvl">you</span>':'')+
     '<small>'+H(u.group||'—')+' · last sign-in '+H(ago(u.last))+(s?' · signed in on '+s+' device'+(s>1?'s':''):'')+(u.active?'':' · <b>access off</b>')+'</small></div>'+
