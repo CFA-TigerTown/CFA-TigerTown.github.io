@@ -146,15 +146,20 @@ function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup ti
 function budOf(su,k){var e=su.brk&&su.brk[k];if(e&&e.bud)return e.bud;var o=null;Object.keys(su.brk||{}).forEach(function(j){if(su.brk[j]&&su.brk[j].bud===k)o=j});return o}
 function spots(su,k){var o=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k&&!x.bz)o.push({p:p,x:x})})});return o}
 /* buddy swap fills the real spots: A on IPOS 10–11 and B on FC runner 10–11 adds B IPOS 11–12, A FC runner 11–12, A IPOS 12–1 ... (edit mode, redone on each change) */
-function syncBuddies(su){su.pos.forEach(function(p){p.people=p.people.filter(function(x){return!x.bz})});var seen={};
-  su.pos.forEach(function(p0){p0.people.forEach(function(x0){var k=x0.k,b=budOf(su,k);if(!b||b===k)return;var key=[k,b].sort().join('|');if(seen[key])return;seen[key]=1;
+function syncBuddies(su){su.bzSig=su.bzSig||{};var live={},seen={},drop=function(key){su.pos.forEach(function(p){p.people=p.people.filter(function(x){return x.bz!==key})})};
+  su.pos.forEach(function(p0){p0.people.forEach(function(x0){if(x0.bz)return;var k=x0.k,b=budOf(su,k);if(!b||b===k)return;var key=[k,b].sort().join('|');if(seen[key])return;seen[key]=1;
     var a=spots(su,k),bb=spots(su,b);if(a.length!==1||bb.length!==1||a[0].p.name===bb[0].p.name)return;
     var tx=a[0].x.from&&a[0].x.to?a[0].x:(bb[0].x.from&&bb[0].x.to?bb[0].x:null);if(!tx)return;
     [a[0].x,bb[0].x].forEach(function(y){if(!y.from||!y.to){y.from=tx.from;y.to=tx.to}});
     var bs=t2m(tx.from),be=t2m(tx.to);if(be<=bs)be+=1440;var len=be-bs;if(len<15)return;var z=t2m(su.to),a0=t2m(su.from);if(z<=a0)z+=1440;
     var sa=dayShifts(su,k),sb=dayShifts(su,b),to=z;if(sa.length)to=Math.min(to,sa[sa.length-1].e);if(sb.length)to=Math.min(to,sb[sb.length-1].e);
-    var nA=a[0].x.n,nB=bb[0].x.n;for(var t=be,i=1;t<to&&i<24;t+=len,i++){var f=m2t(t),e=m2t(Math.min(t+len,to)),sw=i%2===1;
-      a[0].p.people.push({k:sw?b:k,n:sw?nB:nA,from:f,to:e,bz:key});bb[0].p.people.push({k:sw?k:b,n:sw?nA:nB,from:f,to:e,bz:key})}})})}
+    live[key]=1;var sig=[a[0].p.id,a[0].x.from,a[0].x.to,bb[0].p.id,bb[0].x.from,bb[0].x.to,to].join(',');
+    if(su.bzSig[key]===sig)return;/* defaults already made: keep any edits */
+    drop(key);su.bzSig[key]=sig;var nA=a[0].x.n,nB=bb[0].x.n;
+    for(var t=be,i=1;t<to&&i<24;t+=len,i++){var f=m2t(t),e=m2t(Math.min(t+len,to)),sw=i%2===1;
+      a[0].p.people.push({k:sw?b:k,n:sw?nB:nA,from:f,to:e,bz:key});bb[0].p.people.push({k:sw?k:b,n:sw?nA:nB,from:f,to:e,bz:key})}})});
+  Object.keys(su.bzSig).forEach(function(key){if(!live[key]){drop(key);delete su.bzSig[key]}});
+  su.pos.forEach(function(p){p.people=p.people.filter(function(x){return!x.bz||live[x.bz]})})}
 function altInfo(su,k){var b=budOf(su,k);if(!b||b===k||!S.db)return null;var pa=spots(su,k),pb=spots(su,b);if(pa.length!==1||pb.length!==1||pa[0].p.name===pb[0].p.name)return null;
   var sa=dayShifts(su,k),sb=dayShifts(su,b);
   var tA=pa[0].x.from&&pa[0].x.to?pa[0].x:(pb[0].x.from&&pb[0].x.to?pb[0].x:null);if(!tA)return null;
