@@ -59,9 +59,9 @@ function skillFor(name){var P0=(S.db&&S.db.positions)||[],ck=P0.join('|');if(SKC
 function rating(k,posName){var sk=skillFor(posName);if(!sk||!S.db)return null;var p=S.db.people.filter(function(x){return x.id===k})[0];if(!p||!p.s||p.s[sk]===undefined)return null;return Number(p.s[sk])||0}
 /* Side rules (Levi, Dec 18 2026). Same as trSide_ on the server, so schedules synced before the rule also follow it.
    Always BOH: [first name, start of last name]. Job with BOH = BOH; job with FOH, Leadership or Leader = FOH. */
-var ALWAYS_BOH=[['jatavious','jones'],['seashell','san'],['aydan','a'],['ethan','jones']];
+var ALWAYS_BOH=[['jatavious','jones'],['seashell',''],['aydan','a'],['ethan','jones']];
 function sideOf(x){var w=NK(x.n).split(' '),f=w[0],l=w[w.length-1];
-  if(w.length>1&&ALWAYS_BOH.some(function(r){return f===r[0]&&l.indexOf(r[1])===0}))return'boh';
+  if(ALWAYS_BOH.some(function(r){return f===r[0]&&(r[1]===''||(w.length>1&&l.indexOf(r[1])===0))}))return'boh';
   var job=String(x.j||'').split(' (')[0];if(/BOH/i.test(job))return'boh';if(/FOH|leadership|leader/i.test(job))return'foh';return x.sd==='boh'?'boh':'foh'}
 function shifts(date){return ((S.db&&S.db.sched&&S.db.sched[date])||[]).map(function(x){var sd=sideOf(x);return sd!==x.sd?Object.assign({},x,{sd:sd}):x})}
 /* pool for a setup: scheduled people on that side (overlapping the time frame unless "show all"), plus people added by hand */
