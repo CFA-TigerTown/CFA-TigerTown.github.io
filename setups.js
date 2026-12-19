@@ -202,6 +202,10 @@ function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=
     if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
     h+='</div>'
   return h}
+/* ---- HotSchedules sync instructions, shown on the Admin tab (Dec 19 2026) ---- */
+window.suSyncCard=function(el){if(!el)return;el.innerHTML=syncCard();
+var bc=$('su_bmcopy');if(bc)bc.onclick=function(){var t=bookmarklet();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Now edit your bookmark and paste it as the address.')},function(){window.prompt('Copy this bookmark code:',t)})};
+  var bm=$('su_bm');if(bm)bm.onclick=function(e){e.preventDefault();toast('Drag this button to your bookmarks bar. Then use it on the HotSchedules Scheduling page.')}};
 /* ---- break rules summary, shown on the Admin tab (Dec 19 2026) ---- */
 function rlHome(){if(S.rlFrom!=='admin')return false;S.rlFrom=null;location.hash='admin';return true}
 window.suRulesCard=function(el){if(!el)return;
@@ -290,7 +294,6 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){return'<div class="surow"><div class="trrow" style="cursor:default"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></div>'+
       '<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
-  if(window.LV&&LV()>=3)h+=syncCard();
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('su_retry',function(){load()});
@@ -305,8 +308,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
     S.arm='';b.disabled=true;call({op:'sutpldel',id:id}).then(function(){toast('Template deleted.');render()},function(e){toast(e.message);render()})}});
   box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){var id=b.dataset.del;if(S.arm!=='del'+id){S.arm='del'+id;render();setTimeout(function(){if(S.arm==='del'+id){S.arm='';render()}},4000);return}
     S.arm='';b.disabled=true;call({op:'setupdel',id:id}).then(function(){toast('Setup deleted.');render()},function(e){toast(e.message);render()})}});
-  var bc=$('su_bmcopy');if(bc)bc.onclick=function(){var t=bookmarklet();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Now edit your bookmark and paste it as the address.')},function(){window.prompt('Copy this bookmark code:',t)})};
-  var bm=$('su_bm');if(bm)bm.onclick=function(e){e.preventDefault();toast('Drag this button to your bookmarks bar. Then use it on the HotSchedules Scheduling page.')}}
+}
 
 function syncCard(){return'<div class="card"><h3>Sync from HotSchedules</h3>'+
   '<p class="small" style="margin:6px 0 4px"><b>On a computer</b> (one time): drag this button to your bookmarks bar: <a id="su_bm" class="btnlink" href="'+H(bookmarklet())+'">Sync to Portal</a></p>'+

@@ -124,6 +124,7 @@ tr.det ul{margin:4px 0 0;padding-left:18px}
 .locked .opts button,.locked textarea,.locked input,.locked select{pointer-events:none;opacity:.7}
 .evtitle{font-size:20px;font-weight:700;margin:2px 4px 10px}
 
+.ssvid{margin:4px 0 14px}.ssvid video{display:block;width:100%;aspect-ratio:720/478;border-radius:14px;background:#000}.ssvid figcaption{margin-top:6px}
 /* Secret Shopper look: Chick-fil-A colors. Only when body has class "shop". */
 body.shop{--bg:#f8f4ee;--card:#fff;--text:#2a1d18;--muted:#6b5d55;--line:#eadfd3;--accent:#c8102e;--accentfg:#fff;--bad:#b3203a;--badbg:#fbe6ea;--ok:#1f7a4d;--okbg:#e2f3e8;--barbg:#efe6dc}
 @media not all{ /* dark mode off: always light (Levi, Dec 18 2026) */body.shop{--bg:#17110f;--card:#231a17;--text:#f3ebe5;--muted:#b3a59c;--line:#3a2d28;--accent:#ff6f80;--accentfg:#2a0910;--badbg:#45202a;--okbg:#17382a;--barbg:#3a2d28}}
@@ -503,6 +504,7 @@ label.sucolpos{flex-direction:row;align-items:center;justify-content:space-betwe
 </div>
 <div class="card" id="guidecard" hidden>
   <h3>Before you start: how to be a great secret shopper</h3>
+  <figure class="ssvid"><video controls playsinline preload="metadata" poster="media/shopper-message.jpg" src="media/shopper-message.mp4" aria-label="A message from the TigerTown team: what to look for"></video><figcaption class="small">A short message from our team about what to look for (about 2 minutes). Optional: you can start without watching.</figcaption></figure>
   <ol class="guide" id="guidelist"><li><b>Know what to look for.</b> Tap the button below and read the questions <i>before</i> you order. Your answers save on this phone, so you can fill them in after your visit.</li><li><b>Order in person in the drive-thru only.</b> Order with an outside order taker in the drive-thru. Do not order in the Chick-fil-A app, and do not order inside for dine-in or carry-out.</li><li><b>Act like a normal guest.</b> Do not tell the team that you are a secret shopper.</li><li><b>Get the name.</b> Read the name tag of the team member who takes your order. You need it to submit.</li><li><b>Scan your app with your order taker.</b> Scan your Chick-fil-A One app when they ask, or before you pay, so we know where to send your reward.</li><li><b>Keep your receipt.</b> You will enter the transaction number from it.</li><li><b>Fill it out as soon as you can.</b> Best: start while you wait in line. Your receipt with the transaction number comes with your order. Add a note for anything that was missed.</li><li><b>Submit when you are done.</b> Tap <b>Submit to store</b> 2 times. After that, the evaluation can’t be changed.</li></ol>
   <div class="row"><button class="primary" id="guide_go">I’m ready. Start my evaluation</button><button id="guide_cancel">Not now</button></div>
 </div>
