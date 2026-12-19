@@ -361,11 +361,16 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
       return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
-    (TL.length?'<div class="trlist">'+TL.map(function(t){return'<div class="surow"><div class="trrow" style="cursor:default"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></div>'+
-      (t.built?'<div class="suacts"><span class="small">Built in</span></div></div>':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div></div>')}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
+    (TL.length?'<div class="trlist">'+TL.map(function(t){var on=S.tuse===t.id;return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-tuse="'+H(t.id)+'" aria-expanded="'+on+'"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></button>'+
+      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label><button class="primary" id="tu_go">Create setup</button></div>':'')+
+      (t.built?'':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div>')+'</div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('su_retry',function(){load()});
+  box.querySelectorAll('[data-tuse]').forEach(function(b){b.onclick=function(){S.tuse=S.tuse===b.dataset.tuse?null:b.dataset.tuse;render()}});
+  on('tu_go',function(){var d=$('tu_date').value,tp=tpls().filter(function(t){return t.id===S.tuse})[0];if(!tp)return;if(!d){toast('Pick the day.');return}
+    if(!tp.from||!tp.to){toast('This template has no time frame. Use + New setup and pick the times.');return}
+    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
   $('su_date').onchange=function(){S.date=this.value||today();S.msg='';render()};
   on('su_prev',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);S.date=ymd(d);S.msg='';render()});
   on('su_next',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]+1);S.date=ymd(d);S.msg='';render()});
