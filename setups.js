@@ -111,7 +111,7 @@ function bState(su,x){if(x.st==='done')return'done';if(x.st==='on')return(x.t0+x
 function mmss(ms){var neg=ms<0,s=Math.floor(Math.abs(ms)/1000);return(neg?'+':'')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function cdTxt(x){return mmss(x.t0+x.min*60000-Date.now())}
 function bPill(su,k){var e=plan(su,k);if(!e||!e.b.length)return'';var x=e.b.filter(function(y){return y.st!=='done'})[0];if(!x)return'<span class="bpill done">'+IC('cup')+' ✓</span>';
-  var st=bState(su,x);return'<span class="bpill '+st+'">'+IC('cup')+' '+(st==='on'||st==='over'?'<span data-cd="'+x.t0+'.'+x.min+'">'+cdTxt(x)+'</span>':st==='need'?'needs time':H(tl(x.at)))+'</span>'}
+  var st=bState(su,x);return'<span class="bpill '+st+'">'+IC('cup')+' '+(st==='on'||st==='over'?'<span data-cd="'+x.t0+'.'+x.min+'">'+cdTxt(x)+'</span>':st==='need'?'needs break':H(tl(x.at)))+'</span>'}
 function onSetup(su){return pool(su).filter(function(p){return p.sh.length||placed(su,p.k)})}
 function brkList(su){var out=[];onSetup(su).forEach(function(p){var e=plan(su,p.k);if(e&&e.b.length)out.push({p:p,e:e})});
   Object.keys(su.brk||{}).forEach(function(k){if(!out.some(function(o){return o.p.k===k})&&su.brk[k].b&&su.brk[k].b.length)out.push({p:{k:k,n:su.brk[k].n||nameOf(su,k),sh:dayShifts(su,k)},e:su.brk[k]})});
