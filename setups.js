@@ -133,20 +133,33 @@ function stdFoh(){var o=[];STD_FOH.forEach(function(r){for(var i=0;i<r[1];i++)o.
 function blank(date,side,part,from,to){var key=side==='foh'?'foh':(part==='Breakfast'?'bohB':'bohL');
   return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:side==='foh'?stdFoh():T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',req:false,people:[]}}),extra:[],add:[],notes:''}}
 /* ---- setup templates (db.sutpl): positions with times, time frame and notes; no people ---- */
-function tpls(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
+/* built-in templates (Dec 19 2026): always offered, can't be deleted */
+function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o.push({name:r[0],from:'',to:'',req:r[2]>i,opt:r[2]<0})});return o}
+var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:00',rows:STD_FOH},{id:'b:foh-mid',side:'foh',name:'FOH 10a–2p',from:'10:00',to:'14:00',rows:STD_FOH},{id:'b:foh-pm',side:'foh',name:'FOH 2p–11p',from:'14:00',to:'23:00',rows:STD_FOH},
+  {id:'b:boh-am',side:'boh',part:'Breakfast',name:'BOH 5a–2p',from:'05:00',to:'14:00',rows:[['Specials',1,0],['Regulars/Wrapping',1,0],['Biscuits/Buns',1,0],['Drive Thru Fries',1,0],['Nuggets/Minis',1,0],['Sides/Bowls & Burritos',1,0],['Front Counter Fries',1,0],['ERQA & Safe Daily Critical',1,0],['Machines',1,0],['Filets',1,0],['Nuggets',1,0],['Prep',1,0],['Dishes & Eggs',1,0]]},
+  {id:'b:boh-pm',side:'boh',part:'After 10:30',name:'BOH 2p–11p',from:'14:00',to:'23:00',rows:[['Screens',1,0],['Boards',1,0],['Buns',1,0],['Fries 1',1,0],['Nuggets 1',1,0],['Nuggets 2',1,0],['Breader 1',1,0],['Breader 2',1,0],['Machines',1,0],['Prep',1,0],['Dishes',1,0],['Float',1,0],['ERQA & Safe Daily Critical',1,0]]}];
+function builtins(side){return BUILTIN.filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).map(function(t){return{id:t.id,side:t.side,name:t.name,from:t.from,to:t.to,part:t.part||'',notes:'',pos:stdPos(t.rows),built:true}})}
+function tpls(side){return builtins(side).concat(saved(side))}
+function saved(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
 function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
 /* ---- areas: positions grouped into swipe columns (Outside, Drive Thru, Front Counter...). Columns are editable and saved for the store. ---- */
-var AREA_DEF={foh:['Outside','Drive Thru','Front Counter','Other'],boh:['Back of House','Other']};
+var AREA_DEF={foh:['Outside','Drive Thru','Front Counter','Other'],boh:['Primary','Secondary','Breading','Prep/Utility','Other']};
 function areaCols(side){var a=S.db&&S.db.suareas&&S.db.suareas[side];return (a&&a.length)?a:AREA_DEF[side==='boh'?'boh':'foh'].map(function(n){return{n:n,p:[]}})}
-function areaGuess(side,name){var x=String(name||'').toLowerCase();if(side==='boh')return'Back of House';
+function areaGuess(side,name,part){var x=String(name||'').toLowerCase().trim();
+  if(side==='boh'){if(x==='nuggets'||/breader|breading|filet|machine/.test(x))return'Breading';
+    if(/erqa|safe/.test(x))return part==='Breakfast'?'Secondary':'Prep/Utility';
+    if(/front counter fries|nugget|mini|side|bowl|burrito|secondary|b&b/.test(x))return'Secondary';
+    if(/prep|dish|egg|float|utility/.test(x))return'Prep/Utility';
+    if(/special|regular|wrap|biscuit|bun|fries|screen|board|primary|hash/.test(x))return'Primary';
+    return'Other'}
   if(/ipos|expo|outside|traffic|captain/.test(x))return'Outside';
   if(/\bdt\b|drive.?thru/.test(x))return'Drive Thru';
   if(/\bfc\b|front counter|register|runner|mobile|secondary bagger|counter|cashier/.test(x))return'Front Counter';
   if(/drink|matcher|dessert|stuffer|bagg|stock/.test(x))return'Drive Thru';
   return'Other'}
-function areaOf(side,name,cols){var k=String(name||'').trim().toLowerCase(),i;
+function areaOf(side,name,cols,part){var k=String(name||'').trim().toLowerCase(),i;
   for(i=0;i<cols.length;i++)if((cols[i].p||[]).some(function(n){return String(n).trim().toLowerCase()===k}))return i;
-  var g=areaGuess(side,name).toLowerCase();for(i=0;i<cols.length;i++)if(cols[i].n.toLowerCase()===g)return i;
+  var g=areaGuess(side,name,part).toLowerCase();for(i=0;i<cols.length;i++)if(cols[i].n.toLowerCase()===g)return i;
   for(i=0;i<cols.length;i++)if(cols[i].n.toLowerCase()==='other')return i;return cols.length}
 function layKey(){return S.mode==='view'&&S.cur&&S.cur.id?'suLayV':'suLay'}
 function lay(){var k=layKey();if(S['_'+k])return S['_'+k];try{return localStorage.getItem(k)||'cols'}catch(e){return'cols'}}
@@ -157,19 +170,19 @@ function layout(su,card){var ix=su.pos.map(function(p,i){return i});
   if(lay()==='list'){var rq=ix.filter(function(i){return isReq(su.pos[i])}),ot=ix.filter(function(i){return!isReq(su.pos[i])});
     return (rq.length?'<h4 class="sugrp">Required</h4><div class="supos">'+rq.map(function(i){return card(su.pos[i],i)}).join('')+'</div>':'')+(ot.length?(rq.length?'<h4 class="sugrp">Other positions</h4>':'')+'<div class="supos">'+ot.map(function(i){return card(su.pos[i],i)}).join('')+'</div>':'')}
   var cols=areaCols(su.side),names=cols.map(function(c){return c.n}),G=cols.map(function(){return[]});
-  ix.forEach(function(i){var a=areaOf(su.side,su.pos[i].name,cols);if(a>=G.length){names.push('Other');G.push([])}G[Math.min(a,G.length-1)].push(i)});
+  ix.forEach(function(i){var a=areaOf(su.side,su.pos[i].name,cols,su.part);if(a>=G.length){names.push('Other');G.push([])}G[Math.min(a,G.length-1)].push(i)});
   var out='';G.forEach(function(g,ci){if(!g.length)return;var open=g.filter(function(i){return!su.pos[i].people.length}).length;
     out+='<section class="sucol" aria-label="'+H(names[ci])+'"><div class="sucolh"><h3>'+H(names[ci])+'</h3><span class="small">'+g.length+' position'+(g.length===1?'':'s')+(open?' · '+open+' open':'')+'</span></div>'+reqFirst(g,su).map(function(i){return card(su.pos[i],i)}).join('')+'</section>'});
   return '<div class="sucols">'+out+'</div>'}
 function wireLay(box,su){box.querySelectorAll('[data-lay]').forEach(function(b){b.onclick=function(){var k=layKey();S['_'+k]=b.dataset.lay;try{localStorage.setItem(k,b.dataset.lay)}catch(e){}render()}});
   var c=box.querySelector('#su_cols');if(c)c.onclick=function(){S.sheet={t:'cols',side:su.side,c:fillCols(su,JSON.parse(JSON.stringify(areaCols(su.side))))};S.arm='';render()}}
 function fillCols(su,C){var names={};su.pos.forEach(function(p){names[p.name]=1});tmpl(su).forEach(function(n){names[n]=1});
-  Object.keys(names).forEach(function(n){var k=n.toLowerCase();if(C.some(function(c){return(c.p||[]).some(function(x){return String(x).toLowerCase()===k})}))return;var a=Math.min(areaOf(su.side,n,C),C.length-1);C[a].p=(C[a].p||[]).concat([n])});return C}
+  Object.keys(names).forEach(function(n){var k=n.toLowerCase();if(C.some(function(c){return(c.p||[]).some(function(x){return String(x).toLowerCase()===k})}))return;var a=Math.min(areaOf(su.side,n,C,su.part),C.length-1);C[a].p=(C[a].p||[]).concat([n])});return C}
 function colsSheet(su){var C=S.sheet.c,names={};su.pos.forEach(function(p){names[p.name]=1});tmpl(su).forEach(function(n){names[n]=1});
   var h='<div class="sushh"><h3>Edit sections</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>';
   h+='<h4 class="sush4">Sections ('+(su.side==='foh'?'Front of House':'Back of House')+')</h4><div class="sulist">'+C.map(function(c,i){return'<div class="sucolrow"><input data-cn="'+i+'" value="'+H(c.n)+'" aria-label="Section name" maxlength="30"><button class="sumini" data-cu="'+i+'" aria-label="Move up"'+(i?'':' disabled')+'>↑</button><button class="sumini" data-cd="'+i+'" aria-label="Move down"'+(i<C.length-1?'':' disabled')+'>↓</button><button class="sumini" data-cx="'+i+'" aria-label="Remove section"'+(C.length>1?'':' disabled')+'>✕</button></div>'}).join('')+'</div>'+
     '<button type="button" id="cl_add" style="margin-top:8px"'+(C.length>=12?' disabled':'')+'>+ Add section</button>';
-  h+='<h4 class="sush4">Which section each position goes in</h4><div class="sulist">'+Object.keys(names).sort().map(function(n){var a=areaOf(su.side,n,C);return'<label class="sucolpos"><span>'+H(n)+'</span><select data-cp="'+H(n)+'">'+C.map(function(c,i){return'<option value="'+i+'"'+(i===a?' selected':'')+'>'+H(c.n)+'</option>'}).join('')+'</select></label>'}).join('')+'</div>';
+  h+='<h4 class="sush4">Which section each position goes in</h4><div class="sulist">'+Object.keys(names).sort().map(function(n){var a=areaOf(su.side,n,C,su.part);return'<label class="sucolpos"><span>'+H(n)+'</span><select data-cp="'+H(n)+'">'+C.map(function(c,i){return'<option value="'+i+'"'+(i===a?' selected':'')+'>'+H(c.n)+'</option>'}).join('')+'</select></label>'}).join('')+'</div>';
   h+='<div class="actions" style="margin-top:14px"><button class="primary" id="cl_save">Save sections</button><button id="cl_reset">Use the standard sections</button></div><p class="small">Saved for every '+(su.side==='foh'?'FOH':'BOH')+' setup.</p>';
   return h}
 function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelectorAll('.sush '+x)},g=function(id){return box.querySelector('.sush #'+id)};
@@ -184,7 +197,7 @@ function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelector
   g('cl_save').onclick=function(){var b=this;b.disabled=true;
     /* store every position's column by name, so a renamed column keeps its positions */
     var names={};su.pos.forEach(function(p){names[p.name]=1});tmpl(su).forEach(function(n){names[n]=1});var fixed=C.map(function(c){return{n:c.n,p:[]}});
-    Object.keys(names).forEach(function(n){var a=areaOf(su.side,n,C);if(fixed[a])fixed[a].p.push(n)});
+    Object.keys(names).forEach(function(n){var a=areaOf(su.side,n,C,su.part);if(fixed[a])fixed[a].p.push(n)});
     C.forEach(function(c,i){(c.p||[]).forEach(function(n){if(!names[n])fixed[i].p.push(n)})});
     call({op:'suareas',side:su.side,cols:fixed}).then(function(){toast('Sections saved.');S.sheet=null;render()},function(e){b.disabled=false;toast(e.message)})}}
 function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
@@ -311,7 +324,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){return'<div class="surow"><div class="trrow" style="cursor:default"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></div>'+
-      '<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
+      (t.built?'<div class="suacts"><span class="small">Built in</span></div></div>':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div></div>')}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('su_retry',function(){load()});
