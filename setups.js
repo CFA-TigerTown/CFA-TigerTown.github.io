@@ -284,8 +284,8 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
   h+='<div class="card"><div class="row"><label class="wide">Add a position<input id="se_posn" list="se_posl" placeholder="Position name"></label><button id="se_posadd">Add</button></div><datalist id="se_posl">'+rest.concat(tmpl(su)).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
     '<label style="margin-top:10px">Notes<textarea id="se_notes" rows="2">'+H(su.notes||'')+'</textarea></label></div>';
   var pr=problems(su);
-  h+='<div class="trsave">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 8px">'+pr.e.map(H).join('<br>')+'</p>':'')+(pr.w.length?'<p class="small" style="color:#a86b00;margin:0 0 8px">'+pr.w.map(H).join('<br>')+'</p>':'')+
-    '<div class="actions"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save setup</button><button id="se_text">Copy as text</button><button id="se_tpl">Save as template</button></div></div>';
+  h+='<div class="trsave suft">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 6px;font-size:12px">'+pr.e.map(H).join(' ')+'</p>':'')+
+    '<div class="suftb"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save</button><button id="se_text">Copy text</button><button id="se_tpl">Template</button></div></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   box.innerHTML=h;wire(box);if(S.sheet)wireSheet(box,su)}
 
