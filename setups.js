@@ -216,6 +216,44 @@ function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=
     else h+='<button class="suaddp" type="button" data-pickb="'+i+'">+ '+(p.people.length?'Add someone':'Place someone')+'</button>';
     h+='</div>'
   return h}
+/* ---- Auto-fill / Aces: pick the time frame first (Dec 19 2026) ---- */
+function fillSheet(su){var F=S.sheet,whole=!F.win;var f=F.wf||su.from,t=F.wt||su.to;
+  return'<div class="sushh"><h3>'+(F.aces?IC('award')+' Aces in their places':IC('shuffle')+' Auto-fill')+'</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
+    '<h4 class="sush4">Time frame</h4><div class="sulist">'+
+    '<label class="chk"><input type="radio" name="fl_w" value="all"'+(whole?' checked':'')+'> <span><b>Whole setup</b><br><span class="small">'+H(rng(su.from,su.to))+'</span></span></label>'+
+    '<label class="chk"><input type="radio" name="fl_w" value="win"'+(whole?'':' checked')+'> <span><b>Only part of the setup</b><br><span class="small">Fills spots that are open in this time. Each person placed gets this time.</span></span></label></div>'+
+    (whole?'':'<div class="sutime" style="margin-top:10px">'+tsel('id="fl_f" aria-label="From"',f)+'<span class="small">to</span>'+tsel('id="fl_t" aria-label="To"',t)+'</div>')+
+    '<p class="small" id="fl_err" style="color:var(--bad)"></p><div class="actions" style="margin-top:8px"><button class="primary" id="fl_go">Fill open positions</button></div>'}
+function wireFill(box,su){var F=S.sheet,g=function(id){return box.querySelector('.sush #'+id)};
+  box.querySelectorAll('.sush input[name=fl_w]').forEach(function(r){r.onchange=function(){F.win=r.value==='win';if(F.win&&!F.wf){F.wf=su.from;F.wt=su.to}render()}});
+  var ff=g('fl_f'),ft=g('fl_t');if(ff)ff.onchange=function(){F.wf=this.value};if(ft)ft.onchange=function(){F.wt=this.value};
+  g('fl_go').onclick=function(){var aces=F.aces;if(!F.win){S.sheet=null;autoFill(su,aces);return}
+    var a=t2m(F.wf),b=t2m(F.wt);if(a==null||b==null||a===b){g('fl_err').textContent='Pick a From and a To that are different.';return}
+    S.sheet=null;windowFill(su,aces,F.wf,F.wt)}}
+function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b+=1440;if(s0!=null&&a<s0&&a+1440<=t2m(su.to)+1440){}
+  var len=b-a,ovl=function(x,y){if(x==null||y==null)return len;if(y<=x)y+=1440;return Math.max(0,Math.min(b,y)-Math.max(a,x))};
+  var span=function(e,p){return[t2m(e.from||p.from||su.from),t2m(e.to||p.to||su.to)]};
+  var busy=function(k){return su.pos.some(function(p){return p.people.some(function(e){if(e.k!==k)return false;var w=span(e,p);return ovl(w[0],w[1])>0})})};
+  var covW=function(pe){if(!pe.sh.length)return 1;var o=0;pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/len)};
+  var byK={},left={};pool(su).forEach(function(pe){if(!busy(pe.k)&&covW(pe)>=0.5){byK[pe.k]=pe;left[pe.k]=1}});
+  var open=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(ovl(t2m(p.from||su.from),t2m(p.to||su.to))<=0)return;
+    if(p.people.some(function(e){var w=span(e,p);return ovl(w[0],w[1])>0}))return;open.push(i)});
+  var lbl=rng(f,t);
+  if(!open.length){toast('Every position has someone from '+lbl+'.');render();return}
+  if(!Object.keys(left).length){toast('No one is free from '+lbl+'. Everyone working then is already placed.');render();return}
+  var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:f,to:t});delete left[k];open.splice(open.indexOf(i),1)};
+  var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0})};
+  var phase=function(idx){var mine=function(){return idx.filter(function(i){return open.indexOf(i)>=0})};
+    if(aces){var pairs=[];mine().forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0)pairs.push({i:i,k:k,s:r+covW(byK[k])*0.5+Math.random()*0.01})})});
+      pairs.sort(function(x,y){return y.s-x.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
+    for(var g=0;g<200;g++){var best=null,bc=1e9;mine().forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
+      var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(x,y){return score(x)-score(y)});put(best,cands[0]);nK++}
+    mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
+  phase(open.filter(function(i){return isReq(su.pos[i])}));phase(open.slice());
+  chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])}).length;
+  var msg=lbl+': '+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random':'')+'.';
+  if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' still open.';
+  toast(msg+' Check it, then Save.')}
 /* ---- tap a position: pick who goes there (Dec 19 2026) ---- */
 function wirePick(box,su){if(S.mode==='view'&&su.id)return;var open=function(i){S.sheet={t:'pick',i:i};S.arm='';render()};
   box.querySelectorAll('[data-pickb]').forEach(function(b){b.onclick=function(e){e.stopPropagation();open(+b.dataset.pickb)}});
@@ -463,6 +501,7 @@ function btile(su,e,x,i,k,n,sh){var st=bState(su,x),armed=S.arm==='bk'+k+'.'+i&&
 function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg" data-shx></div><div class="sushc" role="dialog">';
   if(sh.t==='cols')return h+colsSheet(su)+'</div></div>';
   if(sh.t==='pick')return h+pickSheet(su,P)+'</div></div>';
+  if(sh.t==='fill')return h+fillSheet(su)+'</div></div>';
   if(sh.t==='ppl'&&S.mode==='view'){h+='<div class="sushh"><h3>Roster</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><div class="sulist">'+(P.length?P.map(function(p){var ps=[];su.pos.forEach(function(q){q.people.forEach(function(x){if(x.k===p.k)ps.push(q.name)})});
       return'<button class="suvp surowp" data-per="'+H(p.k)+'">'+av(p.n)+'<span class="suvn"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+' · '+(ps.length?H(ps.join(', ')):'<span style="color:#d0021b">not placed</span>')+'</small></span></button>'}).join(''):'<p class="small">No one on the schedule for this time.</p>')+'</div>'}
   else if(sh.t==='ppl'){h+='<div class="sushh"><h3>Available people</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
@@ -501,6 +540,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   q('[data-shx]').forEach(function(b){b.onclick=close});
   if(sh.t==='cols')return wireCols(box,su);
   if(sh.t==='pick')return wirePickSheet(box,su);
+  if(sh.t==='fill')return wireFill(box,su);
   q('[data-bopen]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.bopen};render()}});
   if(S.mode==='view')q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
   if(sh.t==='pos'){var g2=function(id){return box.querySelector('.sush #'+id)},P1=su.pos.filter(function(p){return p.id===sh.id})[0];if(!P1)return;
@@ -581,7 +621,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_to').onchange=function(){su.to=this.value;chg();render()};
   var sx=$('se_selx');if(sx)sx.onclick=function(){S.sel=null;render()};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
-  var ea=$('se_auto');if(ea)ea.onclick=function(){autoFill(su,false)};var ec=$('se_aces');if(ec)ec.onclick=function(){autoFill(su,true)};
+  var ea=$('se_auto');if(ea)ea.onclick=function(){S.sheet={t:'fill',aces:false};render()};var ec=$('se_aces');if(ec)ec.onclick=function(){S.sheet={t:'fill',aces:true};render()};
   var ecl=$('se_clr');if(ecl)ecl.onclick=function(){if(S.arm!=='clr'){S.arm='clr';render();setTimeout(function(){if(S.arm==='clr'){S.arm='';render()}},4000);return}S.arm='';su.pos.forEach(function(p){p.people=[]});chg();render();toast('Everyone taken off. Positions kept.')};
   var sa=$('se_all');if(sa)sa.onchange=function(){S.showAll=this.checked;render()};
   q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
