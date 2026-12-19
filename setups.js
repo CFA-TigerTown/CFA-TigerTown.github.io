@@ -144,7 +144,17 @@ function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup ti
 /* buddies on the same shift swap spots when you set it: give a spot a time (for example IPOS 6–8). After that block the two buddies
    trade spots for a block of the same length, and keep trading until the shift or setup ends. No time on the spot = no swap. */
 function budOf(su,k){var e=su.brk&&su.brk[k];if(e&&e.bud)return e.bud;var o=null;Object.keys(su.brk||{}).forEach(function(j){if(su.brk[j]&&su.brk[j].bud===k)o=j});return o}
-function spots(su,k){var o=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k)o.push({p:p,x:x})})});return o}
+function spots(su,k){var o=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k&&!x.bz)o.push({p:p,x:x})})});return o}
+/* buddy swap fills the real spots: A on IPOS 10–11 and B on FC runner 10–11 adds B IPOS 11–12, A FC runner 11–12, A IPOS 12–1 ... (edit mode, redone on each change) */
+function syncBuddies(su){su.pos.forEach(function(p){p.people=p.people.filter(function(x){return!x.bz})});var seen={};
+  su.pos.forEach(function(p0){p0.people.forEach(function(x0){var k=x0.k,b=budOf(su,k);if(!b||b===k)return;var key=[k,b].sort().join('|');if(seen[key])return;seen[key]=1;
+    var a=spots(su,k),bb=spots(su,b);if(a.length!==1||bb.length!==1||a[0].p.name===bb[0].p.name)return;
+    var tx=a[0].x.from&&a[0].x.to?a[0].x:(bb[0].x.from&&bb[0].x.to?bb[0].x:null);if(!tx)return;
+    [a[0].x,bb[0].x].forEach(function(y){if(!y.from||!y.to){y.from=tx.from;y.to=tx.to}});
+    var bs=t2m(tx.from),be=t2m(tx.to);if(be<=bs)be+=1440;var len=be-bs;if(len<15)return;var z=t2m(su.to),a0=t2m(su.from);if(z<=a0)z+=1440;
+    var sa=dayShifts(su,k),sb=dayShifts(su,b),to=z;if(sa.length)to=Math.min(to,sa[sa.length-1].e);if(sb.length)to=Math.min(to,sb[sb.length-1].e);
+    var nA=a[0].x.n,nB=bb[0].x.n;for(var t=be,i=1;t<to&&i<24;t+=len,i++){var f=m2t(t),e=m2t(Math.min(t+len,to)),sw=i%2===1;
+      a[0].p.people.push({k:sw?b:k,n:sw?nB:nA,from:f,to:e,bz:key});bb[0].p.people.push({k:sw?k:b,n:sw?nA:nB,from:f,to:e,bz:key})}})})}
 function altInfo(su,k){var b=budOf(su,k);if(!b||b===k||!S.db)return null;var pa=spots(su,k),pb=spots(su,b);if(pa.length!==1||pb.length!==1||pa[0].p.name===pb[0].p.name)return null;
   var sa=dayShifts(su,k),sb=dayShifts(su,b);
   var tA=pa[0].x.from&&pa[0].x.to?pa[0].x:(pb[0].x.from&&pb[0].x.to?pb[0].x:null);if(!tA)return null;
@@ -155,7 +165,7 @@ function altInfo(su,k){var b=budOf(su,k);if(!b||b===k||!S.db)return null;var pa=
 function every(a){var h=a.len/60;return h===Math.round(h)?h+' h':a.len+' min'}
 function altTxt(su,k){var a=altInfo(su,k);return a?a.list.map(function(x){return hm(x.from)+'–'+hm(x.to)+' '+x.pos}).join(' · '):''}
 function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.date)+(su.part?' · '+su.part:'')+' · '+rng(su.from,su.to);
-  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.map(function(x){var al=altInfo(su,x.k);return x.n+(x.from&&x.to?' ('+rng(x.from,x.to)+')':'')+(al?' (↔ swaps with '+al.bn+': '+altTxt(su,x.k)+')':'')}).join(', ')});
+  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.map(function(x){var al=altInfo(su,x.k);return x.n+(x.from&&x.to?' ('+rng(x.from,x.to)+')':'')+(x.bz?' (buddy swap)':'')}).join(', ')});
   var open=su.pos.filter(function(p){return!p.people.length}).map(function(p){return p.name});if(open.length)t+='\nOpen: '+open.join(', ');
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
@@ -249,7 +259,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
     var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;diningSlot(S.cur);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
 /* ---- editor ---- */
-function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);
+function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
   /* top bar: people (opens the roster sheet) and breaks */
@@ -264,7 +274,7 @@ function renderEdit(box){var su=S.cur,P=pool(su),sel=S.sel;if(S.mode==='view'&&s
       ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
-      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
+      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
         (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time">⏱</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
         (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
     if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
@@ -291,7 +301,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">👥'+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">☕'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">✅ Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p><div class="supos">';
   su.pos.forEach(function(p){h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
+    (p.people.length?p.people.map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(x.bz?'<small class="sualt">↔ buddy swap</small>':altInfo(su,x.k)?'<small class="sualt">↔ swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'});
   h+='</div>'+(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   box.innerHTML=h;
@@ -365,7 +375,7 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
     h+='<button id="sb_add" class="sbadd">+ Add a break</button>';
     if(inTraining(k))h+='<p class="small" style="margin:8px 0 0">✓ In training on HotSchedules, so 15 or younger. The age break rule is used.</p>';else if(rec)h+='<label class="small suall surow2" style="margin-top:8px"><input type="checkbox" id="sb_u15"'+(rec.u15?' checked':'')+'> 15 or younger (uses the age break rule)</label>';
     h+='<h4 class="sush4">Buddy</h4><select id="sb_bud"><option value="">No buddy assigned</option>'+onSetup(su).filter(function(p){return p.k!==k}).map(function(p){return'<option value="'+H(p.k)+'"'+(e.bud===p.k?' selected':'')+'>'+H(p.n)+'</option>'}).join('')+'</select>';
-    h+='<p class="small" style="margin:4px 0 0">A buddy swaps spots with this person when you give one of their spots a time (for example IPOS 6–8 means they swap every 2 hours). No time = no swap.</p>';
+    h+='<p class="small" style="margin:4px 0 0">Buddy swap: give this person and the buddy each a spot with a time (for example IPOS 10–11 and FC runner 10–11). The setup then fills the rest: they trade spots every block of that length until the setup or a shift ends. No time = no swap.</p>';
     var alx=altInfo(su,k);if(alx)h+='<div class="sbbox"><small>↔ Swaps with '+H(alx.bn)+' every '+every(alx)+'</small>'+alx.list.map(function(x){return'<span>'+H(hm(x.from)+'–'+hm(x.to))+' · <b>'+H(x.pos)+'</b></span>'}).join('')+'</div>';
     h+='<h4 class="sush4">Notes</h4><textarea id="sb_note" rows="2" placeholder="No notes">'+H(e.note||'')+'</textarea>';
     var ps=[];su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(x.k===k)ps.push({p:p,x:x,pi:pi,j:j})})});
