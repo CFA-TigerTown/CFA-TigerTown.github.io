@@ -11,7 +11,7 @@ var LN={d:null,busy:false,err:'',cur:null,team:false,vurl:{},vbusy:'',ans:{},res
 function H(s){return esc(s)}
 function call(t){return api('POST',{learn:t}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)==='no_access'?'Sign in to use Learn.':((r&&r.error)||'Something went wrong.'));return r})}
 function load(){if(LN.busy)return;LN.busy=true;LN.err='';render();
-  call({op:'list'}).then(function(r){LN.busy=false;LN.d=r;render();(r.mods||[]).forEach(function(m){if(m.hasVid)video(m)})},function(e){LN.busy=false;LN.err=e.message;render()})}
+  tpLoad();call({op:'list'}).then(function(r){LN.busy=false;LN.d=r;render();(r.mods||[]).forEach(function(m){if(m.hasVid)video(m)})},function(e){LN.busy=false;LN.err=e.message;render()})}
 function fmt(t){var d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)}
 function best(list,m){var a=list.filter(function(x){return x.m===m});if(!a.length)return null;var p=a.filter(function(x){return x.pass})[0];return p||a[0]}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -24,17 +24,50 @@ function evName(m){return m.ev?'matches the '+(EVN[m.ev]||m.ev.toUpperCase())+' 
 /* answers show in a shuffled order (fixed per question), so the right one is not always in the same place */
 function perm(m,i,n){var a=[],k;for(k=0;k<n;k++)a.push(k);var seed=0,str=m.id+'|'+i;for(k=0;k<str.length;k++)seed=(seed*31+str.charCodeAt(k))>>>0;for(k=n-1;k>0;k--){seed=(seed*1103515245+12345)>>>0;var j=seed%(k+1),t=a[k];a[k]=a[j];a[j]=t}return a}
 function mod(id){return LN.d&&LN.d.mods.filter(function(m){return m.id===id})[0]}
-window.lnShow=function(){if(!LN.d&&!LN.busy)load();else render()};
-window.lnBack=function(){if(LN.team||LN.cur){LN.team=false;LN.cur=null;LN.res=null;render();scrollTo(0,0);return true}return false};
+window.lnShow=function(){if(!LN.d&&!LN.busy)load();else{render();tpLoad()}};
+window.lnBack=function(){if(LN.doc){LN.doc=null;render();return true}if(LN.team||LN.cur||LN.or){LN.team=false;LN.or=false;LN.cur=null;LN.res=null;render();scrollTo(0,0);return true}return false};
 window.lnOpen=function(id){LN.cur=id;LN.team=false;LN.res=null;LN.ans={};location.hash='learn';if(window.go)go('learn')};
 
+/* ===== My training plan (roadmap) and orientation (Dec 26 2026) ===== */
+function tpCall(t){return api('POST',{tp:t}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Something went wrong.');return r})}
+function tpLoad(){tpCall({op:'mine'}).then(function(r){LN.tp=r;render()},function(){LN.tp=LN.tp||{plans:[],docs:[],pw:[],gkq:[],err:1}})}
+function modFor(pos){return LN.d?LN.d.mods.filter(function(m){return m.pos&&m.pos===pos})[0]:null}
+function fdt(t){var d=new Date(t);return fmt(t)+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function roadmap(){var T=LN.tp;if(!T||!T.plans||!T.plans.length)return'';var h='';
+  T.plans.filter(function(pl){return pl.status!=='done'}).concat(T.plans.filter(function(pl){return pl.status==='done'}).slice(0,1)).forEach(function(pl){var st=pl.steps.filter(function(s){return s.pos}),cur=st.filter(function(s){return!s.done})[0],n=st.filter(function(s){return s.done}).length;
+    h+='<div class="card lnroad"><div class="lnrh"><span class="lnic">'+IC('route')+'</span><div><b>My training plan</b><div class="small">'+H(pl.title)+' · '+n+' of '+st.length+' positions trained</div></div></div><div class="tproad">'+
+      st.map(function(s,i){var now=cur&&s.id===cur.id,m=modFor(s.pos);return'<div class="tpst '+(s.done?'done':now?'now':'')+'"><span class="tpdot">'+(s.done?'✓':i+1)+'</span><div class="tpbody"><b>'+H(s.pos)+'</b>'+(now?' <span class="surate sutn">now</span>':'')+
+        '<div class="small">'+(s.done?'Trained · signed off by '+H(s.by||'')+' · '+H(fdt(s.at)):now?'You are learning this now':'Coming up')+'</div>'+
+        (m?'<button type="button" class="lnrm" data-lm="'+H(m.id)+'">'+IC('book')+' '+H(m.t)+(best(LN.d.mine||[],m.id)&&best(LN.d.mine||[],m.id).pass?' · ✓ passed':'')+'</button>':'')+'</div></div>'}).join('')+'</div></div>'});
+  return h}
+var ORK=function(T){var k=[];(T.pw||[]).forEach(function(_,i){k.push('pw'+i)});(T.docs||[]).forEach(function(d){k.push('doc:'+d.id)});k.push('gk');return k};
+function orCard(){var T=LN.tp;if(!T||T.err)return'';var o=T.orient,seen=(o&&o.seen)||{},K=ORK(T),n=K.filter(function(k){return seen[k]}).length;
+  return'<button type="button" class="lnmod" id="ln_or"><span class="lnic">'+IC('star')+'</span><span class="lnmt"><b>Orientation and store documents</b><small>Our history, culture and service · employee handbook · attendance policy · get to know you</small></span>'+
+    (o?(n>=K.length?'<span class="lnst ok">✓ Done</span>':'<span class="lnst no">'+IC('pin')+' Assigned · '+n+'/'+K.length+'</span>'):'<span class="lnst">Open ›</span>')+'</button>'}
+function seenIt(k){var T=LN.tp;if(!T)return;T.orient=T.orient||{seen:{}};T.orient.seen=T.orient.seen||{};if(T.orient.seen[k])return;T.orient.seen[k]=Date.now();tpCall({op:'seen',k:k}).then(function(r){if(LN.tp.orient)LN.tp.orient.seen=r.seen},function(){})}
+function renderOr(box){var T=LN.tp,seen=(T.orient&&T.orient.seen)||{},h='<button class="back" type="button" id="ln_back">‹ All modules</button>';
+  if(LN.doc){var d=LN.doc;box.innerHTML='<button class="back" type="button" id="ln_back">‹ Orientation</button><div class="card lndoc"><h3>'+H(d.t)+'</h3><div class="lndocb">'+d.html+'</div></div>';$('ln_back').onclick=function(){LN.doc=null;render();scrollTo(0,0)};return}
+  h+='<div class="card"><h3>Welcome to Chick-fil-A TigerTown</h3><p class="small" style="margin:0">Start here. Watch the Pathway videos, read the handbook and the attendance policy, then tell us about you. You can come back to the documents at any time.</p></div>';
+  var G={};(T.pw||[]).forEach(function(x,i){(G[x.g]=G[x.g]||[]).push({x:x,i:i})});
+  Object.keys(G).forEach(function(g){h+='<div class="card"><h3>'+H(g)+'</h3><div class="lnlinks">'+G[g].map(function(o){return'<a class="lnlink'+(seen['pw'+o.i]?' seen':'')+'" href="'+H(o.x.u)+'" target="_blank" rel="noopener" data-sk="pw'+o.i+'">'+(seen['pw'+o.i]?'✓ ':IC('play')+' ')+H(o.x.t)+'</a>'}).join('')+'</div></div>'});
+  h+='<div class="card"><h3>Store documents</h3><div class="lnlinks">'+(T.docs||[]).map(function(d){return'<button type="button" class="lnlink'+(seen['doc:'+d.id]?' seen':'')+'" data-doc="'+H(d.id)+'">'+(seen['doc:'+d.id]?'✓ ':IC('doc')+' ')+H(d.t)+'</button>'}).join('')+'</div><p class="small" id="ln_dmsg"></p></div>';
+  var g=T.gk&&T.gk.ans||{};h+='<div class="card"><h3>Get to know you</h3><p class="small" style="margin:0 0 8px">Your leaders will see this on your profile. You can change it later.</p>'+
+    (T.gkq||[]).map(function(q){return'<label class="wide" style="margin-top:8px">'+H(q[1])+'<input data-gk="'+H(q[0])+'" value="'+H(g[q[0]]||'')+'" maxlength="400"></label>'}).join('')+
+    '<div class="actions" style="margin-top:10px"><button class="primary" type="button" id="ln_gks">'+(T.gk?'Save changes':'Send to my leaders')+'</button></div>'+(T.gk?'<p class="small">Last saved '+H(fdt(T.gk.at))+'</p>':'')+'</div>';
+  box.innerHTML=h;$('ln_back').onclick=function(){LN.or=false;render();scrollTo(0,0)};
+  box.querySelectorAll('[data-sk]').forEach(function(a){a.addEventListener('click',function(){seenIt(a.dataset.sk);setTimeout(function(){var y=scrollY;renderOr(box);scrollTo(0,y)},300)})});
+  box.querySelectorAll('[data-doc]').forEach(function(b){b.onclick=function(){b.disabled=true;$('ln_dmsg').textContent='Opening…';tpCall({op:'doc',id:b.dataset.doc}).then(function(r){LN.doc=r.doc;seenIt('doc:'+r.doc.id);render();scrollTo(0,0)},function(e){b.disabled=false;$('ln_dmsg').textContent=e.message})}});
+  $('ln_gks').onclick=function(){var a={},btn=this;box.querySelectorAll('[data-gk]').forEach(function(i){a[i.dataset.gk]=i.value.trim()});btn.disabled=true;btn.textContent='Saving…';
+    tpCall({op:'gk',ans:a}).then(function(r){T.gk=r.gk;T.orient=T.orient||{};T.orient.seen=r.seen;toast('Saved. Thank you!');var y=scrollY;renderOr(box);scrollTo(0,y)},function(e){btn.disabled=false;btn.textContent='Send to my leaders';toast(e.message)})}}
 function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(LN.busy&&!LN.d){box.innerHTML='<div class="card"><p class="empty">Loading…</p></div>';return}
   if(LN.err&&!LN.d){box.innerHTML='<div class="card"><p class="small" style="color:var(--bad)">'+H(LN.err)+'</p><button id="ln_retry">Try again</button></div>';$('ln_retry').onclick=load;return}
   if(!LN.d)return;
   if(LN.team)return renderTeam(box);
+  if(LN.or&&LN.tp)return renderOr(box);
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
   var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p></div>';
+  h+=roadmap()+orCard();
   var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
   if(my.length)h+='<div class="card lnasgme"><b>'+IC('pin')+' Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
   LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
@@ -42,7 +75,9 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
       ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">'+IC('pin')+' Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
   if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">'+IC('chart')+' Team progress and assign</button></div>';
   box.innerHTML=h;
-  box.querySelectorAll('.lnmod').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.m;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
+  var lo=$('ln_or');if(lo)lo.onclick=function(){LN.or=true;render();scrollTo(0,0)};
+  box.querySelectorAll('[data-lm]').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.lm;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
+  box.querySelectorAll('.lnmod[data-m]').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.m;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
   var t=$('ln_team');if(t)t.onclick=function(){LN.team=true;render();scrollTo(0,0)}}
 
 function renderMod(box,m){var b=best(LN.d.mine||[],m.id),h='<button class="back" type="button" id="ln_back">‹ All modules</button>';

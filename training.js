@@ -55,6 +55,8 @@ function render(){var box=$('v_tr');if(!box||box.hidden||!L.mpw)return;
   if(TR.tool==='import')return renderImport(box);
   if(TR.tool==='log')return renderLog(box);
   if(TR.tool==='match')return renderMatch(box);
+  if(['needs','plan','tpls','trainers','orient'].indexOf(TR.tool)>=0&&!TR.db){box.innerHTML='<div class="card"><p class="empty">'+(TR.err?H(TR.err):'Loading…')+'</p></div>';return}
+  if(TR.tool==='needs')return renderNeeds(box);if(TR.tool==='plan')return renderPlan(box);if(TR.tool==='tpls')return renderTpls(box);if(TR.tool==='trainers')return renderTrainers(box);if(TR.tool==='orient')return renderOrient(box);
   renderList(box)}
 
 /* ---- list ---- */
@@ -71,7 +73,7 @@ function renderList(box){var db=TR.db,h='';
   h+='<div class="card"><div class="row"><label class="wide">Search<input id="tr_q" type="search" placeholder="Name or role" value="'+H(TR.q)+'" autocomplete="off"></label>'+
     '<label>Position<select id="tr_pos"><option value="">All positions</option>'+db.positions.map(function(x){return'<option value="'+H(x)+'"'+(TR.pos===x?' selected':'')+'>Trained: '+H(x)+'</option>'}).join('')+db.positions.map(function(x){return'<option value="!'+H(x)+'"'+(TR.pos==='!'+x?' selected':'')+'>Not trained: '+H(x)+'</option>'}).join('')+'</select></label>'+
     '<label>Show<select id="tr_show"><option value="active"'+(TR.show==='active'?' selected':'')+'>Active</option><option value="inactive"'+(TR.show==='inactive'?' selected':'')+'>Inactive</option><option value="all"'+(TR.show==='all'?' selected':'')+'>Everyone</option></select></label></div>'+
-    '<div class="actions" style="margin-top:12px"><button class="primary" type="button" id="tr_add">+ Add person</button><button type="button" id="tr_t_pos">Positions</button><button type="button" id="tr_t_imp">Import spreadsheet</button><button type="button" id="tr_t_match">Match evaluations</button><button type="button" id="tr_t_log">Activity</button><button type="button" id="tr_ref">'+(TR.busy?'Refreshing…':'Refresh')+'</button></div></div>';
+    '<div class="actions" style="margin-top:12px"><button class="primary" type="button" id="tr_needs">'+IC('grad')+' Training needs</button><button type="button" id="tr_add">+ Add person</button><button type="button" id="tr_t_pos">Positions</button><button type="button" id="tr_t_imp">Import spreadsheet</button><button type="button" id="tr_t_match">Match evaluations</button><button type="button" id="tr_t_log">Activity</button><button type="button" id="tr_ref">'+(TR.busy?'Refreshing…':'Refresh')+'</button></div></div>';
   h+='<div class="small" style="margin:0 6px 8px">'+ppl.length+' '+(ppl.length===1?'person':'people')+(TR.at?' · updated '+new Date(TR.at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'')+'</div>';
   if(!ppl.length)h+='<div class="card"><p class="empty">'+(db.people.length?'Nobody matches.':'No one yet. Tap Import spreadsheet to bring in the crew, or + Add person.')+'</p></div>';
   var EVC={},unm=0;evalList().forEach(function(s){var r=resolve(s);if(r.pid)EVC[r.pid]=(EVC[r.pid]||0)+1;else if(r.pid===null)unm++});
@@ -82,7 +84,7 @@ function renderList(box){var db=TR.db,h='';
   box.innerHTML=h;bind();
   var qi=$('tr_q');qi.oninput=function(){TR.q=this.value;var pos=this.selectionStart;renderList(box);var n=$('tr_q');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
   $('tr_pos').onchange=function(){TR.pos=this.value;render()};$('tr_show').onchange=function(){TR.show=this.value;render()};
-  $('tr_add').onclick=function(){openProfile(null)};$('tr_t_pos').onclick=function(){TR.tool='positions';render();scrollTo(0,0)};
+  $('tr_add').onclick=function(){openProfile(null)};$('tr_needs').onclick=function(){trOpen('needs')};$('tr_t_pos').onclick=function(){TR.tool='positions';render();scrollTo(0,0)};
   $('tr_t_imp').onclick=function(){TR.tool='import';render();scrollTo(0,0)};$('tr_t_log').onclick=function(){TR.tool='log';render();scrollTo(0,0)};
   $('tr_t_match').onclick=function(){TR.tool='match';render();scrollTo(0,0)};var m2=$('tr_t_match2');if(m2)m2.onclick=$('tr_t_match').onclick;$('tr_ref').onclick=function(){load(true)};
   box.querySelectorAll('.trrow').forEach(function(b){b.onclick=function(){openProfile(b.dataset.p)}})}
@@ -115,11 +117,12 @@ function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
       '<div class="actions" style="margin-top:8px"><button type="button" data-sadd="'+pi+'">+ Step</button><button type="button" data-sfill="'+pi+'">+ Steps for untrained positions</button><button type="button" data-pdone="'+pi+'">'+(pl.status==='done'?'Reopen plan':'Mark plan done')+'</button><button type="button" class="danger" data-pdel="'+pi+'">Delete plan</button></div>'+
       '<label class="wide" style="margin-top:8px">Plan notes<textarea data-pl="'+pi+'" data-k="notes" placeholder="Optional">'+H(pl.notes||'')+'</textarea></label></div>'});
   h+='</div>';
+  if(!isNew){var lg=p.tlog||[];h+='<div class="card"><div class="trsecthead"><h3 style="margin:0">Training record</h3><button type="button" id="tr_toplan">'+IC('route')+' Position plan</button></div>'+(lg.length?'<div class="tplog">'+lg.slice(0,30).map(function(e){return'<div class="small"><b>'+H(e.pos)+'</b> · '+(e.act==='undo'?'sign-off undone':'signed off')+' by '+H(e.by)+' · '+H(fmtDT(e.at))+'</div>'}).join('')+'</div>':'<p class="small" style="margin:8px 0 0">No sign-offs yet. Sign off positions from the plan in Training needs.</p>')+'</div>'+gkCard(p)}
   h+='<div class="trsave">'+(byName()?'<div class="small" style="margin:0 0 8px">Saving as <b>'+H(byName())+'</b> · <button type="button" class="back" id="tr_byx" style="min-height:0;font-size:13px">change</button><input id="tr_by" type="hidden" value="'+H(byName())+'"></div>':'<div class="row"><label class="wide">Your name (for the change log)<input id="tr_by" value="" autocomplete="name" placeholder="First and last name"></label></div>')+
     '<div class="actions" style="margin-top:10px"><button class="primary" type="button" id="tr_sv">'+(isNew?'Add person':'Save changes')+'</button><button type="button" id="tr_cx">Cancel</button>'+(isNew?'':'<button type="button" class="danger" id="tr_rm">Delete person</button>')+'</div><p class="small" id="tr_msg" style="margin:8px 0 0">'+(TR.dirty?'You have unsaved changes.':'')+'</p></div>';
   box.innerHTML=h;
   function mark(){TR.dirty=true;var m=$('tr_msg');if(m)m.textContent='You have unsaved changes.'}
-  $('tr_back').onclick=closeProfile;$('tr_cx').onclick=closeProfile;
+  $('tr_back').onclick=closeProfile;$('tr_cx').onclick=closeProfile;var tpl0=$('tr_toplan');if(tpl0)tpl0.onclick=function(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.dirty=false;trOpen('plan',p.id)};
   box.querySelectorAll('[data-ev]').forEach(function(el){el.onclick=function(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.dirty=false;if(pick(el.dataset.ev)!==false){location.hash='';go('sheet')}}});
   $('tr_leg').onclick=function(){alertBox('Rating guide (0–10)',LEG.map(function(m,i){return i+' – '+m}).join('\n'))};
   box.querySelectorAll('[data-f]').forEach(function(el){el.oninput=el.onchange=function(){p[el.dataset.f]=el.value;mark()}});
@@ -239,5 +242,108 @@ function renderLog(box){var lg=(TR.db&&TR.db.log)||[];box.innerHTML='<button cla
 
 if(typeof view!=='undefined'&&view==='training')setTimeout(function(){trShow()},0);
 window.trBack=function(){if(TR.cur){closeProfile();return true}if(TR.tool){TR.tool='';render();return true}return false};
+/* ===== Training needs, position plans, templates, trainers, orientation (Dec 26 2026) ===== */
+var TPX=/train(ing|ee)\b/i,TPN=/trainer/i,ORT=12;
+window.trOpen=function(tool,pid){TR.tool=tool;TR.pid=pid||null;TR.pe=null;TR.te=null;TR.tl=null;TR.cur=null;TR.edit=null;if(location.hash!=='#training')location.hash='training';else render();scrollTo(0,0)};
+function POS(){return TR.db.positions.filter(function(x){return x!=='list'})}
+function findP(n){var k=NK(n);return TR.db.people.filter(function(p){return fulls(p).indexOf(k)>=0})[0]||null}
+function hsTrainees(){var m={},sc=TR.db.sched||{};Object.keys(sc).forEach(function(d){(sc[d]||[]).forEach(function(x){var j=String(x.j||'');if(TPX.test(j)&&!TPN.test(j)){var p=findP(x.n);if(p&&p.status!=='inactive')m[p.id]=p}})});return Object.keys(m).map(function(k){return m[k]})}
+function posPlan(p){return (p.plans||[]).filter(function(x){return x.status!=='done'&&x.steps.some(function(s){return s.pos})})[0]||null}
+function nextStep(pl){return pl?pl.steps.filter(function(s){return!s.done&&s.pos})[0]||null:null}
+function fmtDT(t){if(!t)return'';var d=new Date(t);return fmtD(t)+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function orientOf(p){var ks=fulls(p);return (TR.db.orient||[]).filter(function(o){return ks.indexOf(NK(o.name))>=0})[0]||null}
+function back(lbl){return'<button class="back" type="button" id="tp_back">‹ '+(lbl||'Training needs')+'</button>'}
+function tpCall(tr,msg){return call(tr).then(function(r){if(msg)toast(msg);render();return r},function(e){toast(e.message);render()})}
+function needRow(p){var pl=posPlan(p),st=nextStep(pl),pct=pl?planPct(pl):0;
+  return'<button type="button" class="trrow" data-tpp="'+H(p.id)+'"><span class="trav">'+H(initials(p.name))+'</span><span class="trmain"><b>'+H(dname(p))+'</b><span>'+(st?'Now: <b>'+H(st.pos)+'</b>'+(pl.steps.filter(function(s){return!s.done&&s.pos}).length>1?' · then '+H(pl.steps.filter(function(s){return!s.done&&s.pos})[1].pos):''):pl?'Plan done':'No plan yet')+'</span>'+
+    (pl?'<span class="trbar"><i style="width:'+pct+'%"></i></span>':'')+'</span><span class="trside">'+(pl?'<b>'+pct+'%</b><span>done</span>':'<b>+</b><span>make plan</span>')+'</span></button>'}
+function renderNeeds(box){var db=TR.db,hs=hsTrainees(),seen={},h='';hs.forEach(function(p){seen[p.id]=1});
+  var others=db.people.filter(function(p){return!seen[p.id]&&p.status!=='inactive'&&posPlan(p)});others.forEach(function(p){seen[p.id]=1});
+  h+='<button class="back" type="button" id="tp_home">‹ All crew</button><div class="trhead"><div><div class="evtitle" style="margin:0">Training needs</div><div class="small" style="margin:2px 0 0">Who is in training, what they learn next, and their plan. Setups uses this to pair trainees with a trainer.</div></div></div>';
+  h+='<div class="card"><div class="actions"><button type="button" id="tp_t_tpl">'+IC('route')+' Plan templates</button><button type="button" id="tp_t_trn">'+IC('users')+' Trainers and team leaders</button><button type="button" id="tp_t_or">'+IC('book')+' Orientation</button></div></div>';
+  h+='<div class="card"><h3>In training on HotSchedules ('+hs.length+')</h3>'+(hs.length?'<div class="trlist">'+hs.sort(function(a,b){return a.name<b.name?-1:1}).map(needRow).join('')+'</div>':'<p class="small">No one has a training job on the synced schedule. Sync from HotSchedules on Admin.</p>')+'</div>';
+  h+='<div class="card"><h3>Others with a plan ('+others.length+')</h3>'+(others.length?'<div class="trlist">'+others.map(needRow).join('')+'</div>':'<p class="small">None.</p>')+
+    '<div class="row" style="margin-top:12px"><label class="wide">Add someone<select id="tp_add"><option value="">Pick a team member</option>'+db.people.filter(function(p){return!seen[p.id]&&p.status!=='inactive'}).sort(function(a,b){return a.name<b.name?-1:1}).map(function(p){return'<option value="'+H(p.id)+'">'+H(dname(p))+'</option>'}).join('')+'</select></label><button class="primary" type="button" id="tp_addgo">Make a plan</button></div></div>';
+  box.innerHTML=h;
+  $('tp_home').onclick=function(){TR.tool='';render();scrollTo(0,0)};
+  $('tp_t_tpl').onclick=function(){trOpen('tpls')};$('tp_t_trn').onclick=function(){trOpen('trainers')};$('tp_t_or').onclick=function(){trOpen('orient')};
+  $('tp_addgo').onclick=function(){var v=$('tp_add').value;if(!v){toast('Pick a team member.');return}trOpen('plan',v)};
+  box.querySelectorAll('[data-tpp]').forEach(function(b){b.onclick=function(){trOpen('plan',b.dataset.tpp)}})}
+/* ordered position list editor, shared by plans and templates */
+function stepsEd(steps,lock){var used={};steps.forEach(function(s){used[s.pos]=1});
+  return'<ol class="tpord">'+steps.map(function(s,i){var dn=lock&&s.done;return'<li class="'+(dn?'done':'')+'"><span class="tpn">'+(i+1)+'</span><b>'+H(s.pos)+'</b>'+(dn?'<span class="small">signed off</span>':'')+'<span class="tpbt"><button type="button" class="sumini" data-up="'+i+'"'+(i?'':' disabled')+' aria-label="Move up">↑</button><button type="button" class="sumini" data-dn="'+i+'"'+(i<steps.length-1?'':' disabled')+' aria-label="Move down">↓</button><button type="button" class="sumini" data-rm="'+i+'"'+(dn?' disabled':'')+' aria-label="Remove">✕</button></span></li>'}).join('')+'</ol>'+
+    (steps.length?'':'<p class="small">No positions yet. Add them in the order to learn them. The first one is the priority.</p>')+
+    '<div class="row"><label class="wide">Add a position<select id="tp_padd"><option value="">Pick a position</option>'+POS().filter(function(x){return!used[x]}).map(function(x){return'<option>'+H(x)+'</option>'}).join('')+'</select></label></div>'}
+function wireSteps(box,steps,redo){box.querySelectorAll('[data-up]').forEach(function(b){b.onclick=function(){var i=+b.dataset.up;steps.splice(i-1,0,steps.splice(i,1)[0]);redo()}});
+  box.querySelectorAll('[data-dn]').forEach(function(b){b.onclick=function(){var i=+b.dataset.dn;steps.splice(i+1,0,steps.splice(i,1)[0]);redo()}});
+  box.querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(){steps.splice(+b.dataset.rm,1);redo()}});
+  var a=$('tp_padd');if(a)a.onchange=function(){if(a.value){steps.push({id:uid(),t:'Train on '+a.value,pos:a.value,done:0});redo()}}}
+function renderPlan(box){var db=TR.db,p=db.people.filter(function(x){return x.id===TR.pid})[0];if(!p){TR.tool='needs';return render()}
+  var pl=posPlan(p);if(!TR.pe||TR.pe.pid!==p.id)TR.pe={pid:p.id,id:pl?pl.id:'',title:pl?pl.title:'Training plan',tpl:pl?pl.tpl||'':'',steps:pl?JSON.parse(JSON.stringify(pl.steps.filter(function(s){return s.pos}))):[],dirty:false};
+  var E=TR.pe,cur=nextStep(pl),h=back();
+  h+='<div class="card trprof"><div class="trprofhead"><span class="trav big">'+H(initials(p.name))+'</span><div><div class="evtitle" style="margin:0">'+H(dname(p))+'</div><div class="small" style="margin:2px 0 0">'+H(p.role||'Team Member')+(cur?' · now learning <b>'+H(cur.pos)+'</b>':'')+'</div></div></div></div>';
+  if(pl){h+='<div class="card"><h3>Roadmap</h3><div class="tproad">'+pl.steps.filter(function(s){return s.pos}).map(function(s){var now=cur&&s.id===cur.id;
+      return'<div class="tpst '+(s.done?'done':now?'now':'')+'"><span class="tpdot">'+(s.done?'✓':'')+'</span><div class="tpbody"><b>'+H(s.pos)+'</b>'+(now?' <span class="surate sutn">priority</span>':'')+
+        '<div class="small">'+(s.done?'Trained · signed off by '+H(s.by||'?')+' · '+H(fmtDT(s.at)):now?'Learning now':'Next up')+'</div></div>'+
+        (s.done?'<button type="button" data-tsu="'+H(s.id)+'">Undo</button>':'<button type="button" class="'+(now?'primary':'')+'" data-tsd="'+H(s.id)+'">Mark trained</button>')+'</div>'}).join('')+'</div>'+
+      '<p class="small" style="margin:8px 0 0">Mark trained when they can do the position well. It is saved on their profile with your name and the time, and the next position becomes the priority.</p></div>'}
+  var T=db.ptpl||[];
+  h+='<div class="card"><h3>'+(pl?'Change the plan':'Make a plan')+'</h3>'+(T.length?'<div class="row"><label class="wide">Start from a template<select id="tp_tsel"><option value="">Custom plan</option>'+T.map(function(t){return'<option value="'+H(t.id)+'"'+(E.tpl===t.id?' selected':'')+'>'+H(t.name)+' ('+t.steps.length+')</option>'}).join('')+'</select></label></div>':'<p class="small">Tip: make plan templates to reuse the same order for new people.</p>')+
+    '<label class="wide">Plan name<input id="tp_title" value="'+H(E.title)+'"></label>'+stepsEd(E.steps,true)+
+    '<div class="actions" style="margin-top:10px"><button class="primary" type="button" id="tp_save"'+(E.steps.length?'':' disabled')+'>'+(pl?'Save changes':'Save plan')+'</button>'+(pl?'<button type="button" class="danger" id="tp_del">'+(TR.arm==='pdel'?'Tap to remove plan':'Remove plan')+'</button>':'')+'</div>'+(E.dirty?'<p class="small">Not saved yet.</p>':'')+'</div>';
+  var lg=p.tlog||[];h+='<div class="card"><h3>Training record</h3>'+(lg.length?'<div class="tplog">'+lg.slice(0,30).map(function(e){return'<div class="small"><b>'+H(e.pos)+'</b> · '+(e.act==='undo'?'sign-off undone':'signed off')+' by '+H(e.by)+' · '+H(fmtDT(e.at))+'</div>'}).join('')+'</div>':'<p class="small">No sign-offs yet.</p>')+'</div>';
+  h+=gkCard(p);
+  box.innerHTML=h;
+  $('tp_back').onclick=function(){if(E.dirty&&!confirm('Leave without saving the plan?'))return;TR.pe=null;trOpen('needs')};
+  var redo=function(){E.dirty=true;var y=scrollY;renderPlan(box);scrollTo(0,y)};
+  wireSteps(box,E.steps,redo);$('tp_title').oninput=function(){E.title=this.value;E.dirty=true};
+  var ts=$('tp_tsel');if(ts)ts.onchange=function(){var t=T.filter(function(x){return x.id===ts.value})[0];E.tpl=ts.value;if(t){var have={};E.steps.forEach(function(s){have[s.pos]=s});E.steps=t.steps.map(function(x){return have[x]||{id:uid(),t:'Train on '+x,pos:x,done:0}});if(!pl||E.title==='Training plan')E.title=t.name}redo()};
+  $('tp_save').onclick=function(){this.disabled=true;call({op:'tplan',pid:p.id,plan:{id:E.id,title:E.title||'Training plan',tpl:E.tpl,steps:E.steps}}).then(function(){TR.pe=null;toast('Plan saved.');render()},function(e){toast(e.message);render()})};
+  var d=$('tp_del');if(d)d.onclick=function(){if(TR.arm!=='pdel'){TR.arm='pdel';renderPlan(box);setTimeout(function(){if(TR.arm==='pdel'){TR.arm='';render()}},4000);return}TR.arm='';TR.pe=null;tpCall({op:'tplandel',pid:p.id,id:pl.id},'Plan removed.')};
+  box.querySelectorAll('[data-tsd]').forEach(function(b){b.onclick=function(){b.disabled=true;TR.pe=null;tpCall({op:'tstep',pid:p.id,plan:pl.id,step:b.dataset.tsd,done:true},'Signed off.')}});
+  box.querySelectorAll('[data-tsu]').forEach(function(b){b.onclick=function(){if(!confirm('Undo this sign-off?'))return;b.disabled=true;TR.pe=null;tpCall({op:'tstep',pid:p.id,plan:pl.id,step:b.dataset.tsu,done:false},'Sign-off undone.')}})}
+var GKQ=[['from','Where are you from?'],['school','School / studying'],['goals','Future goals'],['snack','Favorite snack or chips'],['candy','Favorite candy'],['rest','Favorite restaurant'],['hobby','Favorite hobby'],['travel','Dream travel destination'],['cfa','Favorite part about Chick-fil-A'],['fun','Something unique about them']];
+function gkCard(p){var o=orientOf(p),g=p.gk||(o&&o.gk);var h='<div class="card"><h3>Get to know you</h3>';
+  if(!g)return h+'<p class="small">Not filled out yet. '+(o?'It is part of their orientation in Learn.':'Assign orientation to ask them.')+'</p></div>';
+  return h+'<div class="tpgk">'+GKQ.filter(function(q){return g.ans[q[0]]}).map(function(q){return'<div><span class="small">'+H(q[1])+'</span><b>'+H(g.ans[q[0]])+'</b></div>'}).join('')+'</div><p class="small" style="margin:8px 0 0">Filled out '+H(fmtDT(g.at))+'</p></div>'}
+var STARTER=[{name:'FOH new hire',side:'foh',steps:['IPOS','DT Expo','DT Bagging','Drinks','Register','FC Bagging','FC Running']},{name:'BOH new hire',side:'boh',steps:['Prep','Breading','Fries','Nuggets','Buns','Machines']}];
+function renderTpls(box){var db=TR.db,T=db.ptpl||[],E=TR.te,h=back();
+  h+='<div class="card"><h3>Plan templates</h3><p class="small" style="margin:0 0 8px">A template is a list of positions in training order. Apply it to a person in Training needs, then change it for them if needed.</p>'+
+    (T.length?'<div class="trlist">'+T.map(function(t){return'<div class="surow"><button type="button" class="trrow" data-te="'+H(t.id)+'"><span class="trav">'+(t.side?t.side.toUpperCase():'ANY')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+H(t.steps.join(' › '))+'</span></span></button><div class="suacts"><button type="button" data-tdx="'+H(t.id)+'" class="'+(TR.arm==='tdx'+t.id?'danger':'')+'">'+(TR.arm==='tdx'+t.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+
+    '<div class="actions" style="margin-top:10px"><button class="primary" type="button" id="te_new">+ New template</button>'+(T.length?'':'<button type="button" id="te_start">Add 2 starter templates</button>')+'</div></div>';
+  if(E)h+='<div class="card"><h3>'+(E.id?'Edit template':'New template')+'</h3><div class="row"><label class="wide">Name<input id="te_name" value="'+H(E.name)+'" placeholder="For example: FOH new hire"></label><label>Side<select id="te_side"><option value="">Any</option><option value="foh"'+(E.side==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(E.side==='boh'?' selected':'')+'>BOH</option></select></label></div>'+stepsEd(E.steps)+
+    '<div class="actions" style="margin-top:10px"><button class="primary" type="button" id="te_save">Save template</button><button type="button" id="te_cx">Cancel</button></div></div>';
+  box.innerHTML=h;$('tp_back').onclick=function(){trOpen('needs')};
+  $('te_new').onclick=function(){TR.te={id:'',name:'',side:'',steps:[]};renderTpls(box)};
+  var st=$('te_start');if(st)st.onclick=function(){st.disabled=true;call({op:'ptpl',tpl:STARTER[0]}).then(function(){return call({op:'ptpl',tpl:STARTER[1]})}).then(function(){toast('Starter templates added. Change them as you need.');render()},function(e){toast(e.message);render()})};
+  box.querySelectorAll('[data-te]').forEach(function(b){b.onclick=function(){var t=T.filter(function(x){return x.id===b.dataset.te})[0];TR.te={id:t.id,name:t.name,side:t.side,steps:t.steps.map(function(x){return{pos:x}})};renderTpls(box);var e=$('te_name');if(e)e.scrollIntoView({block:'center'})}});
+  box.querySelectorAll('[data-tdx]').forEach(function(b){b.onclick=function(){var id=b.dataset.tdx;if(TR.arm!=='tdx'+id){TR.arm='tdx'+id;renderTpls(box);return}TR.arm='';tpCall({op:'ptpldel',id:id},'Template deleted.')}});
+  if(E){var redo=function(){var y=scrollY;renderTpls(box);scrollTo(0,y)};if(E.steps.length&&!E.steps[0].pos)E.steps=E.steps.map(function(x){return{pos:x}});wireSteps(box,E.steps,redo);
+    $('te_name').oninput=function(){E.name=this.value};$('te_side').onchange=function(){E.side=this.value};$('te_cx').onclick=function(){TR.te=null;renderTpls(box)};
+    $('te_save').onclick=function(){if(!E.name.trim()){toast('Give the template a name.');return}if(!E.steps.length){toast('Add at least one position.');return}
+      call({op:'ptpl',tpl:{id:E.id,name:E.name,side:E.side,steps:E.steps.map(function(s){return s.pos})}}).then(function(){TR.te=null;toast('Template saved.');render()},function(e){toast(e.message)})}}}
+function renderTrainers(box){var db=TR.db;if(!TR.tl)TR.tl=JSON.parse(JSON.stringify(db.trainers||[]));var L0=TR.tl,h=back();
+  var sel=function(i,k,opts,v){return'<select data-tlk="'+i+':'+k+'">'+opts.map(function(o){return'<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
+  h+='<div class="card"><h3>Trainers and team leaders ('+L0.length+')</h3><p class="small" style="margin:0 0 8px">Setups pairs each trainee with someone on this list who knows the position and works then. Started from the org chart. Proposed (yellow) names are in; red names and people who left are not.</p>'+
+    '<div class="tptl">'+L0.map(function(t,i){var m=findP(t.name);return'<div class="tptlr"><input data-tlk="'+i+':name" value="'+H(t.name)+'" list="tp_names" aria-label="Name"'+(m?'':' class="tpwarn" title="No training profile with this name"')+'>'+sel(i,'role',[['tl','Team Leader'],['tr','Trainer']],t.role)+sel(i,'side',[['foh','FOH'],['boh','BOH'],['both','FOH + BOH']],t.side)+sel(i,'shift',[['am','AM'],['pm','PM'],['both','AM + PM']],t.shift)+'<button type="button" class="sumini" data-tlx="'+i+'" aria-label="Remove">✕</button></div>'}).join('')+'</div>'+
+    '<datalist id="tp_names">'+db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join('')+'</datalist>'+
+    '<p class="small">Red box = no training profile with that name, so Setups can’t find them. Fix the spelling.</p><div class="actions" style="margin-top:10px"><button type="button" id="tl_add">+ Add person</button><button class="primary" type="button" id="tl_save">Save list</button></div></div>';
+  box.innerHTML=h;$('tp_back').onclick=function(){TR.tl=null;trOpen('needs')};
+  box.querySelectorAll('[data-tlk]').forEach(function(e){e.oninput=e.onchange=function(){var a=e.dataset.tlk.split(':');L0[+a[0]][a[1]]=e.value}});
+  box.querySelectorAll('[data-tlx]').forEach(function(b){b.onclick=function(){L0.splice(+b.dataset.tlx,1);renderTrainers(box)}});
+  $('tl_add').onclick=function(){L0.push({id:'',name:'',role:'tr',side:'foh',shift:'both'});renderTrainers(box);var x=box.querySelectorAll('[data-tlk$=":name"]');x[x.length-1].focus()};
+  $('tl_save').onclick=function(){call({op:'trainers',list:L0}).then(function(){TR.tl=null;toast('List saved.');render()},function(e){toast(e.message)})}}
+function renderOrient(box){var db=TR.db,O=(db.orient||[]).slice().sort(function(a,b){return b.at-a.at}),h=back();
+  h+='<div class="card"><h3>Orientation ('+O.length+')</h3><p class="small" style="margin:0 0 8px">New people from the POS sync get orientation in Learn on their own: Pathway videos on our history, culture and service, the handbook, the attendance policy, and Get to know you. Anyone signed in can open the handbook and policy at any time.</p>'+
+    (O.length?'<div class="trlist">'+O.map(function(o){var n=Object.keys(o.seen||{}).length,p=findP(o.name),g=(p&&p.gk)||o.gk,on=TR.oo===o.id;
+      return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-oo="'+H(o.id)+'"><span class="trav">'+H(initials(o.name))+'</span><span class="trmain"><b>'+H(o.name)+'</b><span>'+Math.min(n,ORT)+' of '+ORT+' done'+(g?' · Get to know you filled out':'')+' · since '+H(fmtD(o.at))+(o.by?' · '+H(o.by):'')+'</span><span class="trbar"><i style="width:'+Math.round(100*Math.min(n,ORT)/ORT)+'%"></i></span></span></button>'+
+        (on?(p?gkCard(p):'<div class="card">'+(g?'<div class="tpgk">'+GKQ.filter(function(q){return g.ans[q[0]]}).map(function(q){return'<div><span class="small">'+H(q[1])+'</span><b>'+H(g.ans[q[0]])+'</b></div>'}).join('')+'</div>':'<p class="small">Get to know you not filled out yet.</p>')+'</div>'):'')+
+        '<div class="suacts"><button type="button" data-ox="'+H(o.id)+'" class="'+(TR.arm==='ox'+o.id?'danger':'')+'">'+(TR.arm==='ox'+o.id?'Tap to remove':'Remove')+'</button></div></div>'}).join('')+'</div>':'<p class="small">No one yet.</p>')+
+    '<div class="row" style="margin-top:12px"><label class="wide">Assign to someone<select id="or_p"><option value="">Pick a team member</option>'+db.people.filter(function(p){return p.status!=='inactive'&&!orientOf(p)}).sort(function(a,b){return a.name<b.name?-1:1}).map(function(p){return'<option value="'+H(p.name)+'">'+H(dname(p))+'</option>'}).join('')+'</select></label><button class="primary" type="button" id="or_go">Assign</button></div></div>';
+  box.innerHTML=h;$('tp_back').onclick=function(){trOpen('needs')};
+  box.querySelectorAll('[data-oo]').forEach(function(b){b.onclick=function(){TR.oo=TR.oo===b.dataset.oo?null:b.dataset.oo;renderOrient(box)}});
+  box.querySelectorAll('[data-ox]').forEach(function(b){b.onclick=function(){var id=b.dataset.ox;if(TR.arm!=='ox'+id){TR.arm='ox'+id;renderOrient(box);return}TR.arm='';tpCall({op:'orientdel',id:id},'Removed.')}});
+  $('or_go').onclick=function(){var v=$('or_p').value;if(!v){toast('Pick a team member.');return}tpCall({op:'orient',names:[{name:v}]},'Orientation assigned. They see it in Learn.')}}
+
 })();
 (function(){var st=document.createElement('style');st.textContent='.trpos.unr{border-style:dashed;border-color:#2f7fbf;background:rgba(47,127,191,.05)}';document.head.appendChild(st)})();
