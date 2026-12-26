@@ -70,16 +70,25 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(LN.team)return renderTeam(box);
   if(LN.or&&LN.tp)return renderOr(box);
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
-  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules for every position. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p></div>';
-  h+=roadmap()+orCard();
   var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
-  if(my.length)h+='<div class="card lnasgme"><b>'+IC('pin')+' Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
-  var SD=lnSide();h+='<div class="sulaybar" style="margin-top:12px"><div class="sulay" role="group" aria-label="Show modules for"><button type="button" data-lsd="foh" class="'+(SD==='foh'?'on':'')+'" aria-pressed="'+(SD==='foh')+'">FOH</button><button type="button" data-lsd="boh" class="'+(SD==='boh'?'on':'')+'" aria-pressed="'+(SD==='boh')+'">BOH</button></div><span class="small">'+LN.d.mods.filter(function(m){return modSide(m)===SD}).length+' modules</span></div>';
-  LN.d.mods.filter(function(m){return modSide(m)===SD}).forEach(function(m){var b=best(LN.d.mine||[],m.id);
-    h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">'+IC('book')+'</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · '+H(evName(m))+'</small></span>'+
-      ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">'+IC('pin')+' Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
-  if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">'+IC('chart')+' Team progress and assign</button></div>';
+  var T=LN.tp||{},hasMine=!!((T.plans&&T.plans.length)||my.length||T.orient);
+  var TAB=LN.tab||(hasMine?'mine':'all');
+  var h='<div class="sulaybar lntabs"><div class="sulay" role="tablist" aria-label="Learn"><button type="button" role="tab" data-ltab="mine" class="'+(TAB==='mine'?'on':'')+'" aria-selected="'+(TAB==='mine')+'">My training'+(my.length?' <span class="sbadge">'+my.length+'</span>':'')+'</button><button type="button" role="tab" data-ltab="all" class="'+(TAB==='all'?'on':'')+'" aria-selected="'+(TAB==='all')+'">All modules</button></div></div>';
+  if(TAB==='mine'){
+    h+=roadmap();
+    if(my.length)h+='<div class="card"><h3>'+IC('pin')+' Assigned to you</h3><div class="lnlinks" style="margin-top:8px">'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<button type="button" class="lnlink" data-lm="'+H(m.id)+'">'+IC('book')+' <span style="flex:1">'+H(m.t)+(a.due?'<br><span class="small'+(x.late?' late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</span><span class="lnst">Start ›</span></button>':''}).join('')+'</div></div>';
+    h+=orCard();
+    if(!(T.plans&&T.plans.length)&&!my.length)h+='<div class="card"><p class="small" style="margin:0">Nothing is assigned to you right now. Your leaders will add a training plan here. You can look at any module in All modules.</p></div>';
+  }else{
+    h+='<p class="small" style="margin:0 4px 10px">Training modules for every position. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p>';
+    var SD=lnSide();h+='<div class="sulaybar"><div class="sulay" role="group" aria-label="Show modules for"><button type="button" data-lsd="foh" class="'+(SD==='foh'?'on':'')+'" aria-pressed="'+(SD==='foh')+'">FOH</button><button type="button" data-lsd="boh" class="'+(SD==='boh'?'on':'')+'" aria-pressed="'+(SD==='boh')+'">BOH</button></div><span class="small">'+LN.d.mods.filter(function(m){return modSide(m)===SD}).length+' modules</span></div>';
+    LN.d.mods.filter(function(m){return modSide(m)===SD}).forEach(function(m){var b=best(LN.d.mine||[],m.id);
+      h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">'+IC('book')+'</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · '+H(evName(m))+'</small></span>'+
+        ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">'+IC('pin')+' Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
+  }
+  if(LV()>=2&&TAB==='all')h+='<div class="actions" style="margin-top:12px"><button id="ln_team">'+IC('chart')+' Team progress and assign</button></div>';
   box.innerHTML=h;
+  box.querySelectorAll('[data-ltab]').forEach(function(b){b.onclick=function(){LN.tab=b.dataset.ltab;render();scrollTo(0,0)}});
   box.querySelectorAll('[data-lsd]').forEach(function(b){b.onclick=function(){LN.sd=b.dataset.lsd;try{localStorage.setItem('tt_ln_side',LN.sd)}catch(e){}render()}});
   var lo=$('ln_or');if(lo)lo.onclick=function(){LN.or=true;render();scrollTo(0,0)};
   box.querySelectorAll('[data-lm]').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.lm;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
