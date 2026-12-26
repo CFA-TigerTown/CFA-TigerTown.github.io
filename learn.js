@@ -31,7 +31,7 @@ window.lnOpen=function(id){LN.cur=id;LN.team=false;LN.res=null;LN.ans={};locatio
 /* ===== My training plan (roadmap) and orientation (Dec 26 2026) ===== */
 function tpCall(t){return api('POST',{tp:t}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Something went wrong.');return r})}
 function tpLoad(){tpCall({op:'mine'}).then(function(r){LN.tp=r;render()},function(){LN.tp=LN.tp||{plans:[],docs:[],pw:[],gkq:[],err:1}})}
-function modFor(pos){return LN.d?LN.d.mods.filter(function(m){return m.pos&&m.pos===pos})[0]:null}
+function modFor(pos){return LN.d?LN.d.mods.filter(function(m){return m.pos&&String(m.pos).split('|').indexOf(pos)>=0})[0]:null}
 function fdt(t){var d=new Date(t);return fmt(t)+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 function roadmap(){var T=LN.tp;if(!T||!T.plans||!T.plans.length)return'';var h='';
   T.plans.filter(function(pl){return pl.status!=='done'}).concat(T.plans.filter(function(pl){return pl.status==='done'}).slice(0,1)).forEach(function(pl){var st=pl.steps.filter(function(s){return s.pos}),cur=st.filter(function(s){return!s.done})[0],n=st.filter(function(s){return s.done}).length;
@@ -66,7 +66,7 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(LN.team)return renderTeam(box);
   if(LN.or&&LN.tp)return renderOr(box);
   var m=LN.cur&&mod(LN.cur);if(m)return renderMod(box,m);
-  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules that match our evaluations. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p></div>';
+  var h='<div class="card"><h3>Learn</h3><p class="small" style="margin:0">Training modules for every position. Pathway videos and pages open right in each lesson on a computer. On iPhone and iPad they open in the Pathway app.</p></div>';
   h+=roadmap()+orCard();
   var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
   if(my.length)h+='<div class="card lnasgme"><b>'+IC('pin')+' Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';

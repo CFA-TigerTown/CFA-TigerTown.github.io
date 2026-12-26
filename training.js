@@ -39,7 +39,7 @@ function evRow(s){var r=score(s),how=resolve(s).how;return'<button type="button"
 /* ---- server ---- */
 function call(tr){if(!syncOn())return Promise.reject(new Error('This device isn’t connected. Open the pinned GroupMe link first.'));
   tr.by=byName();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?(window.LV&&LV()?'Sign-in problem. Sign out, then sign in again.':'Wrong access key. Open the pinned GroupMe link again.'):(e||'Something went wrong.'))}
-    if(r.db){TR.db=r.db;TR.at=Date.now();trSaveLocal()}return r})}
+    if(r.db){if(r.db.lnmods)TR.lnmods=r.db.lnmods;TR.db=r.db;TR.at=Date.now();trSaveLocal()}return r})}
 function load(quiet){if(TR.busy)return;TR.busy=true;TR.err='';if(!quiet)render();
   call({op:'get'}).then(function(){TR.busy=false;render()},function(e){TR.busy=false;TR.err=e.message;render()})}
 
@@ -250,6 +250,8 @@ function findP(n){var k=NK(n);return TR.db.people.filter(function(p){return full
 function hsTrainees(){var m={},sc=TR.db.sched||{};Object.keys(sc).forEach(function(d){(sc[d]||[]).forEach(function(x){var j=String(x.j||'');if(TPX.test(j)&&!TPN.test(j)){var p=findP(x.n);if(p&&p.status!=='inactive')m[p.id]=p}})});return Object.keys(m).map(function(k){return m[k]})}
 function posPlan(p){return (p.plans||[]).filter(function(x){return x.status!=='done'&&x.steps.some(function(s){return s.pos})})[0]||null}
 function nextStep(pl){return pl?pl.steps.filter(function(s){return!s.done&&s.pos})[0]||null:null}
+function lnFor(pos){return (TR.lnmods||[]).filter(function(m){return m.pos&&String(m.pos).split('|').indexOf(pos)>=0})[0]||null}
+function lnPass(p,mid){var ks=fulls(p);return ((TR.db&&TR.db.learn)||[]).filter(function(x){return x.m===mid&&x.pass&&ks.indexOf(NK(x.name))>=0})[0]||null}
 function fmtDT(t){if(!t)return'';var d=new Date(t);return fmtD(t)+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 function orientOf(p){var ks=fulls(p);return (TR.db.orient||[]).filter(function(o){return ks.indexOf(NK(o.name))>=0})[0]||null}
 function back(lbl){return'<button class="back" type="button" id="tp_back">‹ '+(lbl||'Training needs')+'</button>'}
@@ -284,9 +286,9 @@ function renderPlan(box){var db=TR.db,p=db.people.filter(function(x){return x.id
   h+='<div class="card trprof"><div class="trprofhead"><span class="trav big">'+H(initials(p.name))+'</span><div><div class="evtitle" style="margin:0">'+H(dname(p))+'</div><div class="small" style="margin:2px 0 0">'+H(p.role||'Team Member')+(cur?' · now learning <b>'+H(cur.pos)+'</b>':'')+'</div></div></div></div>';
   if(pl){h+='<div class="card"><h3>Roadmap</h3><div class="tproad">'+pl.steps.filter(function(s){return s.pos}).map(function(s){var now=cur&&s.id===cur.id;
       return'<div class="tpst '+(s.done?'done':now?'now':'')+'"><span class="tpdot">'+(s.done?'✓':'')+'</span><div class="tpbody"><b>'+H(s.pos)+'</b>'+(now?' <span class="surate sutn">priority</span>':'')+
-        '<div class="small">'+(s.done?'Trained · signed off by '+H(s.by||'?')+' · '+H(fmtDT(s.at)):now?'Learning now':'Next up')+'</div></div>'+
+        '<div class="small">'+(s.done?'Trained · signed off by '+H(s.by||'?')+' · '+H(fmtDT(s.at)):now?'Learning now':'Next up')+'</div>'+(function(){var m=lnFor(s.pos);if(!m)return'';var ps=lnPass(p,m.id);return'<div class="small">'+IC('book')+' Learn: '+H(m.t)+' · '+(ps?'<b style="color:var(--ok)">passed '+H(fmtD(ps.at))+'</b>':'not passed yet')+'</div>'})()+'</div>'+
         (s.done?'<button type="button" data-tsu="'+H(s.id)+'">Undo</button>':'<button type="button" class="'+(now?'primary':'')+'" data-tsd="'+H(s.id)+'">Mark trained</button>')+'</div>'}).join('')+'</div>'+
-      '<p class="small" style="margin:8px 0 0">Mark trained when they can do the position well. It is saved on their profile with your name and the time, and the next position becomes the priority.</p></div>'}
+      '<p class="small" style="margin:8px 0 0">Saving the plan assigns the Learn module for each open position, so it shows in their Learn tab. Mark trained when they can do the position well. It is saved on their profile with your name and the time, and the next position becomes the priority.</p></div>'}
   var T=db.ptpl||[];
   h+='<div class="card"><h3>'+(pl?'Change the plan':'Make a plan')+'</h3>'+(T.length?'<div class="row"><label class="wide">Start from a template<select id="tp_tsel"><option value="">Custom plan</option>'+T.map(function(t){return'<option value="'+H(t.id)+'"'+(E.tpl===t.id?' selected':'')+'>'+H(t.name)+' ('+t.steps.length+')</option>'}).join('')+'</select></label></div>':'<p class="small">Tip: make plan templates to reuse the same order for new people.</p>')+
     '<label class="wide">Plan name<input id="tp_title" value="'+H(E.title)+'"></label>'+stepsEd(E.steps,true)+
