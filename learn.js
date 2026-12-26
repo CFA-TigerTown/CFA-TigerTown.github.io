@@ -59,6 +59,10 @@ function renderOr(box){var T=LN.tp,seen=(T.orient&&T.orient.seen)||{},h='<button
   box.querySelectorAll('[data-doc]').forEach(function(b){b.onclick=function(){b.disabled=true;$('ln_dmsg').textContent='Opening…';tpCall({op:'doc',id:b.dataset.doc}).then(function(r){LN.doc=r.doc;seenIt('doc:'+r.doc.id);render();scrollTo(0,0)},function(e){b.disabled=false;$('ln_dmsg').textContent=e.message})}});
   $('ln_gks').onclick=function(){var a={},btn=this;box.querySelectorAll('[data-gk]').forEach(function(i){a[i.dataset.gk]=i.value.trim()});btn.disabled=true;btn.textContent='Saving…';
     tpCall({op:'gk',ans:a}).then(function(r){T.gk=r.gk;T.orient=T.orient||{};T.orient.seen=r.seen;toast('Saved. Thank you!');var y=scrollY;renderOr(box);scrollTo(0,y)},function(e){btn.disabled=false;btn.textContent='Send to my leaders';toast(e.message)})}}
+/* FOH / BOH split (Dec 26 2026) */
+var BOHM={bun:1,bis:1,mini:1,nug:1,fry:1,brd:1,mach:1,reg:1,spc:1,prep:1};
+function modSide(m){return m.side||(BOHM[m.id]?'boh':'foh')}
+function lnSide(){if(LN.sd)return LN.sd;try{var v=localStorage.getItem('tt_ln_side');if(v==='foh'||v==='boh')return v}catch(e){}return'foh'}
 function render(){var box=$('v_ln');if(!box||box.hidden)return;
   if(LN.busy&&!LN.d){box.innerHTML='<div class="card"><p class="empty">Loading…</p></div>';return}
   if(LN.err&&!LN.d){box.innerHTML='<div class="card"><p class="small" style="color:var(--bad)">'+H(LN.err)+'</p><button id="ln_retry">Try again</button></div>';$('ln_retry').onclick=load;return}
@@ -70,11 +74,13 @@ function render(){var box=$('v_ln');if(!box||box.hidden)return;
   h+=roadmap()+orCard();
   var my=(LN.d.myAsg||[]).filter(function(a){return aStat(a,LN.d.mine||[]).st!=='passed'});
   if(my.length)h+='<div class="card lnasgme"><b>'+IC('pin')+' Assigned to you: '+my.length+' module'+(my.length>1?'s':'')+'</b>'+my.map(function(a){var m=mod(a.m),x=aStat(a,LN.d.mine||[]);return m?'<div>'+H(m.t)+(a.due?' · <span class="'+(x.late?'late':'')+'">due '+fmtYmd(a.due)+(x.late?' (late)':'')+'</span>':'')+'</div>':''}).join('')+'</div>';
-  LN.d.mods.forEach(function(m){var b=best(LN.d.mine||[],m.id);
+  var SD=lnSide();h+='<div class="sulaybar" style="margin-top:12px"><div class="sulay" role="group" aria-label="Show modules for"><button type="button" data-lsd="foh" class="'+(SD==='foh'?'on':'')+'" aria-pressed="'+(SD==='foh')+'">FOH</button><button type="button" data-lsd="boh" class="'+(SD==='boh'?'on':'')+'" aria-pressed="'+(SD==='boh')+'">BOH</button></div><span class="small">'+LN.d.mods.filter(function(m){return modSide(m)===SD}).length+' modules</span></div>';
+  LN.d.mods.filter(function(m){return modSide(m)===SD}).forEach(function(m){var b=best(LN.d.mine||[],m.id);
     h+='<button type="button" class="lnmod" data-m="'+H(m.id)+'"><span class="lnic">'+IC('book')+'</span><span class="lnmt"><b>'+H(m.t)+'</b><small>'+m.lessons.length+' lessons · about '+m.mins+' min · '+H(evName(m))+'</small></span>'+
       ((LN.d.myAsg||[]).some(function(a){return a.m===m.id&&aStat(a,LN.d.mine||[]).st!=='passed'})?'<span class="lnst no">'+IC('pin')+' Assigned</span>':b?(b.pass?'<span class="lnst ok">✓ Passed '+fmt(b.at)+'</span>':'<span class="lnst no">'+b.score+'/'+b.of+' · try again</span>'):'<span class="lnst">Start ›</span>')+'</button>'});
   if(LV()>=2)h+='<div class="actions" style="margin-top:12px"><button id="ln_team">'+IC('chart')+' Team progress and assign</button></div>';
   box.innerHTML=h;
+  box.querySelectorAll('[data-lsd]').forEach(function(b){b.onclick=function(){LN.sd=b.dataset.lsd;try{localStorage.setItem('tt_ln_side',LN.sd)}catch(e){}render()}});
   var lo=$('ln_or');if(lo)lo.onclick=function(){LN.or=true;render();scrollTo(0,0)};
   box.querySelectorAll('[data-lm]').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.lm;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
   box.querySelectorAll('.lnmod[data-m]').forEach(function(b){b.onclick=function(){LN.cur=b.dataset.m;LN.res=null;LN.ans={};render();scrollTo(0,0)}});
