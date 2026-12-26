@@ -215,7 +215,7 @@ function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=
       ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
-      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
+      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
         (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
         (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
         (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
@@ -261,6 +261,33 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
   var msg=lbl+': '+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random':'')+'.';
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' still open.';
   toast(msg+' Check it, then Save.')}
+/* ---- keep the view where it was when the same setup is drawn again (Dec 26 2026) ---- */
+function keepScroll(box,su){var key=(su.id||'new:'+su.date+su.side+su.from)+'|'+(S.mode||'')+'|'+lay(),sc=box.querySelector('.sucols'),x=sc?sc.scrollLeft:0,y=window.scrollY,same=S._sk===key;S._sk=key;
+  return function(){if(!same)return;var n=box.querySelector('.sucols');if(n)n.scrollLeft=x;window.scrollTo(window.scrollX,y)}}
+/* ---- drag a nameplate to another position (Dec 26 2026). Mouse: drag. Touch: press and hold, then drag. ---- */
+function wireDrag(box,su){if(S.sel)return;
+  var D=null,tmr=null,start=null,raf=null;
+  var cardAt=function(x,y){if(D&&D.g)D.g.style.display='none';var el=document.elementFromPoint(x,y);if(D&&D.g)D.g.style.display='';return el&&el.closest?el.closest('.sucard[data-pick]'):null};
+  var edge=function(){if(!D||!D.on)return;var dx=0,dy=0,W=window.innerWidth,Hh=window.innerHeight;if(D.x<40)dx=-14;else if(D.x>W-40)dx=14;if(D.y<70)dy=-14;else if(D.y>Hh-70)dy=14;
+    if(dx){var sc=box.querySelector('.sucols');if(sc)sc.scrollLeft+=dx}if(dy)window.scrollBy(0,dy);hover();raf=requestAnimationFrame(edge)};
+  var hover=function(){var c=cardAt(D.x,D.y);box.querySelectorAll('.sudrop').forEach(function(e){if(e!==c)e.classList.remove('sudrop')});if(c&&+c.dataset.pick!==D.i)c.classList.add('sudrop')};
+  var begin=function(){if(!D)return;D.on=true;var r=D.el.getBoundingClientRect();var g=D.el.cloneNode(true);g.className+=' sughost';g.style.width=r.width+'px';g.style.left=(D.x-D.ox)+'px';g.style.top=(D.y-D.oy)+'px';document.body.appendChild(g);D.g=g;D.el.classList.add('sudragging');document.body.classList.add('sudragon');try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}raf=requestAnimationFrame(edge)};
+  var move=function(x,y){D.x=x;D.y=y;if(!D.on){if(Math.abs(x-D.sx)+Math.abs(y-D.sy)>6){if(D.touch){clear();return}begin()}else return}D.g.style.left=(x-D.ox)+'px';D.g.style.top=(y-D.oy)+'px';hover()};
+  var end=function(){if(!D)return;var d=D;clear();if(!d.on)return;d.block=true;
+    var c=cardAt(d.x,d.y);if(c){var t=+c.dataset.pick;if(t!==d.i&&su.pos[t]&&su.pos[d.i]){var x=su.pos[d.i].people.splice(d.j,1)[0];if(x){su.pos[t].people.push(x);chg();render();toast('Moved '+x.n+' to '+su.pos[t].name+'.');return}}}render()};
+  var clear=function(){clearTimeout(tmr);cancelAnimationFrame(raf);if(D){if(D.g&&D.g.parentNode)D.g.parentNode.removeChild(D.g);if(D.el)D.el.classList.remove('sudragging')}document.body.classList.remove('sudragon');box.querySelectorAll('.sudrop').forEach(function(e){e.classList.remove('sudrop')});D=null};
+  box.querySelectorAll('.superson[data-drag]').forEach(function(el){
+    var pr=el.dataset.drag.split('.'),i=+pr[0],j=+pr[1];
+    var down=function(x,y,touch,tg){if(tg.closest('button:not(.suname),select,input'))return false;var r=el.getBoundingClientRect();D={el:el,i:i,j:j,sx:x,sy:y,x:x,y:y,ox:x-r.left,oy:y-r.top,touch:touch};return true};
+    el.addEventListener('mousedown',function(e){if(e.button!==0)return;if(!down(e.clientX,e.clientY,false,e.target))return;
+      var mm=function(ev){if(D)move(ev.clientX,ev.clientY)},mu=function(){document.removeEventListener('mousemove',mm);document.removeEventListener('mouseup',mu);end()};
+      document.addEventListener('mousemove',mm);document.addEventListener('mouseup',mu)});
+    el.addEventListener('touchstart',function(e){if(e.touches.length!==1)return;var t=e.touches[0];if(!down(t.clientX,t.clientY,true,e.target))return;tmr=setTimeout(begin,350)},{passive:true});
+    el.addEventListener('touchmove',function(e){if(!D)return;var t=e.touches[0];if(D.on)e.preventDefault();move(t.clientX,t.clientY)},{passive:false});
+    el.addEventListener('touchend',function(e){if(D&&D.on)e.preventDefault();end()});
+    el.addEventListener('touchcancel',function(){clear()});
+    el.addEventListener('contextmenu',function(e){if(D)e.preventDefault()});
+    el.addEventListener('click',function(e){if(el._blk){e.stopPropagation();e.preventDefault();el._blk=false}},true)})}
 /* ---- tap a position: pick who goes there (Dec 19 2026) ---- */
 function wirePick(box,su){if(S.mode==='view'&&su.id)return;var open=function(i){S.sheet={t:'pick',i:i};S.arm='';render()};
   box.querySelectorAll('[data-pickb]').forEach(function(b){b.onclick=function(e){e.stopPropagation();open(+b.dataset.pickb)}});
@@ -449,7 +476,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
   h+='<div class="trsave suft">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 6px;font-size:12px">'+pr.e.map(H).join(' ')+'</p>':'')+
     '<div class="suftb"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save</button><button id="se_text">Copy text</button><button id="se_tpl">Template</button></div></div>';
   if(S.sheet)h+=sheetHtml(su,P);
-  box.innerHTML=h;wire(box);wireLay(box,su);wirePick(box,su);if(S.sheet)wireSheet(box,su)}
+  var ks=keepScroll(box,su);box.innerHTML=h;ks();wire(box);wireLay(box,su);wirePick(box,su);wireDrag(box,su);if(S.sheet)wireSheet(box,su)}
 
 function openSu(id,quiet){var x=(S.db.setups||[]).filter(function(s){return s.id===id})[0];if(!x){S.view='list';S.cur=null;if(!quiet)render();return}
   S.cur=JSON.parse(JSON.stringify(x));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.mode='view';if(!quiet)render()}
@@ -465,7 +492,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   h+=layout(su,function(p){return viewCard(su,p)});
   h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
-  box.innerHTML=h;
+  var ks=keepScroll(box,su);box.innerHTML=h;ks();
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
   $('sv_pick').onchange=function(){openSu(this.value)};
   $('sv_edit').onclick=function(){S.mode='edit';S.sheet=null;S.dirty=false;render();window.scrollTo(0,0)};
