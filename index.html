@@ -467,6 +467,56 @@ body:not(.shop) .trrow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--
 .lnroad .lnrh{display:flex;gap:10px;align-items:center;margin:0 0 10px}.lnrm{display:inline-flex;gap:6px;align-items:center;margin-top:6px;min-height:34px;padding:4px 12px;font-size:13px;border-radius:999px;font-weight:700}
 .lnlinks{display:grid;gap:8px}.lnlink{display:flex;gap:8px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--text);font-weight:600;background:var(--card);text-align:left;width:100%}
 .lnlink.seen{color:var(--ok);border-color:var(--ok)}.lndocb{line-height:1.55;font-size:15px}.lndocb p{margin:0 0 10px}.lndocb ul,.lndocb ol{padding-left:22px}
+
+/* ===== Look v3 "station bands" (Dec 26 2026): each part of the store gets its own color band, a waffle-fry lattice and expanded type ===== */
+:root{--st:#dd0031;--stdk:#a3001f;--stfg:#fff;--lat:rgba(255,255,255,.055)}
+body[data-view]{--accent:var(--st);--accentdk:var(--stdk);--accentfg:var(--stfg)}
+body[data-view="setups"]{--st:#004f71;--stdk:#00324a}
+body[data-view="training"]{--st:#7a0f27;--stdk:#520918}
+body[data-view="learn"]{--st:#2f6b3a;--stdk:#1e4a26}
+body[data-view="moo"]{--st:#e8a317;--stdk:#b87a00;--stfg:#2a1d00;--lat:rgba(60,40,0,.07)}
+body[data-view="admin"],body[data-view="manager"]{--st:#26303f;--stdk:#151b25}
+html body{font-family:"Archivo",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.band{position:relative;margin:0 -14px 16px;padding:16px 18px 18px;color:var(--stfg);background-color:var(--st);
+  background-image:linear-gradient(45deg,var(--lat) 25%,transparent 25%,transparent 75%,var(--lat) 75%),linear-gradient(-45deg,var(--lat) 25%,transparent 25%,transparent 75%,var(--lat) 75%),linear-gradient(180deg,transparent 40%,var(--stdk));
+  background-size:44px 44px,44px 44px,100% 100%;border-radius:0 0 26px 26px;overflow:hidden}
+.band[hidden]{display:none}
+.bandt{font-weight:900;font-stretch:125%;font-size:clamp(34px,10vw,56px);line-height:.92;letter-spacing:-.02em;margin:4px 2px 14px}
+.bandt:empty{display:none}
+@media (prefers-reduced-motion:no-preference){.bandt.in{animation:bandin .45s cubic-bezier(.2,.8,.2,1)}@keyframes bandin{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}}
+html body .band .whobar{color:var(--stfg);opacity:.85;margin:0 2px 10px}
+html body .band .whobar a,html body .band .whobar button{color:var(--stfg)!important}
+body:not(.shop) #band #tabs{background:rgba(0,0,0,.18);box-shadow:none;border:0;margin:0;padding:4px}
+body[data-view="moo"]:not(.shop) #band #tabs{background:rgba(60,40,0,.12)}
+body:not(.shop) #band #tabs button{color:var(--stfg);opacity:.86;font-weight:700;min-height:42px;padding:0 14px;white-space:nowrap;flex:0 0 auto}
+body:not(.shop) #band #tabs button.on{background:#fff;color:var(--st);opacity:1;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+body[data-view="moo"]:not(.shop) #band #tabs button.on{color:#7a5200}
+body.onhome .band{border-radius:0;margin-bottom:16px;padding-top:6px}
+body.onhome .opsbrand{margin-bottom:0;border-radius:0}
+/* headings: expanded, heavy */
+html body h2,html body h3,html body .evtitle{font-stretch:118%;font-weight:850;letter-spacing:-.015em}
+html body .card{border-radius:20px;border:1px solid var(--line);box-shadow:none}
+html body .kpi{border-radius:18px;border:0;background:var(--card);position:relative;overflow:hidden}
+html body .kpi .v{font-stretch:125%;font-weight:900;color:var(--st)}
+html body .kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--st)}
+/* list rows read like order tickets: a colored stub on the left */
+html body .trrow,html body .lnmod{position:relative;border:1px solid var(--line);border-radius:14px;padding-left:18px;transition:transform .12s,border-color .12s}
+html body .trrow:before,html body .lnmod:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:var(--st);opacity:.85}
+html body .trrow:active,html body .lnmod:active,html body button:active{transform:scale(.985)}
+html body .trav{background:color-mix(in srgb,var(--st) 12%,transparent)!important;color:var(--st)!important;font-weight:800}
+html body .lnic,html body .lnic svg{color:var(--st)}
+html body button.primary{background:var(--st);border-color:var(--st);color:var(--stfg);box-shadow:0 6px 16px color-mix(in srgb,var(--st) 30%,transparent);font-stretch:110%;font-weight:800}
+html body .trbar i,html body .trpbar i{background:var(--st)}
+html body .sulay button.on{color:var(--st)}
+html body input:focus,html body select:focus,html body textarea:focus{outline:2px solid var(--st);outline-offset:1px;border-color:var(--st)}
+html body button:focus-visible,html body a:focus-visible{outline:3px solid var(--st);outline-offset:2px}
+body:not(.shop) #band #tabs button.on::after{display:none}
+body:not(.shop) #band #tabs{border-radius:14px;gap:2px}
+body:not(.shop) #band #tabs button{border-radius:10px}
+body:not(.shop) #band .whobar b{color:var(--stfg)}
+body.onhome #band{background-image:none;background-color:#c8102e}
+#v_su>.trhead:first-child,#v_tr>.trhead:first-child,#v_ln>.card:first-child>h3{display:none}
+html body .tpst.now .tpdot{border-color:var(--st);color:var(--st)}html body .tpst.now .tpbody b{color:var(--st)}
 </style>
 </head>
 <body>
@@ -478,6 +528,7 @@ body:not(.shop) .trrow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--
 <header class="ssbrand"><div class="ss-eyebrow">Chick-fil-A TigerTown</div><div class="ss-title">Secret Shopper</div><div class="ss-sub">Your honest answers go straight to the store and help our team grow.</div></header>
 <div id="updbar" class="updbar" hidden><b>Update available.</b> Close the app and open it again to get it. <button id="updnow" type="button">Update now</button></div>
 <p class="status" id="status"></p>
+<div class="band" id="band"><div class="bandt" id="bandt"></div>
 <p class="whobar" id="whobar" hidden></p>
 
 <div class="tabs" role="tablist" id="tabs">
@@ -488,6 +539,7 @@ body:not(.shop) .trrow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--
   <button id="t_mb" role="tab" hidden>Moo Bucks</button>
   <button id="t_mgr" role="tab">Reports</button>
   <button id="t_ad" role="tab" hidden>Admin</button>
+</div>
 </div>
 
 <!-- SIGN IN -->

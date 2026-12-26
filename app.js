@@ -288,7 +288,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v172';
+var APP_VER='tt-evals-v173';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -1082,7 +1082,8 @@ $('li_num').addEventListener('keydown',function(e){if(e.key==='Enter')$('li_go')
 $('li_shop').onclick=function(e){e.preventDefault();L.role='shop';lsave();location.hash='';go('home')};
 
 /* ===== Views ===== */
-function go(v){v=gateView(v);view=v;try{applyRole()}catch(e){}$('status').hidden=v==='login'||LV()===1;if(v==='login'){$('tabs').hidden=true;$('whobar').hidden=true}if(v==='manager')mTypes();var m=v==='manager',tr=v==='training',su=v==='setups',ad=v==='admin',lg=v==='login',ln=v==='learn',mb=v==='moo';
+function bandSet(v){try{document.body.dataset.view=v==='sheet'?(window.sh&&sh.type==='shop'?'shop':'home'):v;var T={training:'Training',setups:'Setups',learn:'Learn',moo:'Moo Bucks',admin:'Admin',manager:'Reports'},t=$('bandt'),n=T[v]||'';if(t&&t.textContent!==n){t.textContent=n;t.classList.remove('in');void t.offsetWidth;if(n)t.classList.add('in')}var bd=$('band');if(bd)bd.hidden=v==='login'}catch(e){}}
+function go(v){v=gateView(v);view=v;bandSet(v);try{applyRole()}catch(e){}$('status').hidden=v==='login'||LV()===1;if(v==='login'){$('tabs').hidden=true;$('whobar').hidden=true}if(v==='manager')mTypes();var m=v==='manager',tr=v==='training',su=v==='setups',ad=v==='admin',lg=v==='login',ln=v==='learn',mb=v==='moo';
   $('v_home').hidden=v!=='home';$('v_sheet').hidden=v!=='sheet';$('v_mgr').hidden=!m;$('v_tr').hidden=!tr;$('v_su').hidden=!su;$('v_ln').hidden=!ln;$('v_mb').hidden=!mb;$('v_ad').hidden=!ad;$('v_login').hidden=!lg;
   $('t_eval').classList.toggle('on',!m&&!tr&&!su&&!ad&&!ln&&!mb);$('t_ln').classList.toggle('on',ln);$('t_mb').classList.toggle('on',mb);if(ln&&window.lnShow)lnShow();if(mb&&window.mbShow)mbShow();try{var on_=document.querySelector('#tabs button.on');if(on_&&on_.scrollIntoView)on_.scrollIntoView({block:'nearest',inline:'center'})}catch(e){}$('t_mgr').classList.toggle('on',m);$('t_tr').classList.toggle('on',tr);$('t_su').classList.toggle('on',su);$('t_ad').classList.toggle('on',ad);if(tr&&window.trShow)trShow();if(su&&window.suShow)suShow();if(ad&&window.adShow)adShow();if(lg)showLogin();
   document.body.classList.toggle('shop',v==='sheet'?!!(sh&&sh.type==='shop'):(v==='home'&&L.role==='shop'));var wasHome=document.body.classList.contains('onhome');if(v==='home'&&!wasHome&&window.nextQuote&&window.__qShown)window.nextQuote();window.__qShown=1;document.body.classList.toggle('onhome',v==='home');brand();
