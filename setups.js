@@ -267,7 +267,7 @@ function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=
     p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=false,bad=false,on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
       h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':restTxt(su,p,x)?'<small>'+H(restTxt(su,p,x))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button>'+budBtn(su,x)+''+
-        (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
+        (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+onlyRow(su,p,x,i,j)+
         (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
         (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
     if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
@@ -371,8 +371,16 @@ function trainFill(su,f,t){var whole=!f;f=f||su.from;t=t||su.to;var a=t2m(f),b=t
 function spanOf(su,p,e){var a=t2m(e.from||p.from||su.from),b=t2m(e.to||p.to||su.to);if(a==null||b==null)return null;if(b<=a)b+=1440;return[a,b]}
 function isRot(p){return/\d{1,2}\s*&\s*\d{1,2}/.test(String(p.name||''))&&isIpos(p.name)}
 function isTimed(p,e){return!!(e.from||e.to||p.from||p.to||isRot(p))}
-function blocksOf(su,p,e){if(e.from||e.to||p.from||p.to){var w=spanOf(su,p,e);return w?[w]:[]}return isRot(p)?ipRanges(su,p):[]}
-function blockTxt(su,p,e){if(e.from&&e.to)return rng(e.from,e.to);if(p.from&&p.to)return rng(p.from,p.to);var r=isRot(p)?ipRanges(su,p):[];return r.map(function(z){return hm(z[0])+'–'+hm(z[1])}).join(', ')}
+/* a person on a take-turns IPOS spot (10 & 12) can work both hours or only some: e.only = start minutes, e.g. "720" = 12p-1p only */
+function onlyOf(e){return String(e&&e.only||'').split(',').filter(Boolean).map(Number)}
+function rotBlocks(su,p,e){var r=ipRanges(su,p),o=onlyOf(e);if(!o.length)return r;var f=r.filter(function(z){return o.indexOf(z[0]%1440)>=0});return f.length?f:r}
+function reqStarts(su,p){if(!p.reqAt||!isRot(p))return'';var on=p.reqAt.split(',').map(function(x){var a=x.split('-');return[t2m(a[0]),t2m(a[1])]});
+  var all=ipRanges(su,p),r=all.filter(function(z){return on.some(function(o){return z[0]%1440>=o[0]&&z[1]%1440<=(o[1]||1440)})});return r.length&&r.length<all.length?r.map(function(z){return z[0]%1440}).join(','):''}
+function newEnt(su,p,k,n){var e={k:k,n:n,from:'',to:''},o=reqStarts(su,p);if(o)e.only=o;return e}
+function onlyRow(su,p,x,i,j){if(!isRot(p)||x.from||x.to||x.bz)return'';var r=ipRanges(su,p);if(r.length<2)return'';var o=onlyOf(x);
+  return'<div class="suonly" role="group" aria-label="Hours '+H(x.n)+' works on this spot"><span>Works</span>'+r.map(function(z){var on=!o.length||o.indexOf(z[0]%1440)>=0;return'<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-only="'+i+'.'+j+'.'+(z[0]%1440)+'">'+(on?'✓ ':'')+H(hm(z[0])+'–'+hm(z[1]))+'</button>'}).join('')+'</div>'}
+function blocksOf(su,p,e){if(e.from||e.to||p.from||p.to){var w=spanOf(su,p,e);return w?[w]:[]}return isRot(p)?rotBlocks(su,p,e):[]}
+function blockTxt(su,p,e){if(e.from&&e.to)return rng(e.from,e.to);if(p.from&&p.to)return rng(p.from,p.to);var r=isRot(p)?rotBlocks(su,p,e):[];return r.map(function(z){return hm(z[0])+'–'+hm(z[1])}).join(', ')+(onlyOf(e).length&&isRot(p)&&rotBlocks(su,p,e).length<ipRanges(su,p).length?' only':'')}
 function restRanges(su,p,x){if(isTimed(p,x)||x.bz)return null;var bl=[];su.pos.forEach(function(q){q.people.forEach(function(e){if(e!==x&&e.k===x.k&&!e.bz&&isTimed(q,e))blocksOf(su,q,e).forEach(function(w){bl.push(w)})})});if(!bl.length)return null;
   var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;var sh=dayShifts(su,x.k);
   var base=sh.length?sh.map(function(z){return[Math.max(z.s,s0),Math.min(z.e,s1)]}).filter(function(r){return r[1]>r[0]}):[[s0,s1]];
@@ -495,7 +503,7 @@ function pickSheet(su,P){var i=S.sheet.i,p=su.pos[i];if(!p)return'';
 function wirePickSheet(box,su){var i=S.sheet.i,p=su.pos[i];if(!p)return;
   var a=box.querySelector('.sush #pk_all');if(a)a.onchange=function(){S.showAll=this.checked;render()};
   box.querySelectorAll('.sush [data-pickp]').forEach(function(b){b.onclick=function(){var k=b.dataset.pickp,x=pool(su).filter(function(y){return y.k===k})[0];
-    p.people.push({k:k,n:x?x.n:k,from:'',to:''});S.sheet=null;S.sel=null;chg();render();toast('Placed '+(x?x.n:'')+' on '+p.name+'.')}})}
+    p.people.push(newEnt(su,p,k,x?x.n:k));S.sheet=null;S.sel=null;chg();render();toast('Placed '+(x?x.n:'')+' on '+p.name+'.')}})}
 /* ---- HotSchedules sync instructions, shown on the Admin tab (Dec 19 2026) ---- */
 window.suSyncCard=function(el){if(!el)return;el.innerHTML=syncCard();
 var bc=$('su_bmcopy');if(bc)bc.onclick=function(){var t=bookmarklet();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Now edit your bookmark and paste it as the address.')},function(){window.prompt('Copy this bookmark code:',t)})};
@@ -870,9 +878,14 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   q('[data-puncopy]').forEach(function(b){b.onclick=function(){var k=b.dataset.puncopy,ix=-1;su.extra.forEach(function(x,i){if(x.k===k)ix=i});if(ix>=0)su.extra.splice(ix,1);if(S.sel&&S.sel.k===k&&total(su,k)-placed(su,k)<=0)S.sel=null;chg();render()}});
   q('[data-sel]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.sel),x=su.pos[a[0]].people[a[1]];if(S.sel&&S.sel.from==='pos'&&S.sel.pi===a[0]&&S.sel.ii===a[1])S.sel=null;else S.sel={from:'pos',pi:a[0],ii:a[1],k:x.k,n:x.n};render()}});
   q('[data-place]').forEach(function(b){b.onclick=function(){var i=+b.dataset.place,s=S.sel;if(!s)return;
-    if(s.from==='pool'){su.pos[i].people.push({k:s.k,n:s.n,from:'',to:''});var left=total(su,s.k)-placed(su,s.k);S.sel=null}
+    if(s.from==='pool'){su.pos[i].people.push(newEnt(su,su.pos[i],s.k,s.n));var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
+  q('[data-only]').forEach(function(b){b.onclick=function(){var a=b.dataset.only.split('.').map(Number),p=su.pos[a[0]],x=p.people[a[1]];if(!x)return;
+    var all=ipRanges(su,p).map(function(z){return z[0]%1440}),o=onlyOf(x);if(!o.length)o=all.slice();var k=o.indexOf(a[2]);
+    if(k>=0){if(o.length===1){toast(x.n.split(' ')[0]+' must work at least one hour here.');return}o.splice(k,1)}else o.push(a[2]);
+    o=all.filter(function(m){return o.indexOf(m)>=0});if(o.length===all.length)delete x.only;else x.only=o.join(',');
+    chg();render();toast(x.n.split(' ')[0]+': '+blockTxt(su,p,x)+'.')}});
   q('[data-bzt]').forEach(function(b){b.onclick=function(){var t='bz'+b.dataset.bzt;S.ot[t]=!S.ot[t];render()}});
   q('[data-pedit]').forEach(function(b){b.onclick=function(){S.sheet={t:'pos',id:su.pos[+b.dataset.pedit].id};render()}});
   q('[data-ptog]').forEach(function(b){b.onclick=function(){var p=su.pos[+b.dataset.ptog];S.ot['p'+p.id]=!S.ot['p'+p.id];render()}});
