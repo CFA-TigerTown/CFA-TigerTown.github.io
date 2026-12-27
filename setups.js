@@ -148,9 +148,11 @@ function fohFor(from,to){var a=t2m(from),b=t2m(to);if(a==null||b==null)return st
 function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o.push({name:r[0],from:r[3]||'',to:r[4]||'',req:r[2]>i,opt:r[2]<0})});return o}
 /* FOH templates with set times on the IPOS and Expo spots (Dec 26 2026): a person placed there gets that time, nothing to type */
 var FOH_REST=STD_FOH.filter(function(r){return r[0]!=='IPOS'&&r[0]!=='Expo'});
-var FOH_AM=[['IPOS 6-8',2,1,'06:00','08:00'],['IPOS 8-10',2,1,'08:00','10:00'],['Expo 6-10',2,1,'06:00','10:00']].concat(FOH_REST);
-var FOH_MID=[['Expo 10-2',2,1],['IPOS Captain',1,1],['IPOS 10 & 12',3,1],['IPOS 11 & 1',3,1]].concat(FOH_REST);
-var FOH_PM=(function(){var o=[['Expo',2,1]];for(var h=14;h<23;h++){var a=h%12||12,b=(h+1)%12||12;o.push(['IPOS '+a+'-'+b,2,1,String(h).padStart(2,'0')+':00',String(h+1).padStart(2,'0')+':00'])}return o.concat(FOH_REST)})();
+/* 4 IPOS spots in each time block; 3 of them required from 8a to 8p, 1 outside that (Dec 26 2026) */
+function ipReq(a,b){return(a>=8*60&&b<=20*60)?3:1}
+var FOH_AM=[['IPOS 6-8',4,ipReq(360,480),'06:00','08:00'],['IPOS 8-10',4,ipReq(480,600),'08:00','10:00'],['Expo 6-10',2,1,'06:00','10:00']].concat(FOH_REST);
+var FOH_MID=[['Expo 10-2',2,1],['IPOS 10 & 12',4,3],['IPOS 11 & 1',4,3]].concat(FOH_REST);
+var FOH_PM=(function(){var o=[['Expo',2,1]];for(var h=14;h<23;h++){var a=h%12||12,b=(h+1)%12||12;o.push(['IPOS '+a+'-'+b,4,ipReq(h*60,(h+1)*60),String(h).padStart(2,'0')+':00',String(h+1).padStart(2,'0')+':00'])}return o.concat(FOH_REST)})();
 var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:00',rows:FOH_AM},{id:'b:foh-mid',side:'foh',name:'FOH 10a–2p',from:'10:00',to:'14:00',rows:FOH_MID},{id:'b:foh-pm',side:'foh',name:'FOH 2p–11p',from:'14:00',to:'23:00',rows:FOH_PM},
   {id:'b:boh-am',side:'boh',part:'Breakfast',name:'BOH 5a–2p',from:'05:00',to:'14:00',rows:[['Specials',1,0],['Regulars/Wrapping',1,0],['Biscuits/Buns',1,0],['Drive Thru Fries',1,0],['Nuggets/Minis',1,0],['Sides/Bowls & Burritos',1,0],['Front Counter Fries',1,0],['ERQA & Safe Daily Critical',1,0],['Machines',1,0],['Filets',1,0],['Nuggets',1,0],['Prep',1,0],['Dishes & Eggs',1,0]]},
   {id:'b:boh-pm',side:'boh',part:'After 10:30',name:'BOH 2p–11p',from:'14:00',to:'23:00',rows:[['Screens',1,0],['Boards',1,0],['Buns',1,0],['Fries 1',1,0],['Nuggets 1',1,0],['Nuggets 2',1,0],['Breader 1',1,0],['Breader 2',1,0],['Machines',1,0],['Prep',1,0],['Dishes',1,0],['Float',1,0],['ERQA & Safe Daily Critical',1,0]]}];
