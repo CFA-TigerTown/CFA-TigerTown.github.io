@@ -148,10 +148,22 @@ function fohFor(from,to){var a=t2m(from),b=t2m(to);if(a==null||b==null)return st
 function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o.push({name:r[0],from:r[3]||'',to:r[4]||'',req:r[2]>i,opt:r[2]<0})});return o}
 /* FOH templates with set times on the IPOS and Expo spots (Dec 26 2026): a person placed there gets that time, nothing to type */
 var FOH_REST=STD_FOH.filter(function(r){return r[0]!=='IPOS'&&r[0]!=='Expo'});
-/* 4 IPOS spots in each time block; 3 of them required from 8a to 8p, 1 outside that (Dec 26 2026) */
-function ipReq(a,b){return(a>=8*60&&b<=20*60)?3:1}
+/* IPOS: 4 spots in each time block. Required: 4 from 12-1 and 5-7, 3 from 8a to 8p, 2 at other times (Dec 26 2026).
+   The rule is kept on every setup: change an IPOS spot's time and its required count follows. */
+function ipHour(h){h=((h%24)+24)%24;return(h===12||h===17||h===18)?4:(h>=8&&h<20)?3:2}
+function ipReq(a,b){var n=0;for(var m=Math.floor(a/60)*60;m<b;m+=60)n=Math.max(n,ipHour(m/60));return n||2}
+function isIpos(name){return/^\s*ipos\b/i.test(String(name||''))||skillFor(name)==='IPOS'}
+/* the hours an IPOS spot covers: its own time, or the hours in a name like "IPOS 10 & 12", or the whole setup */
+function ipRanges(su,p){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return[];if(s1<=s0)s1+=1440;
+  if(p.from&&p.to){var a=t2m(p.from),b=t2m(p.to);if(b<=a)b+=1440;return[[a,b]]}
+  var m=String(p.name||'').match(/(\d{1,2})\s*&\s*(\d{1,2})/);
+  if(m)return[+m[1],+m[2]].map(function(h){var c=[h%12*60,(h%12+12)*60].filter(function(x){return x>=s0&&x<s1})[0];return c==null?null:[c,c+60]}).filter(Boolean);
+  return[[s0,s1]]}
+function ipNeed(su,p){var n=0;ipRanges(su,p).forEach(function(r){n=Math.max(n,ipReq(r[0],r[1]))});return n||2}
+function applyIpos(su){if(!su||su.side!=='foh')return;var G={};su.pos.forEach(function(p){if(!isIpos(p.name)||p.opt)return;var k=p.name+'|'+(p.from||'')+'|'+(p.to||'');(G[k]=G[k]||[]).push(p)});
+  Object.keys(G).forEach(function(k){var g=G[k],need=ipNeed(su,g[0]);g.sort(function(a,b){return b.people.length-a.people.length});g.forEach(function(p,i){p.req=i<need})})}
 var FOH_AM=[['IPOS 6-8',4,ipReq(360,480),'06:00','08:00'],['IPOS 8-10',4,ipReq(480,600),'08:00','10:00'],['Expo 6-10',2,1,'06:00','10:00']].concat(FOH_REST);
-var FOH_MID=[['Expo 10-2',2,1],['IPOS 10 & 12',4,3],['IPOS 11 & 1',4,3]].concat(FOH_REST);
+var FOH_MID=[['Expo 10-2',2,1],['IPOS 10 & 12',4,4],['IPOS 11 & 1',4,3]].concat(FOH_REST);
 var FOH_PM=(function(){var o=[['Expo',2,1]];for(var h=14;h<23;h++){var a=h%12||12,b=(h+1)%12||12;o.push(['IPOS '+a+'-'+b,4,ipReq(h*60,(h+1)*60),String(h).padStart(2,'0')+':00',String(h+1).padStart(2,'0')+':00'])}return o.concat(FOH_REST)})();
 var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:00',rows:FOH_AM},{id:'b:foh-mid',side:'foh',name:'FOH 10a–2p',from:'10:00',to:'14:00',rows:FOH_MID},{id:'b:foh-pm',side:'foh',name:'FOH 2p–11p',from:'14:00',to:'23:00',rows:FOH_PM},
   {id:'b:boh-am',side:'boh',part:'Breakfast',name:'BOH 5a–2p',from:'05:00',to:'14:00',rows:[['Specials',1,0],['Regulars/Wrapping',1,0],['Biscuits/Buns',1,0],['Drive Thru Fries',1,0],['Nuggets/Minis',1,0],['Sides/Bowls & Burritos',1,0],['Front Counter Fries',1,0],['ERQA & Safe Daily Critical',1,0],['Machines',1,0],['Filets',1,0],['Nuggets',1,0],['Prep',1,0],['Dishes & Eggs',1,0]]},
@@ -563,7 +575,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
     var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;diningSlot(S.cur);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
 /* ---- editor ---- */
-function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
+function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   dkey(su);h+=switchBar(su);
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
