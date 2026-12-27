@@ -476,6 +476,11 @@ function ipBuddySwap(su,k,v){if(!ipRot(su).length)return'';var L=ipLanes(su),P=i
     var inm=nameOf(su,ipk);mr.forEach(function(w){p.people.push({k:ipk,n:inm,from:m2t(w[0]),to:m2t(w[1])})});
     msg+=' and '+inm.split(' ')[0]+' takes '+p.name+' then'}
   return msg+'.'}
+/* people with set times on a position are listed top down by start time (e.g. after a buddy swap); no-time people stay first */
+function timeSort(su){var ch=false;su.pos.forEach(function(p){if(isRot(p)||!p.people.some(function(x){return x.from}))return;
+  var key=function(x){var m=t2m(x.from);if(m==null)return-1;var a=t2m(su.from);if(a!=null&&m<a)m+=1440;return m};
+  var b=p.people.map(function(x,i){return{x:x,i:i}}).sort(function(u,v){return key(u.x)-key(v.x)||u.i-v.i}).map(function(o){return o.x});
+  if(b.some(function(x,i){return x!==p.people[i]})){p.people=b;ch=true}});return ch}
 function onlyRow(su,p,x,i,j){if(!isRot(p)||x.from||x.to||x.bz)return'';var r=ipRanges(su,p);if(r.length<2)return'';var o=onlyOf(x);
   return'<div class="suonly" role="group" aria-label="Hours '+H(x.n)+' works on this spot"><span>Works</span>'+r.map(function(z){var on=!o.length||o.indexOf(z[0]%1440)>=0;return'<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-only="'+i+'.'+j+'.'+(z[0]%1440)+'">'+(on?'✓ ':'')+H(hm(z[0])+'–'+hm(z[1]))+'</button>'}).join('')+'</div>'}
 function blocksOf(su,p,e){if(e.from||e.to||p.from||p.to){var w=spanOf(su,p,e);return w?[w]:[]}return isRot(p)?rotBlocks(su,p,e):[]}
@@ -766,7 +771,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
     var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;diningSlot(S.cur);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
 /* ---- editor ---- */
-function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
+function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;if(timeSort(su))S.dirty=true;var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   dkey(su);
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
