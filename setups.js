@@ -148,9 +148,9 @@ function fohFor(from,to){var a=t2m(from),b=t2m(to);if(a==null||b==null)return st
 function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o.push({name:r[0],from:r[3]||'',to:r[4]||'',req:r[2]>i,opt:r[2]<0})});return o}
 /* FOH templates with set times on the IPOS and Expo spots (Dec 26 2026): a person placed there gets that time, nothing to type */
 var FOH_REST=STD_FOH.filter(function(r){return r[0]!=='IPOS'&&r[0]!=='Expo'});
-/* IPOS: 4 spots in each time block. Required: 4 from 12-1 and 5-7, 3 from 8a to 8p, 2 at other times (Dec 26 2026).
+/* IPOS: 4 spots in each time block. Required: 4 from 11-1 and 5-7, 3 from 8a to 8p, 2 at other times (Dec 26 2026).
    The rule is kept on every setup: change an IPOS spot's time and its required count follows. */
-function ipHour(h){h=((h%24)+24)%24;return(h===12||h===17||h===18)?4:(h>=8&&h<20)?3:2}
+function ipHour(h){h=((h%24)+24)%24;return(h===11||h===12||h===17||h===18)?4:(h>=8&&h<20)?3:2}
 function ipReq(a,b){var n=0;for(var m=Math.floor(a/60)*60;m<b;m+=60)n=Math.max(n,ipHour(m/60));return n||2}
 function isIpos(name){return/^\s*ipos\b/i.test(String(name||''))||skillFor(name)==='IPOS'}
 /* the hours an IPOS spot covers: its own time, or the hours in a name like "IPOS 10 & 12", or the whole setup */
@@ -231,11 +231,11 @@ function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelector
     C.forEach(function(c,i){(c.p||[]).forEach(function(n){if(!names[n])fixed[i].p.push(n)})});
     call({op:'suareas',side:su.side,cols:fixed}).then(function(){toast('Sections saved.');S.sheet=null;render()},function(e){b.disabled=false;toast(e.message)})}}
 function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):p.from&&p.to?rng(p.from,p.to):restTxt(su,p,x)||(sh.length?shTxt(sh):''))+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
+    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b><small>'+H(blockTxt(su,p,x)||restTxt(su,p,x)||(sh.length?shTxt(sh):''))+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
 function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
     h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+i+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(sel?rPill(sel.k,p.name):'')+
       '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time" aria-label="Position time">'+IC('clock')+'</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
-      (p.from&&p.to&&!S.ot['p'+p.id]?'<div class="small" style="margin:-4px 0 6px">'+H(rng(p.from,p.to))+'</div>':'')+((S.ot['p'+p.id]||(p.from?!p.to:!!p.to))?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
+      (!S.ot['p'+p.id]&&(p.from&&p.to||isRot(p))&&blockTxt(su,p,{})?'<div class="small" style="margin:-4px 0 6px">'+H(blockTxt(su,p,{}))+'</div>':'')+((S.ot['p'+p.id]||(p.from?!p.to:!!p.to))?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=false,bad=false,on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
       h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':restTxt(su,p,x)?'<small>'+H(restTxt(su,p,x))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
@@ -339,8 +339,11 @@ function trainFill(su,f,t){var whole=!f;f=f||su.from;t=t||su.to;var a=t2m(f),b=t
   toast(msg+' Check it, then Save.')}
 /* someone on a set-time spot (IPOS 2-3, IPOS 6-8…) plus an untimed spot: the untimed spot shows the rest of their time */
 function spanOf(su,p,e){var a=t2m(e.from||p.from||su.from),b=t2m(e.to||p.to||su.to);if(a==null||b==null)return null;if(b<=a)b+=1440;return[a,b]}
-function isTimed(p,e){return!!(e.from||e.to||p.from||p.to)}
-function restRanges(su,p,x){if(isTimed(p,x)||x.bz)return null;var bl=[];su.pos.forEach(function(q){q.people.forEach(function(e){if(e!==x&&e.k===x.k&&!e.bz&&isTimed(q,e)){var w=spanOf(su,q,e);if(w)bl.push(w)}})});if(!bl.length)return null;
+function isRot(p){return/\d{1,2}\s*&\s*\d{1,2}/.test(String(p.name||''))&&isIpos(p.name)}
+function isTimed(p,e){return!!(e.from||e.to||p.from||p.to||isRot(p))}
+function blocksOf(su,p,e){if(e.from||e.to||p.from||p.to){var w=spanOf(su,p,e);return w?[w]:[]}return isRot(p)?ipRanges(su,p):[]}
+function blockTxt(su,p,e){if(e.from&&e.to)return rng(e.from,e.to);if(p.from&&p.to)return rng(p.from,p.to);var r=isRot(p)?ipRanges(su,p):[];return r.map(function(z){return hm(z[0])+'–'+hm(z[1])}).join(', ')}
+function restRanges(su,p,x){if(isTimed(p,x)||x.bz)return null;var bl=[];su.pos.forEach(function(q){q.people.forEach(function(e){if(e!==x&&e.k===x.k&&!e.bz&&isTimed(q,e))blocksOf(su,q,e).forEach(function(w){bl.push(w)})})});if(!bl.length)return null;
   var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;var sh=dayShifts(su,x.k);
   var base=sh.length?sh.map(function(z){return[Math.max(z.s,s0),Math.min(z.e,s1)]}).filter(function(r){return r[1]>r[0]}):[[s0,s1]];
   bl.forEach(function(b){var nb=[];base.forEach(function(r){if(b[1]<=r[0]||b[0]>=r[1]){nb.push(r);return}if(b[0]>r[0])nb.push([r[0],b[0]]);if(b[1]<r[1])nb.push([b[1],r[1]])});base=nb});
