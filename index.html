@@ -551,6 +551,16 @@ body.bwopen{overflow:hidden}
 .bwempty{position:absolute;left:100px;top:50%;color:#fff;font-weight:700}
 @keyframes bwpop{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 .bw.nomo .bwchip{animation:none}
+
+/* setups guide */
+.sug{position:fixed;inset:0;z-index:210;display:flex;align-items:flex-end;justify-content:center}.sugbg{position:absolute;inset:0;background:rgba(10,20,35,.5)}
+.sugp{position:relative;width:100%;max-width:720px;max-height:88vh;background:var(--card);border-radius:22px 22px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.sugh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:16px 16px 10px;border-bottom:1px solid var(--line)}.sugt{display:flex;gap:8px;align-items:center;font-weight:900;font-stretch:118%;font-size:21px;color:var(--st)}
+.sugx{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#d0021b;color:#fff;font-size:18px;font-weight:800}
+.sugb{overflow:auto;padding:6px 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+.sugb details{border-bottom:1px solid var(--line)}.sugb summary{cursor:pointer;list-style:none;padding:13px 0;font-weight:800;font-size:16px;display:flex;justify-content:space-between}.sugb summary::-webkit-details-marker{display:none}
+.sugb summary:after{content:"+";color:var(--st);font-size:20px;line-height:1}.sugb details[open] summary:after{content:"–"}
+.sugb ul{margin:0 0 12px;padding-left:20px}.sugb li{margin:0 0 7px;line-height:1.45;font-size:15px}
 </style>
 </head>
 <body>
