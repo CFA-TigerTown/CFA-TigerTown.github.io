@@ -312,7 +312,7 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(x,y){return score(x)-score(y)});put(best,cands[0]);nK++}
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
   phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
-  applyIpos(su);var pr=fillPartReq(su,a,b);
+  applyIpos(su);var pr={n:0,pulled:[]};
   chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}).length;
   var msg=lbl+': '+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random':'')+'.';
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' still open.';
@@ -500,7 +500,7 @@ function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).lengt
 function isReq(p){if(p.opt)return false;return p.req===undefined||p.req===null?p.name===FC:!!p.req}
 function isOpt(p){return!!p.opt}
 function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup time frame.');
-  var rq={};su.pos.forEach(function(p){if(isReq(p))rq[p.name]=(rq[p.name]||0)+(p.people.length?0:1)});Object.keys(rq).forEach(function(n){if(rq[n])w.push('Required position open: '+n+(rq[n]>1?' (×'+rq[n]+')':'')+'.')});
+  var rq={};su.pos.forEach(function(p){if(isReq(p)&&!p.reqAt)rq[p.name]=(rq[p.name]||0)+(p.people.length?0:1)});Object.keys(rq).forEach(function(n){if(rq[n])w.push('Required position open: '+n+(rq[n]>1?' (×'+rq[n]+')':'')+'.')});
   return{e:e,w:w}}
 
 /* ---- text for GroupMe ---- */
@@ -693,7 +693,7 @@ function diningSlot(su){if(!su||su.side!=='foh')return 0;var n=0,P=pool(su);P.fo
     var dr=su.pos.filter(function(q){return/dining/i.test(q.name)})[0];if(!dr){dr={id:uid(),name:'Dining room',from:'',to:'',req:false,people:[]};su.pos.push(dr)}dr.people.push({k:p.k,n:p.n,from:'',to:''});n++});return n}
 function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
   var open=[];su.pos.forEach(function(p,i){if(!p.people.length&&!isOpt(p))open.push(i)});
-  var prx=function(){applyIpos(su);var r=fillPartReq(su);return r.n?' Extra IPOS covered'+(r.pulled.length?': '+r.pulled.join('; '):'')+'.':''};
+  var prx=function(){applyIpos(su);return''};
   if(!open.length){var m1=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone.'+m1+' Use Clear to start over.');return}
   if(!Object.keys(left).length){var m2=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Everyone is already placed.'+m2);return}
   var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
@@ -707,7 +707,7 @@ function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.for
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
       var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=good.length?good:ks.filter(function(k){return ok(i,k)});if(!pick.length)pick=ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
   phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
-  applyIpos(su);var pr=fillPartReq(su);
+  applyIpos(su);var pr={n:0,pulled:[]};
   chg();render();var reqOpen=su.pos.filter(function(p){return isReq(p)&&!p.reqAt&&!p.people.length}).length;
   var msg=(nD?nD+' in Dining room. ':'')+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random (no rating data or not trained)':'')+'.';
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' normal position'+(open.length>1?'s':'')+' still open.';
