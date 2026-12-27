@@ -572,6 +572,17 @@ body.bwopen{overflow:hidden}
 .superson.suhalf .suprow{flex-wrap:wrap}.superson.suhalf .suname{flex:1 1 100%;border-bottom:1px solid var(--line)}
 .superson.suhalf .sumini{flex:1;width:auto}.superson.suhalf .sumini:nth-child(2){border-left:0}
 .suhrs{color:var(--st,#1d4f73)}
+
+/* hour bubbles on the 3rd and 4th IPOS take-turns spots */
+.sububs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 2px}
+.subub{border:1.5px dashed #c3ccd6;border-radius:16px;padding:6px;min-height:92px;display:flex;flex-direction:column;gap:6px;background:#f6f8fa;transition:background .15s,border-color .15s}
+.subub.rq{border-color:#e39aa5;background:#fdf2f4}.subub.open{border-style:solid;border-color:#d0021b}
+.subub.sudrop{border-style:solid;border-color:var(--st,#1d4f73);background:#e7f0f7;box-shadow:0 0 0 2px var(--st,#1d4f73) inset}
+.sububh{display:flex;flex-direction:column;padding:0 4px}.sububh b{font-size:15px}.sububh span{font-size:12px;font-weight:700;color:#6b7580}.subub.rq .sububh span{color:#c0142d}
+.superson.subp{margin:0;background:var(--card,#fff)}.subp .suname{min-height:36px;padding:5px 8px;font-size:14px;width:100%}
+.subpb{display:flex;border-top:1px solid var(--line)}.subpb .sumini{flex:1;width:auto;min-height:34px}
+.surecy{color:#1a9e47}.surecy:active{background:#e6f6ec}
+.subadd{margin:auto 0 0;min-height:38px;font-size:14px;padding:4px}
 </style>
 </head>
 <body>
