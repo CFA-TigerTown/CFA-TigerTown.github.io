@@ -436,7 +436,7 @@ function ipGrid(su,sel,ro){var L=ipLanes(su);if(!L.length)return'';var HS=ipHour
   var h='<div class="card sucard suipg'+(ro?'':' sutap')+'" data-pick="'+tgt+'" style="--ipc:'+cols+'"><div class="suhead"><b>IPOS</b><span class="small">'+(short?short+' hour'+(short>1?'s':'')+' short':'Every hour covered')+'</span></div>'+
     '<div class="suipgrid" role="table" aria-label="IPOS hours"><div class="suipr suiphd" role="row"><span role="columnheader"></span>'+HS.map(function(x){return'<span role="columnheader">'+H(hShort(x.a))+'</span>'}).join('')+'</div>';
   P.forEach(function(pe){var nm=pe.n.split(/\s+/),short=nm[0]+(nm[1]?' '+nm[1][0]+'.':'');
-    var ft=ro?'':freeTxt(su,pe.k);h+='<div class="suipr" role="row"><div class="suipnw" role="rowheader"><button class="suipn" data-per="'+H(pe.k)+'" title="'+H(pe.n)+'"><b>'+H(short)+'</b>'+bPill(su,pe.k)+(ft?'<small class="suipfree">Free '+H(ft)+'</small>':'')+'</button>'+(ro?'':budBtn(su,{k:pe.k,n:pe.n}))+'</div>'+HS.map(function(x){var on=!!pe.h[x.a];
+    var ft=ro?'':freeTxt(su,pe.k);h+='<div class="suipr" role="row"><div class="suipnw" role="rowheader">'+(ro?'':'<button type="button" class="suipx" data-ipx="'+H(pe.k)+'" title="Take off IPOS" aria-label="Take '+H(pe.n)+' off IPOS">✕</button>')+'<button class="suipn" data-per="'+H(pe.k)+'" title="'+H(pe.n)+'"><b>'+H(short)+'</b>'+bPill(su,pe.k)+(ft?'<small class="suipfree">Free '+H(ft)+'</small>':'')+'</button>'+(ro?'':budBtn(su,{k:pe.k,n:pe.n}))+'</div>'+HS.map(function(x){var on=!!pe.h[x.a];
       return ro?'<span role="cell" class="suipq'+(on?' on':'')+'" aria-label="'+H(hShort(x.a))+(on?' on IPOS':' off')+'"></span>':'<button type="button" role="cell" class="suipq'+(on?' on':'')+'" data-ipq="'+H(pe.k)+'|'+x.a+'" aria-pressed="'+on+'" aria-label="'+H(pe.n)+' '+H(hm(x.a)+'–'+hm(x.b))+(on?', on IPOS. Tap to take off.':', off. Tap to put on IPOS.')+'"></button>'}).join('')+'</div>'});
   if(!P.length)h+='<p class="small suipe">No one on IPOS yet.</p>';
   h+='<div class="suipr suipft" role="row"><span role="rowheader">On IPOS</span>'+HS.map(function(x){var ok=x.n>=x.need;return'<span role="cell" class="suipt'+(ok?' ok':' lo')+'" title="'+H(hm(x.a)+'–'+hm(x.b))+': '+x.n+' of '+x.need+' expected">'+x.n+'<i>/'+x.need+'</i></span>'}).join('')+'</div></div>';
@@ -991,6 +991,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     if(s.from==='pool'){su.pos[i].people.push(newEnt(su,su.pos[i],s.k,s.n));var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
+  q('[data-ipx]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var k=b.dataset.ipx,n=nameOf(su,k);ipSet(su,k,[]);chg();render();toast('Took '+n.split(' ')[0]+' off IPOS.')}});
   q('[data-ipq]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var a=b.dataset.ipq.split('|'),k=a[0],m=+a[1],L=ipLanes(su),pe=ipPeople(su,L).filter(function(x){return x.k===k})[0];if(!pe)return;
     var hs=Object.keys(pe.h).map(Number),ix=hs.indexOf(m);if(ix>=0)hs.splice(ix,1);else hs.push(m);
     if(!hs.length){ipSet(su,k,[]);chg();render();toast('Took '+pe.n.split(' ')[0]+' off IPOS.');return}
