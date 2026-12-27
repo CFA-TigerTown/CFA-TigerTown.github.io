@@ -601,6 +601,21 @@ body.bwopen{overflow:hidden}
 span.suhp{display:inline-flex;align-items:center;justify-content:center;min-height:26px;min-width:34px;font-size:12px}
 .suipv{display:flex;align-items:center;width:100%}.suipv .suvn{flex:1}
 .suipc .suaddp{margin-top:2px}
+
+/* IPOS hour grid */
+.suipgrid{display:flex;flex-direction:column;gap:5px;margin:2px 0 8px}
+.suipr{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--ipc,4),38px);gap:5px;align-items:center}
+.suiphd span{text-align:center;font-size:12px;font-weight:800;color:#5b6773}
+.suipn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:4px 6px;border:0;background:none;text-align:left;font-size:14px;min-width:0}
+.suipn{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}.suipn b{line-height:1.2;overflow-wrap:anywhere}.suipn .bpill{font-size:13px;width:21px;height:22px;padding:2px 0 0 5px;overflow:hidden;white-space:nowrap;line-height:1;box-sizing:border-box}
+.suipq{height:40px;border-radius:10px;border:1.5px dashed #c5cdd6;background:#f5f7f9;padding:0;transition:background .12s,transform .08s}
+.suipq.on{border:0;background:var(--st,#1d4f73);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+button.suipq:active{transform:scale(.92)}
+span.suipq{height:26px;border-radius:7px}
+.suipft{border-top:1px solid var(--line);padding-top:6px}.suipft>span:first-child{font-size:12px;font-weight:800;color:#5b6773}
+.suipt{text-align:center;font-weight:900;font-size:17px;border-radius:9px;padding:4px 0}.suipt i{font-style:normal;font-size:12px;font-weight:700;opacity:.75}
+.suipt.ok{background:#e6f5ea;color:#1a7f3c}.suipt.lo{background:#fff1db;color:#a35f00}
+.suipe{margin:4px 2px 8px}
 </style>
 </head>
 <body>
