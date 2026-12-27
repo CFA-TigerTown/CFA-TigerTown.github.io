@@ -160,8 +160,36 @@ function ipRanges(su,p){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)
   if(m)return[+m[1],+m[2]].map(function(h){var c=[h%12*60,(h%12+12)*60].filter(function(x){return x>=s0&&x<s1})[0];return c==null?null:[c,c+60]}).filter(Boolean);
   return[[s0,s1]]}
 function ipNeed(su,p){var n=0;ipRanges(su,p).forEach(function(r){n=Math.max(n,ipReq(r[0],r[1]))});return n||2}
+/* per spot: which hours it is required. Spot #4 of "IPOS 10 & 12" is required 12-1 (4 needed) but not 10-11 (3 needed). */
+function hoursOf(rs){var o=[];rs.forEach(function(r){for(var m=Math.floor(r[0]/60)*60;m<r[1];m+=60)o.push([Math.max(m,r[0]),Math.min(m+60,r[1])])});return o}
+function mergeR(rs){var o=[];rs.forEach(function(r){var l=o[o.length-1];if(l&&l[1]===r[0])l[1]=r[1];else o.push([r[0],r[1]])});return o}
 function applyIpos(su){if(!su||su.side!=='foh')return;var G={};su.pos.forEach(function(p){if(!isIpos(p.name)||p.opt)return;var k=p.name+'|'+(p.from||'')+'|'+(p.to||'');(G[k]=G[k]||[]).push(p)});
-  Object.keys(G).forEach(function(k){var g=G[k],need=ipNeed(su,g[0]);g.sort(function(a,b){return b.people.length-a.people.length});g.forEach(function(p,i){p.req=i<need})})}
+  Object.keys(G).forEach(function(k){var g=G[k],hs=hoursOf(ipRanges(su,g[0]));g.sort(function(a,b){return b.people.length-a.people.length});
+    g.forEach(function(p,i){var on=hs.filter(function(h){return ipReq(h[0],h[1])>i});
+      if(!hs.length){p.req=i<2;delete p.reqAt;return}
+      p.req=on.length>0;if(on.length&&on.length<hs.length)p.reqAt=mergeR(on).map(function(r){return m2t(r[0])+'-'+m2t(r[1])}).join(',');else delete p.reqAt})})}
+/* a spot required only part of the time (4th IPOS 12-1, 11-12): fill that hour. First someone free who knows IPOS;
+   if no one is free, pull someone off a position that is not required for that hour only. Their old spot keeps the rest of their time. */
+function fillPartReq(su,wa,wb){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return{n:0,pulled:[]};if(s1<=s0)s1+=1440;var P=pool(su),byK={};P.forEach(function(pe){byK[pe.k]=pe});var n=0,pulled=[];
+  var span=function(e,p){var a=t2m(e.from||p.from||su.from),b=t2m(e.to||p.to||su.to);if(b<=a)b+=1440;return[a,b]};
+  var works=function(pe,a,b){if(!pe.sh.length)return true;var o=0;pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return o>=(b-a)*0.75};
+  var busyAt=function(k,a,b){var hit=null;su.pos.forEach(function(p){p.people.forEach(function(e){if(e.k!==k||e.bz)return;var w=isRot(p)&&!e.from&&!e.to?null:span(e,p);var ws=w?[w]:ipRanges(su,p);ws.forEach(function(x){if(Math.min(b,x[1])>Math.max(a,x[0]))hit={p:p,e:e}})})});return hit};
+  var ipKnow=function(k){var r=knows(su,k,'IPOS');return r==null?0:r};
+  su.pos.forEach(function(p){if(!p.reqAt)return;p.reqAt.split(',').forEach(function(rr){var t=rr.split('-'),a=t2m(t[0]),b=t2m(t[1]);if(a<s0)a+=1440,b+=1440;
+    if(wa!=null&&(b<=wa||a>=wb))return;
+    if(p.people.some(function(e){var w=span(e,p);var ws=(!e.from&&!e.to)?[[s0,s1]]:[w];return ws.some(function(x){return x[0]<=a&&x[1]>=b})}))return;
+    var free=P.filter(function(pe){return works(pe,a,b)&&!busyAt(pe.k,a,b)}).sort(function(x,y){return ipKnow(y.k)-ipKnow(x.k)});
+    if(free.length&&ipKnow(free[0].k)>0){p.people.push({k:free[0].k,n:free[0].n,from:m2t(a),to:m2t(b)});n++;return}
+    var cands=[];P.forEach(function(pe){if(!works(pe,a,b)||ipKnow(pe.k)<=0)return;var h=busyAt(pe.k,a,b);if(!h||isIpos(h.p.name)||isReq(h.p))return;cands.push({pe:pe,h:h})});
+    cands.sort(function(x,y){return ipKnow(y.pe.k)-ipKnow(x.pe.k)});
+    if(!cands.length){if(free.length){p.people.push({k:free[0].k,n:free[0].n,from:m2t(a),to:m2t(b)});n++}return}
+    var c=cands[0],op=c.h.p,e=c.h.e,w=span(e,op),i=op.people.indexOf(e);op.people.splice(i,1);
+    if(w[0]<a)op.people.splice(i,0,{k:e.k,n:e.n,from:m2t(w[0]),to:m2t(a)});if(w[1]>b)op.people.push({k:e.k,n:e.n,from:m2t(b),to:m2t(w[1])});
+    p.people.push({k:c.pe.k,n:c.pe.n,from:m2t(a),to:m2t(b)});n++;pulled.push(c.pe.n.split(' ')[0]+' from '+op.name+' '+hm(a)+'–'+hm(b))})});
+  return{n:n,pulled:pulled}}
+function reqSegs(su,p){if(!p.reqAt)return'';var on=p.reqAt.split(',').map(function(x){var a=x.split('-');return[t2m(a[0]),t2m(a[1])]});
+  var segs=[];hoursOf(ipRanges(su,p)).forEach(function(h){var r=on.some(function(o){return h[0]>=o[0]&&h[1]<=o[1]});var l=segs[segs.length-1];if(l&&l.r===r&&l.b===h[0])l.b=h[1];else segs.push({a:h[0],b:h[1],r:r})});
+  return'<div class="susplit">'+segs.map(function(x){return'<span class="'+(x.r?'on':'')+'"><b>'+H(hm(x.a)+'–'+hm(x.b))+'</b>'+(x.r?'Required':'Not required')+'</span>'}).join('')+'</div>'}
 var FOH_AM=[['IPOS 6-8',4,ipReq(360,480),'06:00','08:00'],['IPOS 8-10',4,ipReq(480,600),'08:00','10:00'],['Expo 6-10',2,1,'06:00','10:00']].concat(FOH_REST);
 var FOH_MID=[['Expo 10-2',2,1],['IPOS 10 & 12',4,4],['IPOS 11 & 1',4,3]].concat(FOH_REST);
 var FOH_PM=(function(){var o=[['Expo',2,1]];for(var h=14;h<23;h++){var a=h%12||12,b=(h+1)%12||12;o.push(['IPOS '+a+'-'+b,4,ipReq(h*60,(h+1)*60),String(h).padStart(2,'0')+':00',String(h+1).padStart(2,'0')+':00'])}return o.concat(FOH_REST)})();
@@ -230,12 +258,12 @@ function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelector
     Object.keys(names).forEach(function(n){var a=areaOf(su.side,n,C,su.part);if(fixed[a])fixed[a].p.push(n)});
     C.forEach(function(c,i){(c.p||[]).forEach(function(n){if(!names[n])fixed[i].p.push(n)})});
     call({op:'suareas',side:su.side,cols:fixed}).then(function(){toast('Sections saved.');S.sheet=null;render()},function(e){b.disabled=false;toast(e.message)})}}
-function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
+function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(p.reqAt?' <span class="sureq supart">Part req</span>':isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+reqSegs(su,p)+
     (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b><small>'+H(blockTxt(su,p,x)||restTxt(su,p,x)||(sh.length?shTxt(sh):''))+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
 function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
-    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+i+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(sel?rPill(sel.k,p.name):'')+
+    h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+i+'"><div class="suhead"><b>'+H(p.name)+(p.reqAt?' <span class="sureq supart">Part req</span>':isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(sel?rPill(sel.k,p.name):'')+
       '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time" aria-label="Position time">'+IC('clock')+'</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
-      (!S.ot['p'+p.id]&&(p.from&&p.to||isRot(p))&&blockTxt(su,p,{})?'<div class="small" style="margin:-4px 0 6px">'+H(blockTxt(su,p,{}))+'</div>':'')+((S.ot['p'+p.id]||(p.from?!p.to:!!p.to))?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
+      (p.reqAt?reqSegs(su,p):!S.ot['p'+p.id]&&(p.from&&p.to||isRot(p))&&blockTxt(su,p,{})?'<div class="small" style="margin:-4px 0 6px">'+H(blockTxt(su,p,{}))+'</div>':'')+((S.ot['p'+p.id]||(p.from?!p.to:!!p.to))?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
     p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=false,bad=false,on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
       h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':restTxt(su,p,x)?'<small>'+H(restTxt(su,p,x))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
@@ -283,10 +311,12 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
     for(var g=0;g<200;g++){var best=null,bc=1e9;mine().forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(x,y){return score(x)-score(y)});put(best,cands[0]);nK++}
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
-  phase(open.filter(function(i){return isReq(su.pos[i])}));phase(open.slice());
-  chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])}).length;
+  phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
+  applyIpos(su);var pr=fillPartReq(su,a,b);
+  chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}).length;
   var msg=lbl+': '+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random':'')+'.';
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' still open.';
+  if(pr.pulled.length)msg+=' For the extra IPOS: '+pr.pulled.join('; ')+'.';
   toast(msg+' Check it, then Save.')}
 /* ---- Trainees: people with a training plan go on their priority position, paired with a trainer or team leader (Dec 26 2026) ---- */
 function npOf(k){var p=pRec(k);if(!p)return null;if(p.np!==undefined)return p.np;var pl=(p.plans||[]).filter(function(x){return x.status!=='done'&&x.steps.some(function(s){return!s.done&&s.pos})})[0];if(!pl)return null;var st=pl.steps.filter(function(s){return!s.done&&s.pos})[0];return{pos:st.pos,plan:pl.id,step:st.id,title:pl.title}}
@@ -641,8 +671,9 @@ function diningSlot(su){if(!su||su.side!=='foh')return 0;var n=0,P=pool(su);P.fo
     var dr=su.pos.filter(function(q){return/dining/i.test(q.name)})[0];if(!dr){dr={id:uid(),name:'Dining room',from:'',to:'',req:false,people:[]};su.pos.push(dr)}dr.people.push({k:p.k,n:p.n,from:'',to:''});n++});return n}
 function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
   var open=[];su.pos.forEach(function(p,i){if(!p.people.length&&!isOpt(p))open.push(i)});
-  if(!open.length){chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone. Use Clear to start over.');return}
-  if(!Object.keys(left).length){chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Everyone is already placed.');return}
+  var prx=function(){applyIpos(su);var r=fillPartReq(su);return r.n?' Extra IPOS covered'+(r.pulled.length?': '+r.pulled.join('; '):'')+'.':''};
+  if(!open.length){var m1=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone.'+m1+' Use Clear to start over.');return}
+  if(!Object.keys(left).length){var m2=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Everyone is already placed.'+m2);return}
   var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
   var ok=function(i,k){return covOf(su,su.pos[i],byK[k])>=0.5};
   var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&ok(i,k)})};
@@ -653,10 +684,12 @@ function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.for
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(a,b){return score(a)-score(b)});put(best,cands[0]);nK++}
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
       var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=good.length?good:ks.filter(function(k){return ok(i,k)});if(!pick.length)pick=ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
-  phase(open.filter(function(i){return isReq(su.pos[i])}));phase(open.slice());
-  chg();render();var reqOpen=su.pos.filter(function(p){return isReq(p)&&!p.people.length}).length;
+  phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
+  applyIpos(su);var pr=fillPartReq(su);
+  chg();render();var reqOpen=su.pos.filter(function(p){return isReq(p)&&!p.reqAt&&!p.people.length}).length;
   var msg=(nD?nD+' in Dining room. ':'')+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random (no rating data or not trained)':'')+'.';
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' normal position'+(open.length>1?'s':'')+' still open.';
+  if(pr.pulled.length)msg+=' For the extra IPOS: '+pr.pulled.join('; ')+'.';
   toast(msg+' Not-required positions are left for you. Check it, then Save.')}
 
 /* ---- sheets: roster (👥), breaks list (☕), one person ---- */
