@@ -377,7 +377,7 @@ function isTimed(p,e){return!!(e.from||e.to||p.from||p.to||isRot(p))}
 /* a person on a take-turns IPOS spot (10 & 12) can work both hours or only some: e.only = start minutes, e.g. "720" = 12p-1p only */
 function onlyOf(e){return String(e&&e.only||'').split(',').filter(Boolean).map(Number)}
 function rotBlocks(su,p,e){var r=ipRanges(su,p),o=onlyOf(e);if(!o.length)return r;var f=r.filter(function(z){return o.indexOf(z[0]%1440)>=0});return f.length?f:r}
-function reqStarts(su,p){if(!p.reqAt||!isRot(p))return'';var on=p.reqAt.split(',').map(function(x){var a=x.split('-');return[t2m(a[0]),t2m(a[1])]});
+function reqStarts(su,p){return'';if(!p.reqAt||!isRot(p))return'';var on=p.reqAt.split(',').map(function(x){var a=x.split('-');return[t2m(a[0]),t2m(a[1])]});
   var all=ipRanges(su,p),r=all.filter(function(z){return on.some(function(o){return z[0]%1440>=o[0]&&z[1]%1440<=(o[1]||1440)})});return r.length&&r.length<all.length?r.map(function(z){return z[0]%1440}).join(','):''}
 function newEnt(su,p,k,n){var e={k:k,n:n,from:'',to:''},o=reqStarts(su,p);if(o)e.only=o;return e}
 /* nameplate width shows the hours: full = both hours, half on the left = first hour only, half on the right = second hour only */
@@ -386,7 +386,7 @@ function canHalf(su,p,x){return isRot(p)&&!x.from&&!x.to&&!x.bz&&ipRanges(su,p).
 function hrsBtn(su,p,x,i,j){if(!canHalf(su,p,x))return'';var r=ipRanges(su,p),hs=halfSide(su,p,x),t=hs<0?'Both hours':hm(r[hs][0])+'–'+hm(r[hs][1])+' only';
   return'<button class="sumini suhrs" data-hrs="'+i+'.'+j+'" title="'+H(t)+'. Tap to change." aria-label="'+H(x.n)+' works '+H(t)+'. Tap to change hours."><svg viewBox="0 0 24 16" width="22" height="15" aria-hidden="true"><rect x="1" y="2" width="9.5" height="12" rx="2" fill="'+(hs===1?'none':'currentColor')+'" stroke="currentColor" stroke-width="1.6"/><rect x="13.5" y="2" width="9.5" height="12" rx="2" fill="'+(hs===0?'none':'currentColor')+'" stroke="currentColor" stroke-width="1.6"/></svg></button>'}
 /* 3rd and 4th spot of IPOS 10 & 12 / IPOS 11 & 1: one bubble per hour. Drag a name into one or both bubbles. */
-function bubSpot(su,p){if(!p||!isRot(p)||ipRanges(su,p).length!==2)return false;var k=p.name+'|'+(p.from||'')+'|'+(p.to||''),n=0,me=-1;
+function bubSpot(su,p){return false;if(!p||!isRot(p)||ipRanges(su,p).length!==2)return false;var k=p.name+'|'+(p.from||'')+'|'+(p.to||''),n=0,me=-1;
   su.pos.forEach(function(q){if(q.name+'|'+(q.from||'')+'|'+(q.to||'')===k){if(q===p)me=n;n++}});return me>=2}
 function inHr(su,p,x,h){var r=ipRanges(su,p)[h];return!!r&&rotBlocks(su,p,x).some(function(z){return z[0]===r[0]})}
 function hrReq(su,p,h){var r=ipRanges(su,p)[h];if(!r)return false;if(!p.reqAt)return isReq(p);return p.reqAt.split(',').some(function(x){var a=x.split('-');return r[0]%1440>=t2m(a[0])&&r[1]%1440<=(t2m(a[1])||1440)})}
@@ -397,6 +397,29 @@ function bubHtml(su,p,i){var r=ipRanges(su,p);return'<div class="sububs">'+r.map
       (one?'<button class="sumini surecy" data-recy="'+i+'.'+j+'" title="Copy to '+H(hm(r[1-h][0])+'–'+hm(r[1-h][1]))+' too" aria-label="Copy '+H(x.n)+' to '+H(hm(r[1-h][0])+'–'+hm(r[1-h][1]))+' too">'+RECY+'</button>':'')+budBtn(su,x)+
       '<button class="sumini" data-bubx="'+i+'.'+j+'.'+h+'" title="Take off this hour" aria-label="Take '+H(x.n)+' off '+H(hm(z[0])+'–'+hm(z[1]))+'">✕</button></div></div>'}).join('')+
     '<button class="suaddp subadd" type="button" data-pickb="'+i+'" data-ph="'+h+'">+ Add</button></div>'}).join('')+'</div>'}
+/* ---- IPOS rotation card (Dec 26 2026): the take-turns IPOS spots (10 & 12, 11 & 1) shown as one card.
+   Top: each hour with how many are on IPOS vs. the 4 (or 3, 2) expected. Below: one lane per KitchenIQ group.
+   Each name has an hour pill per hour of its group; tap a pill to take the person off or put them back on that hour. ---- */
+function ipRot(su){if(!su||su.side!=='foh')return[];var o=[];su.pos.forEach(function(p,i){if(isRot(p)&&!p.from&&!p.to&&ipRanges(su,p).length===2)o.push(i)});return o}
+function ipLanes(su){var L=[],by={};ipRot(su).forEach(function(i){var n=su.pos[i].name;if(!by[n]){by[n]={name:n,ix:[],hrs:ipRanges(su,su.pos[i])};L.push(by[n])}by[n].ix.push(i)});
+  L.sort(function(a,b){return a.hrs[0][0]-b.hrs[0][0]});return L}
+function ipHours(su,L){var H0=[];L.forEach(function(l){l.hrs.forEach(function(z){var n=0;l.ix.forEach(function(i){var p=su.pos[i];p.people.forEach(function(x){if(!x.bz&&rotBlocks(su,p,x).some(function(w){return w[0]===z[0]}))n++})});H0.push({a:z[0],b:z[1],n:n,need:ipReq(z[0],z[1]),lane:l.name})})});
+  return H0.sort(function(a,b){return a.a-b.a})}
+function hShort(m){var h=Math.floor(m/60)%24;return(h%12||12)+(h<12?'a':'p')}
+function ipCard(su,sel,ro){var L=ipLanes(su);if(!L.length)return'';var HS=ipHours(su,L),short=HS.filter(function(x){return x.n<x.need});
+  var h='<div class="card sucard suipc'+(short.length?' sushort':'')+'"><div class="suhead"><b>IPOS rotation</b><span class="small">'+H(L.map(function(l){return l.name.replace(/^IPOS\s*/,'')}).join(' · '))+'</span></div>'+
+    '<div class="suiph" role="list" aria-label="People on IPOS each hour">'+HS.map(function(x){var ok=x.n>=x.need;return'<div role="listitem" class="suiphc'+(ok?' ok':' lo')+'" title="'+H(hm(x.a)+'–'+hm(x.b))+': '+x.n+' on IPOS, '+x.need+' expected"><span>'+H(hShort(x.a))+'</span><b>'+x.n+'<i>/'+x.need+'</i></b><em>'+(ok?'✓':'need '+(x.need-x.n))+'</em></div>'}).join('')+'</div>';
+  L.forEach(function(l){var free=l.ix.filter(function(i){return!su.pos[i].people.length}),tgt=free.length?free[0]:l.ix[l.ix.length-1],cnt=0;l.ix.forEach(function(i){cnt+=su.pos[i].people.filter(function(x){return!x.bz}).length});
+    h+='<div class="'+(ro?'':'sucard sutap ')+'sulane" data-pick="'+tgt+'"><div class="sulaneh"><b>'+H(l.hrs.map(function(z){return hm(z[0])+'–'+hm(z[1])}).join(' & '))+'</b><span>'+cnt+' on this group</span></div>';
+    l.ix.forEach(function(i){var p=su.pos[i];p.people.forEach(function(x,j){if(x.bz)return;var mine=rotBlocks(su,p,x);
+      var pills=l.hrs.map(function(z,hh){var on=mine.some(function(w){return w[0]===z[0]});return ro?(on?'<span class="suhp on">'+H(hShort(z[0]))+'</span>':''):'<button type="button" class="suhp'+(on?' on':'')+'" aria-pressed="'+on+'" data-hp="'+i+'.'+j+'.'+hh+'" title="'+(on?'Works ':'Off ')+H(hm(z[0])+'–'+hm(z[1]))+'. Tap to change.">'+H(hShort(z[0]))+'</button>'}).join('');
+      h+=ro?'<button class="suvp suipv" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b></span><span class="suhps">'+pills+'</span></button>':
+        '<div class="superson suipp" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b></button><span class="suhps">'+pills+'</span>'+budBtn(su,x)+'<button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off" aria-label="Take '+H(x.n)+' off IPOS">✕</button></div></div>'})});
+    if(!ro){if(sel)h+=(free.length?'<button class="suplace" data-place="'+tgt+'">Place '+H(sel.n)+' here</button>':'<p class="small">This group is full (4).</p>');
+      else h+=free.length?'<button class="suaddp" type="button" data-pickb="'+tgt+'">+ Add to '+H(l.hrs.map(function(z){return hShort(z[0])}).join(' & '))+'</button>':''}
+    if(ro&&!cnt)h+='<p class="small" style="margin:4px 0 0">Open</p>';
+    h+='</div>'});
+  return h+'</div>'}
 function onlyRow(su,p,x,i,j){if(!isRot(p)||x.from||x.to||x.bz)return'';var r=ipRanges(su,p);if(r.length<2)return'';var o=onlyOf(x);
   return'<div class="suonly" role="group" aria-label="Hours '+H(x.n)+' works on this spot"><span>Works</span>'+r.map(function(z){var on=!o.length||o.indexOf(z[0]%1440)>=0;return'<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-only="'+i+'.'+j+'.'+(z[0]%1440)+'">'+(on?'✓ ':'')+H(hm(z[0])+'–'+hm(z[1]))+'</button>'}).join('')+'</div>'}
 function blocksOf(su,p,e){if(e.from||e.to||p.from||p.to){var w=spanOf(su,p,e);return w?[w]:[]}return isRot(p)?rotBlocks(su,p,e):[]}
@@ -433,7 +456,7 @@ function openBuddyWheel(su,k){var me=nameOf(su,k),cur=budOf(su,k),mine=dayShifts
 var GUIDE=[
 ['Start here',['Pick the day on the Setups screen.','Tap a <b>template</b> (FOH 5a–10a, 10a–2p, 2p–11p, BOH 5a–2p, 2p–11p) and tap <b>Create setup</b>. Or tap <b>+ New setup</b> and pick the times. A new FOH setup uses the template that matches its times.','The people come from the HotSchedules sync. Only people who work during the setup show.']],
 ['Place people',['Tap a position (or <b>+ Place someone</b>) to pick a person. People who know the position are at the top, with their rating.','Drag a nameplate to move a person to another position.','<b>Auto-fill</b> fills open positions with people who know them. Required spots go first.','<b>Aces in their places</b> puts each person on the position they are best at first.','Both buttons can fill only part of the setup: pick <b>Only part of the setup</b> and the times.','<b>Clear</b> takes everyone off (tap it 2 times).']],
-['IPOS spots and times',['Spots like <b>IPOS 6-8</b> or <b>IPOS 2-3</b> have set times. A person placed there gets that time. You do not type it.','<b>IPOS 10 &amp; 12</b> and <b>IPOS 11 &amp; 1</b> take turns, like KitchenIQ: the 10 &amp; 12 group is on IPOS 10–11 and 12–1.','If a person is on an IPOS time spot and another position, the other position shows the rest of their time by itself.','Each IPOS time block has 4 spots. Required: <b>4</b> from 11a–1p and 5p–7p, <b>3</b> other hours from 8a–8p, <b>2</b> before 8a and after 8p.','A spot split in two halves (gray and red) is required for only part of the time. It is a reminder, not a rule: the app does not move people to fill it.','The 3rd and 4th <b>10 &amp; 12</b> and <b>11 &amp; 1</b> spots have one bubble for each hour. Drag a name into a bubble, or tap <b>+ Add</b> in it. A name in one bubble works only that hour. Tap the green recycle button to copy the name into the other bubble too. ✕ takes the name off that hour only.','Change an IPOS spot’s time and its required count follows.']],
+['IPOS spots and times',['Spots like <b>IPOS 6-8</b> or <b>IPOS 2-3</b> have set times. A person placed there gets that time. You do not type it.','<b>IPOS 10 &amp; 12</b> and <b>IPOS 11 &amp; 1</b> take turns, like KitchenIQ: the 10 &amp; 12 group is on IPOS 10–11 and 12–1.','If a person is on an IPOS time spot and another position, the other position shows the rest of their time by itself.','Each IPOS time block has 4 spots. Required: <b>4</b> from 11a–1p and 5p–7p, <b>3</b> other hours from 8a–8p, <b>2</b> before 8a and after 8p.','A spot split in two halves (gray and red) is required for only part of the time. It is a reminder, not a rule: the app does not move people to fill it.','The <b>10 &amp; 12</b> and <b>11 &amp; 1</b> spots are shown together in one <b>IPOS rotation</b> card. The boxes at the top show how many people are on IPOS each hour, out of the number expected. Green means enough. Orange means short. This is a reminder only.','In the card, each KitchenIQ group has its own lane. Each name has a pill for each hour, for example <b>10a</b> and <b>12p</b>. A filled pill means the person works that hour. Tap a pill to turn that hour off or on. Use <b>+ Add</b> or drag a name into a lane.','Change an IPOS spot’s time and its required count follows.']],
 ['Carry over and switching',['<b>Carry over</b> puts people from the setup right before (for example 5a–10a) on the same positions, if they still work.','Use the time menu in the bottom bar (for example <b>10a–2p ▾</b>) to go between the setups of the day. Your changes stay.']],
 ['Save and publish',['Your work is kept on this phone while you build. If you leave the page, the Setups screen shows <b>Not saved yet</b> with <b>Continue</b>.','<b>Save draft</b> saves it. The team can not see a draft. Drafts show a yellow <b>Draft</b> tag.','<b>Publish</b> shows it to the team in <b>My setups</b>. After that, <b>Save</b> updates what they see.','<b>⋯</b> has <b>Copy text</b> (for GroupMe) and <b>Template</b> (save these positions as a template).']],
 ['Buddies and breaks',['Tap the raised-hand button next to a name to pick a buddy. Pick a name on the half circle, or tap the red ✕ to close.','Buddies cover each other for breaks. The buddy’s initials show on the button.','Tap <b>Breaks</b> to see who needs a break and to plan breaks. People who need one are marked in the setup.']],
@@ -584,7 +607,7 @@ function every(a){var h=a.len/60;return h===Math.round(h)?h+' h':a.len+' min'}
 function altTxt(su,k){var a=altInfo(su,k);return a?a.list.map(function(x){return hm(x.from)+'–'+hm(x.to)+' '+x.pos}).join(' · '):''}
 function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.date)+(su.part?' · '+su.part:'')+' · '+rng(su.from,su.to);
   su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.filter(function(x){return!x.bz}).map(function(x){var al=altInfo(su,x.k);return x.n+(al?' ('+bzRange(su,p,x.k)+', swaps with '+al.bn+' every '+every(al)+')':(x.from&&x.to?' ('+rng(x.from,x.to)+')':isRot(p)&&onlyOf(x).length&&rotBlocks(su,p,x).length<ipRanges(su,p).length?' ('+blockTxt(su,p,x)+')':restTxt(su,p,x)?' ('+restTxt(su,p,x)+')':''))}).join(', ')});
-  var open=su.pos.filter(function(p){return!p.people.length}).map(function(p){return p.name});if(open.length)t+='\nOpen: '+open.join(', ');
+  var IRt=ipRot(su),open=su.pos.filter(function(p,i){return!p.people.length&&IRt.indexOf(i)<0}).map(function(p){return p.name});var lo=IRt.length?ipHours(su,ipLanes(su)).filter(function(x){return x.n<x.need}):[];if(lo.length)t+='\nIPOS short: '+lo.map(function(x){return hShort(x.a)+' '+x.n+'/'+x.need}).join(', ');if(open.length)t+='\nOpen: '+open.join(', ');
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
 /* ---- view entry ---- */
@@ -693,7 +716,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
     '<button class="suic" id="se_brks" aria-label="Breaks"><span class="suico">'+IC('cup')+'</span><span>Breaks</span>'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button></div>'+
     (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">'+IC('shuffle')+' Auto-fill</button><button id="se_aces">'+IC('award')+' Aces in their places</button><button id="se_tn">'+IC('grad')+' Trainees</button>'+(prevSetup(su)?'<button id="se_carry">'+IC('history')+' Carry over '+H(rng(prevSetup(su).from,prevSetup(su).to))+'</button>':'')+'<button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button><button id="se_guide">'+IC('book')+' Guide</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap a position to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
-  h+=layBar(su)+layout(su,function(p,i){return editCard(su,p,i,sel)});
+  var IR=ipRot(su);h+=layBar(su)+layout(su,function(p,i){var k=IR.indexOf(i);return k===0?ipCard(su,sel):k>0?'':editCard(su,p,i,sel)});
   var rest=tmpl(su).filter(function(n){return!su.pos.some(function(p){return p.name===n})});
   h+='<div class="card"><div class="row"><label class="wide">Add a position<input id="se_posn" list="se_posl" placeholder="Position name"></label><button id="se_posadd">Add</button></div><datalist id="se_posl">'+rest.concat(tmpl(su)).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
     '<label style="margin-top:10px">Notes<textarea id="se_notes" rows="2">'+H(su.notes||'')+'</textarea></label></div>';
@@ -716,7 +739,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">'+IC('users')+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">'+IC('cup')+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
   if(!isPub(su))h+='<div class="card sudraftv"><b>Draft.</b> <span class="small">The team can’t see this setup yet.</span><button class="primary" id="sv_pub">Publish</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">'+(isPub(su)?IC('check')+' Published':'Saved')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
-  h+=layout(su,function(p){return viewCard(su,p)});
+  var IRv=ipRot(su);h+=layout(su,function(p,i){var k=IRv.indexOf(i);return k===0?ipCard(su,null,true):k>0?'':viewCard(su,p)});
   h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
   var ks=keepScroll(box,su);box.innerHTML=h;ks();var _sv=box.querySelector('.suvh');if(_sv){var _sb=switchBar(su);if(_sb){_sv.insertAdjacentHTML('afterend',_sb);var _p=box.querySelector('.suvsel');if(_p)_p.style.display='none'}}wireSwitch(box);
@@ -903,6 +926,11 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     if(s.from==='pool'){su.pos[i].people.push(newEnt(su,su.pos[i],s.k,s.n));var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
+  q('[data-hp]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var a=b.dataset.hp.split('.').map(Number),p=su.pos[a[0]],x=p&&p.people[a[1]];if(!x)return;
+    var all=ipRanges(su,p).map(function(z){return z[0]%1440}),o=onlyOf(x);if(!o.length)o=all.slice();var m=all[a[2]],k=o.indexOf(m);
+    if(k>=0){if(o.length===1){toast('Use ✕ to take '+x.n.split(' ')[0]+' off IPOS.');return}o.splice(k,1)}else o.push(m);
+    o=all.filter(function(v){return o.indexOf(v)>=0});if(o.length===all.length)delete x.only;else x.only=o.join(',');
+    chg();render();toast(x.n.split(' ')[0]+': '+(x.only?blockTxt(su,p,x):'both hours')+' on IPOS.')}});
   q('[data-recy]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var a=ij(b.dataset.recy),p=su.pos[a[0]],x=p&&p.people[a[1]];if(!x)return;delete x.only;chg();render();toast(x.n.split(' ')[0]+' is on both hours.')}});
   q('[data-bubx]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var a=b.dataset.bubx.split('.').map(Number),p=su.pos[a[0]],x=p&&p.people[a[1]];if(!x)return;var r=ipRanges(su,p);
     if(rotBlocks(su,p,x).length>1){x.only=String(r[1-a[2]][0]%1440);toast(x.n.split(' ')[0]+' is on '+hm(r[1-a[2]][0])+'–'+hm(r[1-a[2]][1])+' only.')}else{p.people.splice(a[1],1);toast('Took '+x.n.split(' ')[0]+' off '+p.name+'.')}chg();render()}});
