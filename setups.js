@@ -138,11 +138,20 @@ setInterval(function(){var box=$('v_su'),ae=document.activeElement;if(!box||box.
 /* ---- new setup ---- */
 function stdFoh(){var o=[];STD_FOH.forEach(function(r){for(var i=0;i<r[1];i++)o.push({id:uid(),name:r[0],from:'',to:'',req:r[2]>i,opt:r[2]<0,people:[]})});return o}
 function blank(date,side,part,from,to){var key=side==='foh'?'foh':(part==='Breakfast'?'bohB':'bohL');
-  return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:side==='foh'?stdFoh():T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',req:false,people:[]}}),extra:[],add:[],notes:''}}
+  return{id:'',date:date,side:side,part:side==='boh'?part:'',from:from,to:to,pos:side==='foh'?fohFor(from,to):T[key].map(function(n){return{id:uid(),name:n,from:'',to:'',req:false,people:[]}}),extra:[],add:[],notes:''}}
+/* a new FOH setup uses the built-in template whose time frame is closest (5a–10a, 10a–2p, 2p–11p) */
+function fohFor(from,to){var a=t2m(from),b=t2m(to);if(a==null||b==null)return stdFoh();if(b<=a)b+=1440;var best=null,bo=0;
+  BUILTIN.forEach(function(t){if(t.side!=='foh')return;var x=t2m(t.from),y=t2m(t.to),o=Math.max(0,Math.min(b,y)-Math.max(a,x));if(o>bo){bo=o;best=t}});
+  return best?stdPos(best.rows).map(function(p){return{id:uid(),name:p.name,from:p.from,to:p.to,req:p.req,opt:p.opt,people:[]}}):stdFoh()}
 /* ---- setup templates (db.sutpl): positions with times, time frame and notes; no people ---- */
 /* built-in templates (Dec 19 2026): always offered, can't be deleted */
-function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o.push({name:r[0],from:'',to:'',req:r[2]>i,opt:r[2]<0})});return o}
-var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:00',rows:STD_FOH},{id:'b:foh-mid',side:'foh',name:'FOH 10a–2p',from:'10:00',to:'14:00',rows:STD_FOH},{id:'b:foh-pm',side:'foh',name:'FOH 2p–11p',from:'14:00',to:'23:00',rows:STD_FOH},
+function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o.push({name:r[0],from:r[3]||'',to:r[4]||'',req:r[2]>i,opt:r[2]<0})});return o}
+/* FOH templates with set times on the IPOS and Expo spots (Dec 26 2026): a person placed there gets that time, nothing to type */
+var FOH_REST=STD_FOH.filter(function(r){return r[0]!=='IPOS'&&r[0]!=='Expo'});
+var FOH_AM=[['IPOS 6-8',2,1,'06:00','08:00'],['IPOS 8-10',2,1,'08:00','10:00'],['Expo 6-10',2,1,'06:00','10:00']].concat(FOH_REST);
+var FOH_MID=[['Expo 10-2',2,1],['IPOS Captain',1,1],['IPOS 10 & 12',3,1],['IPOS 11 & 1',3,1]].concat(FOH_REST);
+var FOH_PM=(function(){var o=[['Expo',2,1]];for(var h=14;h<23;h++){var a=h%12||12,b=(h+1)%12||12;o.push(['IPOS '+a+'-'+b,2,1,String(h).padStart(2,'0')+':00',String(h+1).padStart(2,'0')+':00'])}return o.concat(FOH_REST)})();
+var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:00',rows:FOH_AM},{id:'b:foh-mid',side:'foh',name:'FOH 10a–2p',from:'10:00',to:'14:00',rows:FOH_MID},{id:'b:foh-pm',side:'foh',name:'FOH 2p–11p',from:'14:00',to:'23:00',rows:FOH_PM},
   {id:'b:boh-am',side:'boh',part:'Breakfast',name:'BOH 5a–2p',from:'05:00',to:'14:00',rows:[['Specials',1,0],['Regulars/Wrapping',1,0],['Biscuits/Buns',1,0],['Drive Thru Fries',1,0],['Nuggets/Minis',1,0],['Sides/Bowls & Burritos',1,0],['Front Counter Fries',1,0],['ERQA & Safe Daily Critical',1,0],['Machines',1,0],['Filets',1,0],['Nuggets',1,0],['Prep',1,0],['Dishes & Eggs',1,0]]},
   {id:'b:boh-pm',side:'boh',part:'After 10:30',name:'BOH 2p–11p',from:'14:00',to:'23:00',rows:[['Screens',1,0],['Boards',1,0],['Buns',1,0],['Fries 1',1,0],['Nuggets 1',1,0],['Nuggets 2',1,0],['Breader 1',1,0],['Breader 2',1,0],['Machines',1,0],['Prep',1,0],['Dishes',1,0],['Float',1,0],['ERQA & Safe Daily Critical',1,0]]}];
 function builtins(side){return BUILTIN.filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).map(function(t){return{id:t.id,side:t.side,name:t.name,from:t.from,to:t.to,part:t.part||'',notes:'',pos:stdPos(t.rows),built:true}})}
@@ -208,14 +217,14 @@ function wireCols(box,su){var C=S.sheet.c,q=function(x){return box.querySelector
     C.forEach(function(c,i){(c.p||[]).forEach(function(n){if(!names[n])fixed[i].p.push(n)})});
     call({op:'suareas',side:su.side,cols:fixed}).then(function(){toast('Sections saved.');S.sheet=null;render()},function(e){b.disabled=false;toast(e.message)})}}
 function viewCard(su,p){return '<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+
-    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):sh.length?shTxt(sh):'')+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
+    (p.people.length?p.people.filter(function(x){return!x.bz}).map(function(x){var sh=dayShifts(su,x.k);return'<button class="suvp" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b><small>'+H(x.from&&x.to?rng(x.from,x.to):p.from&&p.to?rng(p.from,p.to):restTxt(su,p,x)||(sh.length?shTxt(sh):''))+'</small>'+(altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</span></button>'}).join(''):'<p class="small" style="margin:6px 0 0'+(isReq(p)?';color:#d0021b;font-weight:700':'')+'">Open'+(isReq(p)?' · required':'')+'</p>')+'</div>'}
 function editCard(su,p,i,sel){var h='';var r=sel?rating(sel.k,p.name):null,isFC=p.name===FC;
     h+='<div class="card sucard'+(p.people.length?'':' sunone')+(isReq(p)&&!p.people.length?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+i+'"><div class="suhead"><b>'+H(p.name)+(isReq(p)?' <span class="sureq">Required</span>':isOpt(p)?' <span class="sureq suopt">Not req</span>':'')+'</b>'+(sel?rPill(sel.k,p.name):'')+
       '<span class="sutools"><button class="sumini" data-pedit="'+i+'" title="Edit position" aria-label="Edit '+H(p.name)+'">✎</button><button class="sumini" data-ptog="'+i+'" title="Position time" aria-label="Position time">'+IC('clock')+'</button><button class="sumini" data-poscopy="'+i+'" title="Copy position"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>⧉</button><button class="sumini" data-posdel="'+i+'" title="Remove position"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>✕</button></span></div>'+
-      ((p.from||p.to||S.ot['p'+p.id])?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
-    p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=needsTime(su,x.k),bad=need&&(!x.from||!x.to),on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
+      (p.from&&p.to&&!S.ot['p'+p.id]?'<div class="small" style="margin:-4px 0 6px">'+H(rng(p.from,p.to))+'</div>':'')+((S.ot['p'+p.id]||(p.from?!p.to:!!p.to))?'<div class="sutime">'+tsel('data-pf="'+i+'" aria-label="Position from"',p.from,'From')+'<span class="small">to</span>'+tsel('data-pt="'+i+'" aria-label="Position to"',p.to,'To')+'</div>':'');
+    p.people.forEach(function(x,j){if(x.bz&&!S.ot['bz'+p.id+x.bz])return;var need=false,bad=false,on=sel&&sel.from==='pos'&&sel.pi===i&&sel.ii===j;
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
-      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
+      h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b>'+(x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':restTxt(su,p,x)?'<small>'+H(restTxt(su,p,x))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button><button class="sumini" data-sel="'+i+'.'+j+'" title="Move" aria-label="Move '+H(x.n)+'">↕</button>'+
         (showT?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button><button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
         (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
         (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
@@ -314,6 +323,43 @@ function trainFill(su,f,t){var whole=!f;f=f||su.from;t=t||su.to;var a=t2m(f),b=t
   var msg=lbl+nT+' trainee'+(nT===1?'':'s')+' placed'+(nP?', '+nP+' paired with a trainer or team leader':'')+(nMv?' ('+nMv+' moved from another position)':'')+(nB?', '+nB+' required position'+(nB>1?'s':'')+' backfilled':'')+'.';
   if(none.length)msg+=' No trainer free for '+none.join(', ')+'.';if(Object.keys(done).length)msg+=' '+Object.keys(done).length+' already paired.';
   toast(msg+' Check it, then Save.')}
+/* someone on a set-time spot (IPOS 2-3, IPOS 6-8…) plus an untimed spot: the untimed spot shows the rest of their time */
+function spanOf(su,p,e){var a=t2m(e.from||p.from||su.from),b=t2m(e.to||p.to||su.to);if(a==null||b==null)return null;if(b<=a)b+=1440;return[a,b]}
+function isTimed(p,e){return!!(e.from||e.to||p.from||p.to)}
+function restRanges(su,p,x){if(isTimed(p,x)||x.bz)return null;var bl=[];su.pos.forEach(function(q){q.people.forEach(function(e){if(e!==x&&e.k===x.k&&!e.bz&&isTimed(q,e)){var w=spanOf(su,q,e);if(w)bl.push(w)}})});if(!bl.length)return null;
+  var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;var sh=dayShifts(su,x.k);
+  var base=sh.length?sh.map(function(z){return[Math.max(z.s,s0),Math.min(z.e,s1)]}).filter(function(r){return r[1]>r[0]}):[[s0,s1]];
+  bl.forEach(function(b){var nb=[];base.forEach(function(r){if(b[1]<=r[0]||b[0]>=r[1]){nb.push(r);return}if(b[0]>r[0])nb.push([r[0],b[0]]);if(b[1]<r[1])nb.push([b[1],r[1]])});base=nb});
+  return base.filter(function(r){return r[1]-r[0]>=15})}
+function restTxt(su,p,x){var r=restRanges(su,p,x);return r&&r.length?r.map(function(z){return hm(z[0])+'–'+hm(z[1])}).join(', '):''}
+/* ---- drafts, switching and carry-over (Dec 26 2026, manager feedback) ---- */
+var DK='tt_su_drafts';
+function drafts(){try{var d=JSON.parse(localStorage.getItem(DK)||'{}'),now=Date.now(),ch=false;Object.keys(d).forEach(function(k){if(!d[k]||!d[k].su||now-d[k].at>36*3600000){delete d[k];ch=true}});if(ch)localStorage.setItem(DK,JSON.stringify(d));return d}catch(e){return{}}}
+function dkey(su){if(!su._dk)su._dk=su.id||('new:'+uid());return su._dk}
+function saveDraft(){var su=S.cur;if(!su||S.view!=='edit'||(S.mode==='view'&&su.id)||!S.dirty)return;try{var d=drafts();d[dkey(su)]={su:su,at:Date.now()};localStorage.setItem(DK,JSON.stringify(d))}catch(e){}}
+function dropDraft(su){if(!su)return;try{var d=drafts(),k=su._dk||su.id;if(k&&d[k]){delete d[k];localStorage.setItem(DK,JSON.stringify(d))}if(su.id&&d[su.id]){delete d[su.id];localStorage.setItem(DK,JSON.stringify(d))}}catch(e){}}
+function draftFor(id){var d=drafts();return id&&d[id]?d[id]:null}
+function myDrafts(date){var d=drafts();return Object.keys(d).map(function(k){return d[k]}).filter(function(x){return(!date||x.su.date===date)&&(!KSD()||x.su.side===KSD())}).sort(function(a,b){return b.at-a.at})}
+function resumeDraft(x){S.cur=JSON.parse(JSON.stringify(x.su));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.mode='edit';S.sel=null;S.sheet=null;S.dirty=true;S.date=S.cur.date;render();window.scrollTo(0,0)}
+function agoTxt(t){var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
+window.addEventListener('pagehide',function(){saveDraft()});document.addEventListener('visibilitychange',function(){if(document.hidden)saveDraft()});
+/* setups of the same day and side, saved or in progress, to jump between */
+function switchBar(su){var list=((S.db&&S.db.setups)||[]).filter(function(x){return x.date===su.date&&x.side===su.side}).map(function(x){return{id:x.id,from:x.from,to:x.to,part:x.part,dr:!!draftFor(x.id)}});
+  myDrafts(su.date).forEach(function(x){if(!x.su.id&&x.su.side===su.side)list.push({id:x.su._dk,from:x.su.from,to:x.su.to,part:x.su.part,dr:true,nw:true})});
+  if(!su.id&&!list.some(function(x){return x.id===su._dk}))list.push({id:su._dk||'cur',from:su.from,to:su.to,part:su.part,nw:true});
+  list.sort(function(a,b){return String(a.from).localeCompare(String(b.from))});if(list.length<2)return'';
+  var cur=su.id||su._dk||'cur';
+  return'<div class="suswitch" role="tablist" aria-label="Setups this day">'+list.map(function(x){var on=x.id===cur;return'<button type="button" role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" data-swto="'+H(x.id)+'">'+H(rng(x.from,x.to)||'New')+(x.part?' · '+H(x.part):'')+(x.dr&&!on?' <span class="sudot" title="Not saved"></span>':'')+'</button>'}).join('')+'</div>'}
+function wireSwitch(box){box.querySelectorAll('[data-swto]').forEach(function(b){b.onclick=function(){var id=b.dataset.swto,su=S.cur;if(id===(su.id||su._dk||'cur'))return;saveDraft();S.sheet=null;S.sel=null;
+  var dr=draftFor(id);if(dr)return resumeDraft(dr);S.dirty=false;openSu(id)}})}
+/* carry over: people from the setup right before this one stay on the same position if they still work now */
+function prevSetup(su){var a=t2m(su.from);if(a==null)return null;var best=null;((S.db&&S.db.setups)||[]).forEach(function(x){if(x.date!==su.date||x.side!==su.side||x.id===su.id)return;var e=t2m(x.to),s=t2m(x.from);if(e==null||s==null||s>=a)return;if(!best||t2m(best.to)<e)best=x});return best}
+function carryOver(su){var pv=prevSetup(su);if(!pv){toast('No earlier setup today to carry over from.');return}
+  var P=pool(su),byK={};P.forEach(function(p){byK[p.k]=p});var n=0,skip=[];
+  pv.pos.forEach(function(pp){pp.people.forEach(function(x){if(x.bz||x.tn)return;var pe=byK[x.k];if(!pe||placed(su,x.k))return;
+    var free=function(q){return!q.people.length&&covOf(su,q,pe)>=0.5},sk=skillFor(pp.name),ok=su.pos.filter(function(q){return q.name===pp.name&&free(q)})[0]||(sk?su.pos.filter(function(q){return skillFor(q.name)===sk&&free(q)})[0]:null);
+    if(ok){ok.people.push({k:x.k,n:pe.n,from:'',to:''});n++}else if(covOf(su,{from:'',to:''},pe)>=0.5)skip.push(pe.n.split(' ')[0])})});
+  chg();render();toast(n?n+' carried over from '+rng(pv.from,pv.to)+' to the same positions.'+(skip.length?' No open spot for '+skip.slice(0,6).join(', ')+(skip.length>6?'…':'')+'.':'')+' Check it, then Save.':'No one from '+rng(pv.from,pv.to)+' could be carried over (not working now, or their position is full).')}
 /* ---- keep the view where it was when the same setup is drawn again (Dec 26 2026) ---- */
 function keepScroll(box,su){var key=(su.id||'new:'+su.date+su.side+su.from)+'|'+(S.mode||'')+'|'+lay(),sc=box.querySelector('.sucols'),x=sc?sc.scrollLeft:0,y=window.scrollY,same=S._sk===key;S._sk=key;
   return function(){if(!same)return;var n=box.querySelector('.sucols');if(n)n.scrollLeft=x;window.scrollTo(window.scrollX,y)}}
@@ -378,7 +424,6 @@ function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).lengt
 function isReq(p){if(p.opt)return false;return p.req===undefined||p.req===null?p.name===FC:!!p.req}
 function isOpt(p){return!!p.opt}
 function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup time frame.');
-  var seen={};su.pos.forEach(function(p){p.people.forEach(function(x){if(needsTime(su,x.k)&&(!x.from||!x.to)&&!seen[x.k]){seen[x.k]=1;e.push(x.n+' is on this setup more than once. Give each spot a time frame.')}})});
   var rq={};su.pos.forEach(function(p){if(isReq(p))rq[p.name]=(rq[p.name]||0)+(p.people.length?0:1)});Object.keys(rq).forEach(function(n){if(rq[n])w.push('Required position open: '+n+(rq[n]>1?' (×'+rq[n]+')':'')+'.')});
   return{e:e,w:w}}
 
@@ -416,7 +461,7 @@ function bzRange(su,p,k){var key=bzKey(su,k),L=p.people.filter(function(x){retur
 function every(a){var h=a.len/60;return h===Math.round(h)?h+' h':a.len+' min'}
 function altTxt(su,k){var a=altInfo(su,k);return a?a.list.map(function(x){return hm(x.from)+'–'+hm(x.to)+' '+x.pos}).join(' · '):''}
 function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.date)+(su.part?' · '+su.part:'')+' · '+rng(su.from,su.to);
-  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.filter(function(x){return!x.bz}).map(function(x){var al=altInfo(su,x.k);return x.n+(al?' ('+bzRange(su,p,x.k)+', swaps with '+al.bn+' every '+every(al)+')':(x.from&&x.to?' ('+rng(x.from,x.to)+')':''))}).join(', ')});
+  su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.filter(function(x){return!x.bz}).map(function(x){var al=altInfo(su,x.k);return x.n+(al?' ('+bzRange(su,p,x.k)+', swaps with '+al.bn+' every '+every(al)+')':(x.from&&x.to?' ('+rng(x.from,x.to)+')':restTxt(su,p,x)?' ('+restTxt(su,p,x)+')':''))}).join(', ')});
   var open=su.pos.filter(function(p){return!p.people.length}).map(function(p){return p.name});if(open.length)t+='\nOpen: '+open.join(', ');
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
@@ -429,7 +474,7 @@ window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1&&!KSD())return
   if(S.pend){if(window.LV&&LV()<3){S.pend=null;S.err='Only the admin and directors can sync the schedule.';}else return doSync()}
   render();if(!S.db||Date.now()-S.at>30000)load(!!S.db)};
 window.suBack=function(){if(S.sheet){S.sheet=null;S.arm='';render();return true}if(S.view==='list')return false;
-  if(S.view==='edit'&&S.mode==='edit'&&S.cur&&S.cur.id){if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to drop your changes.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}S.arm='';S.dirty=false;S.sel=null;openSu(S.cur.id);return true}if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to leave without saving.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}S.view='list';S.cur=null;S.sel=null;S.dirty=false;S.arm='';render();return true};
+  if(S.view==='edit'&&S.mode==='edit'&&S.cur&&S.cur.id){if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to drop your changes.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}S.arm='';dropDraft(S.cur);S.dirty=false;S.sel=null;openSu(S.cur.id);return true}if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to leave without saving.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}if(S.dirty)dropDraft(S.cur);S.view='list';S.cur=null;S.sel=null;S.dirty=false;S.arm='';render();return true};
 
 function render(){var box=$('v_su');if(!box||box.hidden||!L.mpw)return;if(S.view==='new')return renderNew(box);if(S.view==='rules')return renderRules(box);if(S.view==='edit'&&S.cur)return renderEdit(box);renderList(box)}
 
@@ -443,6 +488,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
     
     h+='<div class="actions" style="margin-top:10px"><button class="primary" id="su_new">+ New setup</button>'+(LV2()?'<button id="su_needs">'+IC('grad')+' Training needs</button>':'')+'</div>';}
   h+='</div>';
+  var DR=myDrafts();if(DR.length)h+='<div class="card sudrafts"><h3>'+IC('alert')+' Not saved yet</h3><p class="small" style="margin:0 0 8px">Your work is kept on this device. Continue where you left off.</p><div class="trlist">'+DR.map(function(x){var su=x.su;return'<div class="surow"><button class="trrow" data-dres="'+H(su._dk||su.id)+'"><span class="trav">'+(su.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(su.from,su.to)||'New setup')+(su.part?' · '+H(su.part):'')+'</b><span>'+H(dlabel(su.date))+' · edited '+agoTxt(x.at)+'</span></span><span class="lnst">Continue ›</span></button><div class="suacts"><button data-ddel="'+H(su._dk||su.id)+'" class="'+(S.arm==='dd'+(su._dk||su.id)?'danger':'')+'">'+(S.arm==='dd'+(su._dk||su.id)?'Tap to discard':'Discard')+'</button></div></div>'}).join('')+'</div></div>';
   if(db){var list=(db.setups||[]).filter(function(x){return x.date===S.date&&(!KSD()||x.side===KSD())}).sort(function(a,b){return (a.side+a.from).localeCompare(b.side+b.from)});
     h+='<div class="card"><h3>Setups for '+H(dlabel(S.date))+'</h3>'+(list.length?'<div class="trlist">'+list.map(function(x){var n=0;x.pos.forEach(function(p){n+=p.people.length});
       return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
@@ -463,6 +509,8 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   on('su_next',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]+1);S.date=ymd(d);S.msg='';render()});
   on('su_new',function(){S.view='new';S.msg='';render()});
   on('su_needs',function(){if(window.trOpen)trOpen('needs')});
+  box.querySelectorAll('[data-dres]').forEach(function(b){b.onclick=function(){var x=drafts()[b.dataset.dres];if(x)resumeDraft(x)}});
+  box.querySelectorAll('[data-ddel]').forEach(function(b){b.onclick=function(){var k=b.dataset.ddel;if(S.arm!=='dd'+k){S.arm='dd'+k;render();setTimeout(function(){if(S.arm==='dd'+k){S.arm='';render()}},4000);return}S.arm='';var d=drafts();delete d[k];try{localStorage.setItem(DK,JSON.stringify(d))}catch(e){}toast('Discarded.');render()}});
   on('su_rules',function(){S.rl=JSON.parse(JSON.stringify(rules()));S.view='rules';render();window.scrollTo(0,0)});
   box.querySelectorAll('[data-open]').forEach(function(b){b.onclick=function(){var x=S.db.setups.filter(function(s){return s.id===b.dataset.open})[0];if(!x)return;S.cur=JSON.parse(JSON.stringify(x));S.cur.brk=S.cur.brk||{};S.sheet=null;S.mode='view';S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.sel=null;S.dirty=false;S.msg='';render();window.scrollTo(0,0)}});
   box.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){var x=S.db.setups.filter(function(s){return s.id===b.dataset.copy})[0];if(!x)return;var c=JSON.parse(JSON.stringify(x));c.id='';c.brk={};c.extra=c.extra||[];c.add=c.add||[];c.pos.forEach(function(p){p.id=uid()});S.cur=c;S.mode='edit';S.view='edit';S.sel=null;S.dirty=true;S.msg='';render();toast('Copy made. Change the time frame, then save.');window.scrollTo(0,0)}});
@@ -515,12 +563,13 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
 /* ---- editor ---- */
 function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
+  dkey(su);h+=switchBar(su);
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
   /* top bar: people (opens the roster sheet) and breaks */
   var left=0;P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0)left+=l});var due=dueCount(su);
   h+='<div class="card supool subar"><div class="subtns"><button class="suic" id="se_ppl" aria-label="Available people"><span class="suico">'+IC('users')+'</span><span>People</span>'+(left?'<span class="sbadge">'+left+'</span>':'')+'</button>'+
     '<button class="suic" id="se_brks" aria-label="Breaks"><span class="suico">'+IC('cup')+'</span><span>Breaks</span>'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button></div>'+
-    (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">'+IC('shuffle')+' Auto-fill</button><button id="se_aces">'+IC('award')+' Aces in their places</button><button id="se_tn">'+IC('grad')+' Trainees</button><button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap a position to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
+    (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">'+IC('shuffle')+' Auto-fill</button><button id="se_aces">'+IC('award')+' Aces in their places</button><button id="se_tn">'+IC('grad')+' Trainees</button>'+(prevSetup(su)?'<button id="se_carry">'+IC('history')+' Carry over '+H(rng(prevSetup(su).from,prevSetup(su).to))+'</button>':'')+'<button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap a position to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
   h+=layBar(su)+layout(su,function(p,i){return editCard(su,p,i,sel)});
   var rest=tmpl(su).filter(function(n){return!su.pos.some(function(p){return p.name===n})});
@@ -530,7 +579,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
   h+='<div class="trsave suft">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 6px;font-size:12px">'+pr.e.map(H).join(' ')+'</p>':'')+
     '<div class="suftb"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save</button><button id="se_text">Copy text</button><button id="se_tpl">Template</button></div></div>';
   if(S.sheet)h+=sheetHtml(su,P);
-  var ks=keepScroll(box,su);box.innerHTML=h;ks();wire(box);wireLay(box,su);wirePick(box,su);wireDrag(box,su);if(S.sheet)wireSheet(box,su)}
+  var ks=keepScroll(box,su);box.innerHTML=h;ks();wire(box);wireLay(box,su);wirePick(box,su);wireDrag(box,su);wireSwitch(box);if(S.sheet)wireSheet(box,su);saveDraft()}
 
 function openSu(id,quiet){var x=(S.db.setups||[]).filter(function(s){return s.id===id})[0];if(!x){S.view='list';S.cur=null;if(!quiet)render();return}
   S.cur=JSON.parse(JSON.stringify(x));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.mode='view';if(!quiet)render()}
@@ -546,7 +595,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   h+=layout(su,function(p){return viewCard(su,p)});
   h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
-  var ks=keepScroll(box,su);box.innerHTML=h;ks();
+  var ks=keepScroll(box,su);box.innerHTML=h;ks();var _sv=box.querySelector('.suvh');if(_sv){var _sb=switchBar(su);if(_sb){_sv.insertAdjacentHTML('afterend',_sb);var _p=box.querySelector('.suvsel');if(_p)_p.style.display='none'}}wireSwitch(box);
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
   $('sv_pick').onchange=function(){openSu(this.value)};
   $('sv_edit').onclick=function(){S.mode='edit';S.sheet=null;S.dirty=false;render();window.scrollTo(0,0)};
@@ -714,7 +763,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_to').onchange=function(){su.to=this.value;chg();render()};
   var sx=$('se_selx');if(sx)sx.onclick=function(){S.sel=null;render()};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
-  var ea=$('se_auto');if(ea)ea.onclick=function(){S.sheet={t:'fill',aces:false};render()};var ec=$('se_aces');if(ec)ec.onclick=function(){S.sheet={t:'fill',aces:true};render()};var etn=$('se_tn');if(etn)etn.onclick=function(){S.sheet={t:'fill',tn:true};render()};
+  var ea=$('se_auto');if(ea)ea.onclick=function(){S.sheet={t:'fill',aces:false};render()};var ec=$('se_aces');if(ec)ec.onclick=function(){S.sheet={t:'fill',aces:true};render()};var etn=$('se_tn');if(etn)etn.onclick=function(){S.sheet={t:'fill',tn:true};render()};var eco=$('se_carry');if(eco)eco.onclick=function(){carryOver(su)};
   var ecl=$('se_clr');if(ecl)ecl.onclick=function(){if(S.arm!=='clr'){S.arm='clr';render();setTimeout(function(){if(S.arm==='clr'){S.arm='';render()}},4000);return}S.arm='';su.pos.forEach(function(p){p.people=[]});chg();render();toast('Everyone taken off. Positions kept.')};
   var sa=$('se_all');if(sa)sa.onchange=function(){S.showAll=this.checked;render()};
   q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
@@ -751,7 +800,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     if(!nm||!nm.trim())return;b.disabled=true;
     call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to,req:isReq(p),opt:!!p.opt}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
   $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
-    call({op:'setup',setup:su}).then(function(r){S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast('Setup saved and posted.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
+    call({op:'setup',setup:su}).then(function(r){dropDraft(su);S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast('Setup saved and posted.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
 /* ---- Team Members: the setups they are on (view only) ---- */
 var MY={at:0,list:null,err:'',busy:false};
 function suMine(box){var h='<div class="trhead"><h2 style="margin:0">My setups</h2><p class="small" style="margin:2px 0 0">Where you are placed, and the rest of the setup. Tap Refresh for changes.</p></div>';
