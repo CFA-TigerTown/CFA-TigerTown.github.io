@@ -124,7 +124,7 @@ function setBuddy(su,k,v){var ent=function(x){return JSON.parse(JSON.stringify((
   if(v){var oldB=budOf(su,v);if(oldB&&oldB!==k){var e1=ent(oldB);if(e1.bud===v){e1.bud='';e1.bn='';touch(oldB,e1)}}}
   var a=ent(k);a.bud=v;a.bn=v?nameOf(su,v):'';touch(k,a);if(v){var b=ent(v);b.bud=k;b.bn=nameOf(su,k);touch(v,b)}
   su.brk=su.brk||{};Object.keys(out).forEach(function(x){su.brk[x]=out[x]});render();
-  if(!su.id){chg();return}var keep=S.dirty;call({op:'subrkall',id:su.id,brk:out}).then(function(){S.dirty=keep;render()},function(er){toast(er.message)})}
+  if(!su.id){chg();return}var keep=S.dirty;call({op:'subrkall',id:su.id,brk:out}).then(function(){S.dirty=S.dirty||keep;render()},function(er){toast(er.message)})}
 function setBrk(su,k,e){e=JSON.parse(JSON.stringify(e));delete e.auto;e.upd=Date.now();su.brk=su.brk||{};su.brk[k]=e;render();
   if(!su.id){chg();toast('Save the setup to keep breaks.');return}
   var keep=S.dirty;call({op:'subrk',id:su.id,k:k,n:nameOf(su,k),brk:e}).then(function(){S.dirty=keep;render()},function(er){toast(er.message)})}
@@ -490,12 +490,17 @@ function grpInfo(su,g){var P=g.map(function(i){return su.pos[i]}),filled=P.filte
   var tgt=g.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].people.length})[0];if(tgt==null)tgt=empty.length?empty[0]:g[g.length-1];
   var del=empty.length?empty[empty.length-1]:g[g.length-1];return{P:P,filled:filled,empty:empty,reqOpen:reqOpen,anyReq:anyReq,tgt:tgt,del:del}}
 function grpEdit(su,g,sel){var I=grpInfo(su,g),p=I.P[0],i0=g[0],isFC=p.name===FC,rows='';
-  g.forEach(function(i){var c=editCard(su,su.pos[i],i,sel),a=c.indexOf('<!--P-->'),b=c.indexOf('<!--/P-->');if(a>=0&&b>a)rows+=c.slice(a+8,b)});
+  var ch=[];g.forEach(function(i){var c=editCard(su,su.pos[i],i,sel),a=c.indexOf('<!--P-->'),b=c.indexOf('<!--/P-->');if(a<0||b<=a)return;
+    c.slice(a+8,b).split(/(?=<div class="superson)/).forEach(function(part){if(!part)return;var m=part.match(/data-drag="(\d+)\.(\d+)"/);var x=m?su.pos[+m[1]].people[+m[2]]:null;
+      if(!m&&ch.length){ch[ch.length-1].h+=part;return}ch.push({h:part,t:grpKey(su,x),n:ch.length})})});
+  ch.sort(function(u,v){return u.t-v.t||u.n-v.n});rows=ch.map(function(o){return o.h}).join('');
   return'<div class="card sucard sugrp'+(I.filled?'':' sunone')+(I.reqOpen?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+I.tgt+'"><div class="suhead"><b>'+H(p.name)+(I.anyReq?' <span class="sureq">Required</span>':'')+' <span class="sucnt'+(I.empty.length?' lo':'')+'" title="'+I.filled+' of '+g.length+' spots filled">'+I.filled+'/'+g.length+'</span></b>'+(sel?rPill(sel.k,p.name):'')+
     '<span class="sutools"><button class="sumini" data-poscopy="'+i0+'" title="Add a spot" aria-label="Add a '+H(p.name)+' spot"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>＋</button><button class="sumini" data-posdel="'+I.del+'" title="Remove a spot" aria-label="Remove a '+H(p.name)+' spot"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>−</button></span></div>'+
     (p.from&&p.to?'<div class="small" style="margin:-4px 0 6px">'+H(rng(p.from,p.to))+'</div>':'')+rows+
     (sel?'<button class="suplace" data-place="'+I.tgt+'">Place '+H(sel.n)+' here</button>':'<button class="suaddp" type="button" data-pickb="'+I.tgt+'">+ '+(I.filled?'Add someone':'Place someone')+(I.empty.length?' <span class="small">('+I.empty.length+' open)</span>':'')+'</button>')+'</div>'}
-function grpView(su,g){var I=grpInfo(su,g),p=I.P[0],rows='';g.forEach(function(i){if(!su.pos[i].people.length)return;var c=viewCard(su,su.pos[i]),a=c.indexOf('</div>');rows+=c.slice(a+6,c.length-6)});
+function grpKey(su,x){if(!x||!x.from)return-1;var m=t2m(x.from),a=t2m(su.from);if(a!=null&&m<a)m+=1440;return m}
+function grpView(su,g){var I=grpInfo(su,g),p=I.P[0],rows='',ch=[];g.forEach(function(i){su.pos[i].people.forEach(function(x){if(x.bz)return;var one={people:[x],name:su.pos[i].name,from:su.pos[i].from,to:su.pos[i].to,req:su.pos[i].req,opt:su.pos[i].opt},c=viewCard(su,one),a=c.indexOf('</div>');ch.push({h:c.slice(a+6,c.length-6),t:grpKey(su,x),n:ch.length})})});
+  ch.sort(function(u,v){return u.t-v.t||u.n-v.n});rows=ch.map(function(o){return o.h}).join('');
   return'<div class="card sucard sugrp'+(I.filled?'':' sunone')+(I.reqOpen?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(I.anyReq?' <span class="sureq">Required</span>':'')+' <span class="sucnt'+(I.empty.length?' lo':'')+'">'+I.filled+'/'+g.length+'</span></b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+rows+
     (I.empty.length?'<p class="small" style="margin:6px 0 0'+(I.reqOpen?';color:#d0021b;font-weight:700':'')+'">'+I.empty.length+' open'+(I.reqOpen?' · required':'')+'</p>':'')+'</div>'}
 function onlyRow(su,p,x,i,j){if(!isRot(p)||x.from||x.to||x.bz)return'';var r=ipRanges(su,p);if(r.length<2)return'';var o=onlyOf(x);
@@ -527,7 +532,7 @@ function openBuddyWheel(su,k){var me=nameOf(su,k),cur=budOf(su,k),mine=dayShifts
   document.body.appendChild(d);document.body.classList.add('bwopen');
   var close=function(){d.remove();document.body.classList.remove('bwopen')};
   d.querySelector('.bwx').onclick=close;
-  d.querySelectorAll('[data-bw]').forEach(function(b){b.onclick=function(){var v=b.dataset.bw;close();setBuddy(su,k,v);var sw=v?ipBuddySwap(su,k,v):'';if(sw){chg();render()}toast(v?me.split(' ')[0]+' and '+nameOf(su,v).split(' ')[0]+' are buddies.'+(sw?' '+sw:''):'Buddy removed.')}});
+  d.querySelectorAll('[data-bw]').forEach(function(b){b.onclick=function(){var v=b.dataset.bw;close();var sw=v?ipBuddySwap(su,k,v):'';if(sw)chg();setBuddy(su,k,v);if(sw)render();toast(v?me.split(' ')[0]+' and '+nameOf(su,v).split(' ')[0]+' are buddies.'+(sw?' '+sw:''):'Buddy removed.')}});
   setTimeout(function(){var f=d.querySelector('.bwchip.on')||d.querySelector('.bwchip')||d.querySelector('.bwx');if(f)f.focus()},50);
   d.addEventListener('keydown',function(e){if(e.key==='Escape')close()})}
 /* ---- Setups user guide (Dec 26 2026) ---- */
@@ -938,7 +943,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   var g=function(id){return box.querySelector('.sush #'+id)};
   g('sb_add').onclick=function(){var e=cur();e.cl=0;e.b.push({at:'',min:(ruleFor(su,k)||{}).min||30,st:'',t0:0,t1:0});setBrk(su,k,e)};
   var u=g('sb_u15');if(u)u.onchange=function(){var on=u.checked;call({op:'suu15',pid:k,on:on}).then(function(){render()},function(er){toast(er.message);render()})};
-  g('sb_bud').onchange=function(){var v=this.value;setBuddy(su,k,v);var sw=v?ipBuddySwap(su,k,v):'';if(sw){chg();render();toast(sw)}};
+  g('sb_bud').onchange=function(){var v=this.value,sw=v?ipBuddySwap(su,k,v):'';if(sw)chg();setBuddy(su,k,v);if(sw){render();toast(sw)}};
   g('sb_note').onchange=function(){var e=cur();e.note=this.value.slice(0,300);setBrk(su,k,e)};
   var pl=g('sb_place');if(pl)pl.onclick=function(){S.sel={from:'pool',k:k,n:nameOf(su,k)};S.sheet=null;render();toast('Now tap Place here on a position.')};
   var mv=g('sb_move');if(mv)mv.onclick=function(){var f=null;su.pos.forEach(function(p,pi){p.people.forEach(function(x,j){if(!f&&x.k===k)f={from:'pos',pi:pi,ii:j,k:k,n:x.n}})});S.sel=f;S.sheet=null;render();toast('Now tap Place here on a position.')}}
