@@ -361,6 +361,13 @@ function resumeDraft(x){S.cur=JSON.parse(JSON.stringify(x.su));S.cur.brk=S.cur.b
 function agoTxt(t){var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
 window.addEventListener('pagehide',function(){saveDraft()});document.addEventListener('visibilitychange',function(){if(document.hidden)saveDraft()});
 /* setups of the same day and side, saved or in progress, to jump between */
+function swList(su){var list=((S.db&&S.db.setups)||[]).filter(function(x){return x.date===su.date&&x.side===su.side}).map(function(x){return{id:x.id,from:x.from,to:x.to,part:x.part,dr:!!draftFor(x.id)}});
+  myDrafts(su.date).forEach(function(x){if(!x.su.id&&x.su.side===su.side)list.push({id:x.su._dk,from:x.su.from,to:x.su.to,part:x.su.part,dr:true})});
+  if(!su.id&&!list.some(function(x){return x.id===su._dk}))list.push({id:su._dk||'cur',from:su.from,to:su.to,part:su.part});
+  return list.sort(function(a,b){return String(a.from).localeCompare(String(b.from))})}
+/* compact switcher for the bottom bar */
+function swSelect(su){var list=swList(su),cur=su.id||su._dk||'cur';if(list.length<2)return'';
+  return'<select id="se_sw" class="suswsel" aria-label="Switch setup">'+list.map(function(x){return'<option value="'+H(x.id)+'"'+(x.id===cur?' selected':'')+'>'+H(rng(x.from,x.to)||'New')+(x.part?' · '+H(x.part):'')+(x.dr&&x.id!==cur?' •':'')+'</option>'}).join('')+'</select>'}
 function switchBar(su){var list=((S.db&&S.db.setups)||[]).filter(function(x){return x.date===su.date&&x.side===su.side}).map(function(x){return{id:x.id,from:x.from,to:x.to,part:x.part,dr:!!draftFor(x.id)}});
   myDrafts(su.date).forEach(function(x){if(!x.su.id&&x.su.side===su.side)list.push({id:x.su._dk,from:x.su.from,to:x.su.to,part:x.su.part,dr:true,nw:true})});
   if(!su.id&&!list.some(function(x){return x.id===su._dk}))list.push({id:su._dk||'cur',from:su.from,to:su.to,part:su.part,nw:true});
@@ -508,7 +515,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   var DR=myDrafts();if(DR.length)h+='<div class="card sudrafts"><h3>'+IC('alert')+' Not saved yet</h3><p class="small" style="margin:0 0 8px">Your work is kept on this device. Continue where you left off.</p><div class="trlist">'+DR.map(function(x){var su=x.su;return'<div class="surow"><button class="trrow" data-dres="'+H(su._dk||su.id)+'"><span class="trav">'+(su.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(su.from,su.to)||'New setup')+(su.part?' · '+H(su.part):'')+'</b><span>'+H(dlabel(su.date))+' · edited '+agoTxt(x.at)+'</span></span><span class="lnst">Continue ›</span></button><div class="suacts"><button data-ddel="'+H(su._dk||su.id)+'" class="'+(S.arm==='dd'+(su._dk||su.id)?'danger':'')+'">'+(S.arm==='dd'+(su._dk||su.id)?'Tap to discard':'Discard')+'</button></div></div>'}).join('')+'</div></div>';
   if(db){var list=(db.setups||[]).filter(function(x){return x.date===S.date&&(!KSD()||x.side===KSD())}).sort(function(a,b){return (a.side+a.from).localeCompare(b.side+b.from)});
     h+='<div class="card"><h3>Setups for '+H(dlabel(S.date))+'</h3>'+(list.length?'<div class="trlist">'+list.map(function(x){var n=0;x.pos.forEach(function(p){n+=p.people.length});
-      return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
+      return'<div class="surow"><button class="trrow" data-open="'+H(x.id)+'"><span class="trav">'+(x.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+(x.pub===false?' <span class="sudtag">Draft</span>':'')+'</b><span>'+n+' placed · '+x.pos.filter(function(p){return!p.people.length}).length+' open · by '+H(x.by||'?')+'</span></span></button>'+
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){var on=S.tuse===t.id;return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-tuse="'+H(t.id)+'" aria-expanded="'+on+'"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></button>'+
@@ -580,7 +587,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
 /* ---- editor ---- */
 function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
-  dkey(su);h+=switchBar(su);
+  dkey(su);
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
   /* top bar: people (opens the roster sheet) and breaks */
   var left=0;P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0)left+=l});var due=dueCount(su);
@@ -594,7 +601,8 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
     '<label style="margin-top:10px">Notes<textarea id="se_notes" rows="2">'+H(su.notes||'')+'</textarea></label></div>';
   var pr=problems(su);
   h+='<div class="trsave suft">'+(pr.e.length?'<p class="small" style="color:var(--bad);margin:0 0 6px;font-size:12px">'+pr.e.map(H).join(' ')+'</p>':'')+
-    '<div class="suftb"><button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save</button><button id="se_text">Copy text</button><button id="se_tpl">Template</button></div></div>';
+    '<div class="suftb">'+swSelect(su)+(isPub(su)?'<button class="primary" id="se_save"'+(pr.e.length?' disabled':'')+'>Save</button>':'<button id="se_save"'+(pr.e.length?' disabled':'')+'>Save draft</button><button class="primary" id="se_pub"'+(pr.e.length?' disabled':'')+'>Publish</button>')+'<button id="se_more" class="sumore" aria-label="More" aria-expanded="'+!!S.ftMore+'">⋯</button></div>'+
+    (S.ftMore?'<div class="suftb suftb2"><button id="se_text">Copy text</button><button id="se_tpl">Template</button></div>':'')+'</div>';
   if(S.sheet)h+=sheetHtml(su,P);
   var ks=keepScroll(box,su);box.innerHTML=h;ks();wire(box);wireLay(box,su);wirePick(box,su);wireDrag(box,su);wireSwitch(box);if(S.sheet)wireSheet(box,su);saveDraft()}
 
@@ -608,7 +616,8 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   var h='<div class="suvh"><button class="back suvback" id="su_back" aria-label="Back to setups">‹</button><div class="suvt"><small>'+(su.side==='foh'?'Front of House':'Back of House')+' · '+H(dlabel(su.date))+(su.part?' · '+H(su.part):'')+'</small>'+
     '<div class="suvsel"><select id="sv_pick" aria-label="Pick a setup">'+same.map(function(x){return'<option value="'+H(x.id)+'"'+(x.id===su.id?' selected':'')+'>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+' · Posted</option>'}).join('')+'</select></div></div>'+
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">'+IC('users')+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">'+IC('cup')+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
-  h+='<p class="small" style="margin:0 4px 10px">'+IC('check')+' Posted'+(su.by?' by '+H(su.by):'')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
+  if(!isPub(su))h+='<div class="card sudraftv"><b>Draft.</b> <span class="small">The team can’t see this setup yet.</span><button class="primary" id="sv_pub">Publish</button></div>';
+  h+='<p class="small" style="margin:0 4px 10px">'+(isPub(su)?IC('check')+' Published':'Saved')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
   h+=layout(su,function(p){return viewCard(su,p)});
   h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
   if(S.sheet)h+=sheetHtml(su,P);
@@ -616,6 +625,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
   $('sv_pick').onchange=function(){openSu(this.value)};
   $('sv_edit').onclick=function(){S.mode='edit';S.sheet=null;S.dirty=false;render();window.scrollTo(0,0)};
+  var svp=$('sv_pub');if(svp)svp.onclick=function(){svp.disabled=true;svp.textContent='Publishing…';var q=JSON.parse(JSON.stringify(su));q.pub=true;call({op:'setup',setup:q}).then(function(r){dropDraft(su);openSu(r.id);toast('Published. The team can see it now.')},function(e){svp.disabled=false;svp.textContent='Publish';toast(e.message)})};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
   box.querySelectorAll('.supos [data-per],.sucols [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});wireLay(box,su);
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
@@ -812,12 +822,15 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_posadd').onclick=function(){var n=$('se_posn').value.trim().slice(0,40);if(!n)return;if(n.toLowerCase()===FC.toLowerCase()){n=FC;if(fcCount(su)>=FCMAX){toast('Front counter: up to '+FCMAX+'.');return}}
     su.pos.push({id:uid(),name:n,from:'',to:'',people:[]});chg();render()};
   $('se_notes').onchange=function(){su.notes=this.value.slice(0,1000);chg()};
-  $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
-  $('se_tpl').onclick=function(){var b=this,old=tpls(su.side).map(function(t){return t.name}),nm=window.prompt('Template name (for example: Weekday lunch). Using an existing name replaces that template.'+(old.length?'\nYour '+su.side.toUpperCase()+' templates: '+old.join(', '):''),su.part||'');
+  if($('se_text'))$('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
+  if($('se_tpl'))$('se_tpl').onclick=function(){var b=this,old=tpls(su.side).map(function(t){return t.name}),nm=window.prompt('Template name (for example: Weekday lunch). Using an existing name replaces that template.'+(old.length?'\nYour '+su.side.toUpperCase()+' templates: '+old.join(', '):''),su.part||'');
     if(!nm||!nm.trim())return;b.disabled=true;
     call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to,req:isReq(p),opt:!!p.opt}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
-  $('se_save').onclick=function(){var b=this;if(problems(su).e.length)return;b.disabled=true;b.textContent='Saving…';
-    call({op:'setup',setup:su}).then(function(r){dropDraft(su);S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast('Setup saved and posted.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent='Save setup';toast(e.message)})}}
+  var doSave=function(b,pub){if(problems(su).e.length)return;var lbl=b.textContent;b.disabled=true;b.textContent=pub?'Publishing…':'Saving…';var q=JSON.parse(JSON.stringify(su));if(pub)q.pub=true;else delete q.pub;
+    call({op:'setup',setup:q}).then(function(r){dropDraft(su);S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast(r.pub?(pub?'Published. The team can see it now.':'Saved. The team sees the change.'):'Draft saved. The team can’t see it until you publish.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent=lbl;toast(e.message)})};
+  $('se_save').onclick=function(){doSave(this,false)};var mo=$('se_more');if(mo)mo.onclick=function(){S.ftMore=!S.ftMore;render()};
+  var sw=$('se_sw');if(sw)sw.onchange=function(){var id=sw.value,cur=su.id||su._dk||'cur';if(id===cur)return;saveDraft();S.sheet=null;S.sel=null;S.ftMore=false;var dr=draftFor(id);if(dr)return resumeDraft(dr);S.dirty=false;openSu(id)};var sp=$('se_pub');if(sp)sp.onclick=function(){doSave(this,true)}}
+function isPub(su){return!!(su&&su.id&&su.pub!==false)}
 /* ---- Team Members: the setups they are on (view only) ---- */
 var MY={at:0,list:null,err:'',busy:false};
 function suMine(box){var h='<div class="trhead"><h2 style="margin:0">My setups</h2><p class="small" style="margin:2px 0 0">Where you are placed, and the rest of the setup. Tap Refresh for changes.</p></div>';
