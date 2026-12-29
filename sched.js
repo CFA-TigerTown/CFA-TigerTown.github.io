@@ -46,6 +46,8 @@ function sales(d){var f=SC.wk&&SC.wk.fc[d];if(!f)return 0;return f.e!=null&&f.e>
 function goal(d){return(SC.wk&&SC.wk.goals[d])||{lp:20,prod:85}}
 function wage(){return Number(SC.wk&&SC.wk.set.wage)||13}
 function budget(d){var s=sales(d),g=goal(d);if(!s)return 0;return Math.min(s/g.prod,s*g.lp/100/wage())}
+function wageOf(u){var g=SC.wk&&SC.wk.wg;return(g&&Number(g[u]))||wage()}
+function dayCost(d){var t=0;SC.sh.forEach(function(x){if(x.d===d)t+=hrs(x.s,x.e)*wageOf(x.u)});return t}
 function dayHrs(d,side){var t=0;SC.sh.forEach(function(x){if(x.d===d&&(!side||x.sd===side))t+=hrs(x.s,x.e)});return t}
 function wkHrs(u){var t=0;SC.sh.forEach(function(x){if(x.u===u)t+=hrs(x.s,x.e)});return t}
 function schoolWeek(){var off=(SC.wk&&SC.wk.set.schoolOff)||[];return off.indexOf(SC.ws)<0}
@@ -120,7 +122,7 @@ function buildHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small"
   var h='<div class="card scwkbar"><div class="scwknav"><button id="sc_prev" aria-label="Previous week">‹</button><div><b>Week of '+H(dlong(w.wk))+'</b> '+st+'</div><button id="sc_next" aria-label="Next week">›</button></div>'+
     '<div class="scseg" role="group" aria-label="Side">'+['foh','boh','all'].map(function(s){return'<button class="'+(SC.side===s?'on':'')+'" data-scs="'+s+'">'+(s==='all'?'All':s.toUpperCase())+'</button>'}).join('')+'</div>'+
     '<label class="small scchk"><input type="checkbox" id="sc_school"'+(schoolWeek()?'':' checked')+'> No school this week (minor hour limits relax)</label></div>';
-  var S=0,Hh=0,B=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d);B+=budget(d)});var lab=Hh*wage(),lp=S?lab/S*100:0,pr=Hh?S/Hh:0,gw=w.goalWk||{},gl=gw.lp||w.set.lp,gp=gw.prod||w.set.prod;
+  var S=0,Hh=0,B=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d);B+=budget(d)});var lab=0;days.forEach(function(d){lab+=dayCost(d)});var lp=S?lab/S*100:0,pr=Hh?S/Hh:0,gw=w.goalWk||{},gl=gw.lp||w.set.lp,gp=gw.prod||w.set.prod;
   h+='<div class="scsum"><div><span>Proj. sales</span><b>'+(S?money(S):'—')+'</b></div><div><span>Hours</span><b>'+f1(Hh)+'</b>'+(S?'<small>budget '+f1(B)+'</small>':'')+'</div><div class="'+(S?(lp<=gl?'ok':'lo'):'')+'"><span>Labor %</span><b>'+(S?f1(lp)+'%':'—')+'</b><small>goal &lt; '+gl+'%</small></div><div class="'+(S?(pr>=gp?'ok':'lo'):'')+'"><span>SPLH</span><b>'+(S?'$'+f1(pr):'—')+'</b><small>goal $'+gp+'+</small></div><button class="scmini" id="sc_goal">Goals</button></div>';
   if(!S)h+='<p class="small" style="margin:0 0 8px">No forecast for this week yet. '+(lv()>=3?'Sync it from CFA Signal (Settings › Forecast).':'Ask the admin to sync the forecast.')+'</p>';
   h+='<div class="sctools"><div class="scseg" role="group" aria-label="View"><button class="'+(SC.view==='week'?'on':'')+'" data-scv="week">Week</button><button class="'+(SC.view==='day'?'on':'')+'" data-scv="day">Day</button></div><button id="sc_auto">Auto-fill</button><button id="sc_copy"'+(w.prev.length?'':' disabled')+'>Copy last week</button><button id="sc_hs"'+(Object.keys(w.hs).length?'':' disabled')+'>Import HotSchedules</button><button id="sc_clear">Clear</button></div>';
@@ -141,10 +143,10 @@ function weekHtml(days,ppl){var w=SC.wk,side=SC.side==='all'?null:SC.side,h='<di
         (!mine.length?'<span class="sccellhint">'+(to?(to.st==='ok'?'Time off':'Off?'):na?'Unavailable':'+')+'</span>':'')+'</td>'});
     h+='<td class="scwt'+(t>ot?' lo':'')+'">'+f1(t)+'</td></tr>'});
   var row=function(lbl,fn,tot,cls){return'<tr class="sctot'+(cls?' '+cls:'')+'"><th class="scname">'+lbl+'</th>'+days.map(function(d){return'<td>'+fn(d)+'</td>'}).join('')+'<td>'+tot+'</td></tr>'};
-  var S=0,Hh=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d)});
-  var lpC=function(d){var s=sales(d),hh=dayHrs(d);if(!s||!hh)return'—';var v=hh*wage()/s*100;return'<span class="'+(v<=goal(d).lp?'ok':'lo')+'">'+f1(v)+'%</span>'},prC=function(d){var s=sales(d),hh=dayHrs(d);if(!s||!hh)return'—';var v=s/hh;return'<span class="'+(v>=goal(d).prod?'ok':'lo')+'">$'+f1(v)+'</span>'};
+  var S=0,Hh=0,lab=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d);lab+=dayCost(d)});
+  var lpC=function(d){var s=sales(d),hh=dayHrs(d);if(!s||!hh)return'—';var v=dayCost(d)/s*100;return'<span class="'+(v<=goal(d).lp?'ok':'lo')+'">'+f1(v)+'%</span>'},prC=function(d){var s=sales(d),hh=dayHrs(d);if(!s||!hh)return'—';var v=s/hh;return'<span class="'+(v>=goal(d).prod?'ok':'lo')+'">$'+f1(v)+'</span>'};
   h+='</tbody><tfoot>'+row('Proj. sales',function(d){return sales(d)?money(sales(d)):'—'},S?money(S):'—')+row('Sched. hours',function(d){return f1(dayHrs(d))+(budget(d)?'<small> / '+f1(budget(d))+'</small>':'')},f1(Hh))+
-    row('Labor $',function(d){return dayHrs(d)?money(dayHrs(d)*wage()):'—'},Hh?money(Hh*wage()):'—')+row('Labor %',lpC,S&&Hh?f1(Hh*wage()/S*100)+'%':'—')+row('SPLH',prC,S&&Hh?'$'+f1(S/Hh):'—')+
+    row('Labor $',function(d){return dayHrs(d)?money(dayCost(d)):'—'},Hh?money(lab):'—')+row('Labor %',lpC,S&&Hh?f1(lab/S*100)+'%':'—')+row('SPLH',prC,S&&Hh?'$'+f1(S/Hh):'—')+
     row('Goal',function(d){var g=goal(d);return'<small>&lt;'+g.lp+'% · $'+g.prod+(w.goalDay[d]?' ★':'')+'</small>'},'','scg')+'</tfoot></table></div>';
   return h}
 /* day view: one bar per shift on a 5a–11p line, and how many people are on each hour (like HotSchedules' day chart) */
@@ -158,7 +160,7 @@ function dayHtml(days,ppl){var w=SC.wk,d=SC.day&&days.indexOf(SC.day)>=0?SC.day:
       return'<button class="scbar'+(warns(x).length?' bad':'')+'" style="left:'+l+'%;width:'+wd+'%;--jc:'+jcol(x.pos)+'" data-sce="'+x.id+'">'+H(rng(x.s,x.e))+(x.pos?' · '+H(x.pos):'')+'</button>'}).join('')+(to?'<span class="scgoff">'+(to.st==='ok'?'Time off':'Off?')+'</span>':'')+'</div></div>'});
   h+='<div class="scgrow2 scgcnt"><b class="scgn">On</b><div class="scgline">'+hours.map(function(m){var n=cnt(m);return'<i style="left:'+((m-A)/span*100)+'%;width:'+(60/span*100)+'%" class="'+(n?'':'z')+'">'+n+'</i>'}).join('')+'</div></div></div>';
   h+='<label class="small scchk"><input type="checkbox" id="sc_dayall"'+(SC.dayAll?' checked':'')+'> Show everyone (tap a row to add a shift)</label>';
-  var s=sales(d),hh=dayHrs(d);h+='<p class="small">'+H(dl(d))+': '+(s?money(s)+' projected · ':'')+f1(hh)+' hours'+(s&&hh?' · labor '+f1(hh*wage()/s*100)+'% · SPLH $'+f1(s/hh):'')+'</p>';
+  var s=sales(d),hh=dayHrs(d);h+='<p class="small">'+H(dl(d))+': '+(s?money(s)+' projected · ':'')+f1(hh)+' hours'+(s&&hh?' · labor '+f1(dayCost(d)/s*100)+'% · SPLH $'+f1(s/hh):'')+'</p>';
   return h}
 function edHtml(){var e=SC.ed,p=pBy(e.u),x=e,w=warns(x),pos=(window.suDbg&&suDbg().S.db&&suDbg().S.db.positions)||[];
   return'<div class="scsheet" role="dialog" aria-modal="true" aria-label="Shift"><div class="scsbg" id="sc_edx2"></div><div class="scsp"><div class="scsh"><div><b>'+H(p?p.n:'')+'</b><div class="small">'+H(dl(x.d))+'</div></div><button class="scx" id="sc_edx" aria-label="Close">✕</button></div>'+
@@ -192,6 +194,7 @@ function setHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">L
     '<p class="small" style="margin:8px 0 0">'+w.em+' team member'+(w.em===1?' has':'s have')+' an email on file. '+w.nps+' get phone notifications.</p></div>';
   h+='<div class="card"><h3>Minors</h3><p class="small" style="margin:0 0 8px">Mark minors so the schedule warns about hour limits: 14–15 (federal and Alabama limits) and 16–17 in school (no 10p–5a before a school day). Check the rules with HR.</p><div class="scminors">'+
     P().map(function(p){return'<label class="scmr"><span>'+H(p.n)+'</span><select data-mn="'+H(p.id)+'"><option value="">Adult</option><option value="14"'+(p.mn==='14'?' selected':'')+'>14–15</option><option value="16"'+(p.mn==='16'?' selected':'')+'>16–17 in school</option></select><select data-sdp="'+H(p.id)+'"><option value="foh"'+(p.sd==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(p.sd==='boh'?' selected':'')+'>BOH</option></select></label>'}).join('')+'</div><button class="primary" id="sc_msave">Save minors and sides</button></div>';
+  if(lv()>=3)h+='<div class="card"><h3>Team data from HotSchedules</h3><p class="small">'+(w.hsAt?'Last synced '+H(new Date(w.hsAt).toLocaleString())+'. '+Object.keys(w.wg||{}).length+' pay rates on file.':'Not synced yet.')+' Brings in availability, max hours, pay rates, emails and time off. Pay rates are seen only by the admin and directors. Others see labor cost from the average wage.</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://app.hotschedules.com/" target="_blank" rel="noopener">HotSchedules</a>, signed in.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Team data</b>, then <b>Send to Portal</b>.</li></ol></div>';
   if(lv()>=3)h+='<div class="card"><h3>Forecast</h3><p class="small">'+(Object.keys(w.fc).length?'This week has a forecast for '+Object.keys(w.fc).length+' days.':'No forecast for this week yet.')+'</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://signal-core.signalui.cfahome.com/forecasting?product-items=breader&type=sales&granularity=week&view=table" target="_blank" rel="noopener">Forecasting in CFA Signal</a>, signed in, and wait for the numbers.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>. It reads this week and the next 2.</li></ol></div>';
   return h}
 function fcPendHtml(){var d=SC.fcPend,ks=Object.keys(d).sort();return'<div class="card"><h3>Forecast from CFA Signal</h3><p class="small">'+ks.length+' days: '+H(dlong(ks[0]))+' – '+H(dlong(ks[ks.length-1]))+'</p><button class="primary" id="sc_fcgo">Save forecast</button> <button id="sc_fcx">Discard</button></div>'}
@@ -301,6 +304,11 @@ function pushOn(){if(!('serviceWorker' in navigator)){T('This browser can not sh
     return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(SC.me.vapid)})})}).then(function(sub){var j=sub.toJSON();return lbCall({op:'push',sub:{endpoint:j.endpoint}})}).then(function(r){SC.me=r;T(r.msg);render()})}).catch(function(e){T('Could not turn on notifications: '+(e&&e.message||e))})}
 
 /* ---------- forecast hand-off from the CFA Signal bookmark ---------- */
-if(window.opener&&/#sched/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},SIG_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
-  window.addEventListener('message',function(e){if(e.origin!==SIG_ORIGIN||!e.data||e.data.tt!=='fc'||!e.data.days)return;clearInterval(iv);SC.fcPend=e.data.days;if(lv()>=2){SC.tab='set'}render()})}
+var HS_ORIGIN='https://app.hotschedules.com';
+if(window.opener&&/#sched/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;[SIG_ORIGIN,HS_ORIGIN].forEach(function(o){try{window.opener.postMessage({tt:'ready'},o)}catch(e){}});if(tries>40)clearInterval(iv)},700);
+  window.addEventListener('message',function(e){if(!e.data)return;
+    if(e.origin===SIG_ORIGIN&&e.data.tt==='fc'&&e.data.days){clearInterval(iv);SC.fcPend=e.data.days;if(lv()>=2){SC.tab='set'}render();return}
+    if(e.origin===HS_ORIGIN&&e.data.tt==='hsteam'&&e.data.d){clearInterval(iv);var d=e.data.d;(function go(n){if(!SC.wk&&n<60)return setTimeout(function(){go(n+1)},500);
+      if(lv()<3){T('Only the admin and directors can sync team data.');return}T('Saving HotSchedules team data…');
+      lbCall({op:'hs',wk:SC.ws,d:d}).then(function(r){SC.tab='set';takeWk(r)},function(x){T('Team data sync failed: '+x.message)})})(0)}})}
 })();

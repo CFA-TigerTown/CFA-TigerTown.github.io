@@ -19,6 +19,10 @@ if(/^analytics\.cfahome\.com$/.test(location.hostname))return dashSync();
 if(/^signal-core\.signalui\.cfahome\.com$/.test(location.hostname))return sigSync();
 if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports), Analytics Hub (Smart Shop dashboard), SMG 360 (CEM) or Team Member User Administration (Manage POS Details).');return}
 var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
+if(!window.__ttGrid&&!window.__ttPick){show('What do you want to send?'+btn('ttpks','Schedule (this week and next)')+btn('ttpkt','Team data (availability, pay rates, time off)'));
+  document.getElementById('ttpks').onclick=function(){window.__ttPick=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)};
+  document.getElementById('ttpkt').onclick=function(){teamSync()};return}
+window.__ttPick=0;
 if(!window.__ttGrid){apiSync(function(){if(!box||!hm){show('Could not read the schedule. Sign in to HotSchedules again, then tap the bookmark again.');return}window.__ttGrid=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)});return}
 window.__ttGrid=0;
 if(!box||!hm){show('Open HotSchedules → <b>Scheduling</b> (week view) first. Then click the bookmark again.');return}
@@ -59,6 +63,45 @@ tick();
 
 /* ---- HotSchedules, any page (works on a phone): read 2 weeks of shifts from HotSchedules' own data feed.
    Starts on the week open in Scheduling, or this week. Only our store's shifts. Falls back to the grid if the feed fails. ---- */
+/* Team data: availability (approved, in effect now), max hours, pay rate (primary job), email, side, time off (pending + approved).
+   Birth dates, addresses and other HR fields are NOT read or sent. */
+function teamSync(){
+  var get=function(u){return fetch(u,{credentials:'include',headers:{Accept:'application/json'}}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
+  var Y=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  var t0=new Date();t0.setHours(0,0,0,0);var today=Y(t0),a=new Date(t0),b=new Date(t0);a.setDate(a.getDate()-14);b.setDate(b.getDate()+180);
+  show('Reading team data from HotSchedules…<br><small>Keep this tab open.</small>');
+  Promise.all([get('/hs/spring/client/employee/?active=true'),get('/hs/spring/client/jobs/'),get('/hs/spring/client/employee-jobs'),
+    get('/hs/rest-session/availability-calendar/?start='+today+'&end='+today+'&byWeek=false&reportContext=true'),
+    get('/hs/rest-session/timeoff/range/?start='+Y(a)+'&end='+Y(b)),get('/hs/rest-session/timeoff/range/status?start='+Y(a)+'&end='+Y(b))]).then(function(r){
+    var J={},EJ={},AV={},people=[],to=[],nRate=0,nAv=0;(r[1]||[]).forEach(function(x){J[x.id]=x.jobName||''});
+    (r[2]||[]).forEach(function(x){(EJ[x.employeeId]=EJ[x.employeeId]||[]).push(x)});
+    (r[3]||[]).forEach(function(c){if(c.approvalStatus!==1||String(c.effectiveDate)>today)return;var o=AV[c.employeeId];if(!o||(c.current&&!o.current)||(!!c.current===!!o.current&&String(c.effectiveDate)>String(o.effectiveDate)))AV[c.employeeId]=c});
+    var mm=function(t){var m=String(t||'').match(/^(\d\d):(\d\d)/);return m?+m[1]*60+ +m[2]:0};
+    var avOf=function(c){var d=[null,null,null,null,null,null,null];for(var wd=1;wd<=7;wd++){var bl=(c.ranges||[]).filter(function(x){return x.weekDay===wd}).map(function(x){var s=mm(x.startTime),e=mm(x.endTime);if(e<=s)e=1440;return[s,e]}).sort(function(p,q){return p[0]-q[0]});
+        if(!bl.length)continue;var free=[],cur=0;bl.forEach(function(x){if(x[0]>cur)free.push([cur,x[0]]);cur=Math.max(cur,x[1])});if(cur<1440)free.push([cur,1440]);
+        free=free.filter(function(x){return x[1]-x[0]>=60});d[wd-1]=free.slice(0,3).map(function(x){return[x[0],Math.min(x[1],1439)]})}
+      var th=c.threshold||{};return{d:d,max:th.hoursInWeekMax>0?th.hoursInWeekMax:0,at:Date.parse(c.approvalDate||c.submitDate||'')||0}};
+    var ids={};(r[0]||[]).forEach(function(e){ids[e.id]=1;var jobs=EJ[e.id]||[],pj=jobs.filter(function(x){return x.primary})[0]||jobs[0],rate=pj&&pj.payRate>0?pj.payRate:0;
+      if(!rate)jobs.forEach(function(x){if(x.payRate>rate)rate=x.payRate});if(rate)nRate++;
+      var jn=J[e.primaryJobId]||(pj?J[pj.jobId]:'')||'',sd=/\bBOH\b|back of house/i.test(jn)?'boh':/\bFOH\b|front of house/i.test(jn)?'foh':'';
+      var c=AV[e.id],av=c?avOf(c):null;if(av)nAv++;
+      people.push({id:e.id,fn:e.firstname||'',ln:e.lastname||'',nk:e.nickname||'',full:e.displayFullName||'',em:e.email||'',wg:rate,sd:sd,av:av})});
+    var ST={};(r[5]||[]).forEach(function(x){var o=ST[x.timeoffRangeId];if(!o||String(x.statusDate)>String(o.statusDate))ST[x.timeoffRangeId]=x});
+    (r[4]||[]).forEach(function(t){if(!ids[t.employeeId])return;var st=ST[t.id]?ST[t.id].status:'Pending';if(/cancel/i.test(st))return;
+      var s0=String(t.startDateTime||''),e0=String(t.endDateTime||''),fd=s0.slice(0,10),ed=e0.slice(0,10),sm=mm(s0.slice(11)),em=mm(e0.slice(11)),part=null;
+      if(!fd)return;if(em===0&&ed>fd){var x=new Date(ed+'T12:00:00');x.setDate(x.getDate()-1);ed=Y(x)}else if(fd===ed&&(sm||em))part=[sm,em||1440];
+      if(!ed||ed<fd)ed=fd;if(ed<today&&!/approv/i.test(st))return;to.push({id:t.id,e:t.employeeId,from:fd,to:ed,s:part?part[0]:null,e2:part?part[1]:null,st:/approv/i.test(st)?'ok':/den|reject/i.test(st)?'no':'pending',why:t.note||'',at:Date.parse(t.createDate||'')||0})});
+    var tos=to;
+    var pend=tos.filter(function(t){return t.st==='pending'}).length,ok=tos.filter(function(t){return t.st==='ok'}).length;
+    show('<b>'+people.length+' people</b><br>'+nAv+' with availability · '+nRate+' pay rates<br>Time off: '+ok+' approved, '+pend+' pending'+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#sched','_blank');
+      if(!w){show('Pop-up blocked. Allow pop-ups for HotSchedules, then tap the bookmark again.');return}
+      var data={tt:'hsteam',d:{people:people,to:tos}},sent=false;
+      var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+        show('Sent team data to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}
+  }).catch(function(e){show('Could not read team data ('+(e&&e.message||e)+'). Sign in to HotSchedules again, then tap the bookmark again.')})}
 function apiSync(fallback){
   var hm2=location.hash.match(/week\/(\d{4})-(\d\d)-(\d\d)/),d0;
   if(hm2)d0=new Date(+hm2[1],+hm2[2]-1,+hm2[3]);else{d0=new Date();d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-d0.getDay())}
