@@ -32,6 +32,7 @@ function loadMe(){return lbCall({op:'me'}).then(function(r){SC.me=r;SC.err='';re
 function loadWk(w){SC.busy=true;render();return lbCall({op:'wk',wk:w||SC.ws||mon(today())}).then(function(r){takeWk(r)},function(e){SC.busy=false;T(e.message);render()})}
 function takeWk(r){SC.busy=false;SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
 window.scShow=function(){if(!SC.me)loadMe();if(lv()>=2&&SC.tab==='build'&&!SC.wk)loadWk();render()};
+if(typeof view!=='undefined'&&view==='sched')setTimeout(function(){window.scShow()},0);
 window.scBack=function(){if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
 
 /* ---------- jobs (like HotSchedules job codes), colored ---------- */
