@@ -93,10 +93,11 @@ function initials(n){return String(n||'?').trim().split(/\s+/).map(function(w){r
 function bind(){var r=$('tr_retry');if(r)r.onclick=function(){load()}}
 
 /* ---- profile ---- */
-function openProfile(id){var p=id?TR.db.people.filter(function(x){return x.id===id})[0]:null;
+function openProfile(id){if(!TR.cur)TR.listY=window.scrollY;var p=id?TR.db.people.filter(function(x){return x.id===id})[0]:null;
   TR.cur=id||'new';TR.edit=p?JSON.parse(JSON.stringify(p)):{id:'',name:'',nick:'',role:'',hire:'',phone:'',status:'active',notes:'',s:{},plans:[]};
   TR.db.positions.forEach(function(x){if(TR.edit.s[x]===undefined)TR.edit.s[x]=0});TR.dirty=false;render();scrollTo(0,0)}
-function closeProfile(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.cur=null;TR.edit=null;TR.dirty=false;render();scrollTo(0,0)}
+function closeProfile(){if(TR.dirty&&!confirm('Leave without saving your changes?'))return;TR.cur=null;TR.edit=null;TR.dirty=false;render();
+  /* back to the same place in the list (Dec 29 2026) */var y=TR.listY||0;TR.listY=0;scrollTo(0,y);requestAnimationFrame(function(){scrollTo(0,y)})}
 function renderProfile(box){var p=TR.edit,db=TR.db,isNew=!p.id,h='';
   h+='<button class="back" type="button" id="tr_back">‹ All crew</button>';
   h+='<div class="card trprof"><div class="trprofhead"><span class="trav big">'+H(initials(p.name||'?'))+'</span><div><div class="evtitle" style="margin:0">'+H(p.name?dname(p):'New person')+'</div><div class="small" style="margin:2px 0 0">'+H(p.role||'Team Member')+(p.hire?' · hired '+fmtYmd(p.hire):'')+(p.status==='inactive'?' · inactive':'')+'</div></div></div>'+

@@ -307,13 +307,13 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
   if(!open.length){toast('Every position has someone from '+lbl+'.');render();return}
   if(!Object.keys(left).length){toast('No one is free from '+lbl+'. Everyone working then is already placed.');render();return}
   var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:f,to:t});delete left[k];open.splice(open.indexOf(i),1)};
-  var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0})};
+  var knowers=function(i){if(aces&&isMobileDr(su.pos[i].name))return[];return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&allowed(su,i,k,aces)})};
   var phase=function(idx){var mine=function(){return idx.filter(function(i){return open.indexOf(i)>=0})};
-    if(aces){var pairs=[];mine().forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0)pairs.push({i:i,k:k,s:r+covW(byK[k])*0.5+Math.random()*0.01})})});
+    if(aces){var pairs=[];mine().forEach(function(i){if(isMobileDr(su.pos[i].name))return;Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&allowed(su,i,k,aces))pairs.push({i:i,k:k,s:r+(aceNine(su,i)?5:0)+covW(byK[k])*0.5+Math.random()*0.01})})});
       pairs.sort(function(x,y){return y.s-x.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
     for(var g=0;g<200;g++){var best=null,bc=1e9;mine().forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(x,y){return score(x)-score(y)});put(best,cands[0]);nK++}
-    mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
+    mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left).filter(function(k){return allowed(su,i,k,aces)});if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
   phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
   applyIpos(su);var pr={n:0,pulled:[]};
   chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}).length;
@@ -521,6 +521,17 @@ function withGV(su,html,idxs){var p=su.pos[idxs[0]],n=0;idxs.forEach(function(i)
   var t=html.indexOf('<span class="sutools">');if(t>=0)html=html.slice(0,t)+tg+html.slice(t);
   if(md==='grid'){var a=html.indexOf('<!--P-->'),b=html.lastIndexOf('<!--/P-->');if(a>=0&&b>a)html=html.slice(0,a)+posGrid(su,idxs)+html.slice(b+9)}
   return html}
+/* ---- placement rules (Levi, Dec 29 2026) ----
+   1. The primary FC Bagger and DT Bagger must be a leader (team leader on the trainers list, or a leader job on the schedule) when the spot covers 11a–1p.
+   2. Aces in their places: the primary FC Bagger, DT Bagger, DT Drinks and Expo need a 9+ rating. Mobile drinks: anyone can do it, so it is filled last and never takes a strong drinks person. */
+function isLeader(su,k){if(trainers().some(function(t){return t.role==='tl'&&keyOf(t.name)===k}))return true;
+  return shifts(su.date).some(function(x){return keyOf(x.n)===k&&/leader|leadership|director|manager/i.test(String(x.j||''))})}
+function primaryOf(su,i){var n=su.pos[i].name;for(var j=0;j<su.pos.length;j++)if(su.pos[j].name===n)return j===i;return true}
+function isBagPrim(su,i){var n=su.pos[i].name;return/bagger/i.test(n)&&!/secondary|support|\b2\b|stuff/i.test(n)&&primaryOf(su,i)}
+function leadBag(su,i){if(!isBagPrim(su,i))return false;var p=su.pos[i],a=t2m(p.from||su.from),b=t2m(p.to||su.to);if(a==null||b==null)return false;if(b<=a)b+=1440;return a<780&&b>660}
+function isMobileDr(n){return/mobile/i.test(n)&&/drink/i.test(n)}
+function aceNine(su,i){var n=su.pos[i].name;if(!primaryOf(su,i))return false;return isBagPrim(su,i)||/^\s*(dt\s*)?drinks?\s*$/i.test(n)||/^\s*drive.?thru drinks?\s*$/i.test(n)||/^\s*expo/i.test(n)}
+function allowed(su,i,k,aces){if(leadBag(su,i)&&!isLeader(su,k))return false;if(aces&&aceNine(su,i)&&(rating(k,su.pos[i].name)||0)<9)return false;return true}
 function onlyRow(su,p,x,i,j){if(!isRot(p)||x.from||x.to||x.bz)return'';var r=ipRanges(su,p);if(r.length<2)return'';var o=onlyOf(x);
   return'<div class="suonly" role="group" aria-label="Hours '+H(x.n)+' works on this spot"><span>Works</span>'+r.map(function(z){var on=!o.length||o.indexOf(z[0]%1440)>=0;return'<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-only="'+i+'.'+j+'.'+(z[0]%1440)+'">'+(on?'✓ ':'')+H(hm(z[0])+'–'+hm(z[1]))+'</button>'}).join('')+'</div>'}
 function blocksOf(su,p,e){if(e.from||e.to||p.from||p.to){var w=spanOf(su,p,e);return w?[w]:[]}return isRot(p)?rotBlocks(su,p,e):[]}
@@ -556,9 +567,9 @@ function openBuddyWheel(su,k){var me=nameOf(su,k),cur=budOf(su,k),mine=dayShifts
 /* ---- Setups user guide (Dec 26 2026) ---- */
 var GUIDE=[
 ['Start here',['Pick the day on the Setups screen.','Tap a <b>template</b> (FOH 5a–10a, 10a–2p, 2p–11p, BOH 5a–2p, 2p–11p) and tap <b>Create setup</b>. Or tap <b>+ New setup</b> and pick the times. A new FOH setup uses the template that matches its times.','The people come from the HotSchedules sync. Only people who work during the setup show.']],
-['Place people',['Tap a position (or <b>+ Place someone</b>) to pick a person. People who know the position are at the top, with their rating.','Drag a nameplate to move a person to another position.','<b>Auto-fill</b> fills open positions with people who know them. Required spots go first.','<b>Aces in their places</b> puts each person on the position they are best at first.','Both buttons can fill only part of the setup: pick <b>Only part of the setup</b> and the times.','<b>Clear</b> takes everyone off (tap it 2 times).']],
+['Place people',['Tap a position (or <b>+ Place someone</b>) to pick a person. People who know the position are at the top, with their rating.','Drag a nameplate to move a person to another position.','<b>Auto-fill</b> fills open positions with people who know them. Required spots go first.','<b>Aces in their places</b> puts each person on the position they are best at first. The primary FC Bagger, DT Bagger, Drinks and Expo only get someone rated 9 or higher. Mobile drinks is filled last with anyone.','From 11a to 1p the primary FC Bagger and DT Bagger must be a leader (a team leader on the Trainers list, or a leader job on the schedule). Auto-fill, Aces and Carry over follow this.','Both buttons can fill only part of the setup: pick <b>Only part of the setup</b> and the times.','<b>Clear</b> takes everyone off (tap it 2 times).']],
 ['IPOS spots and times',['Spots like <b>IPOS 6-8</b> or <b>IPOS 2-3</b> have set times. A person placed there gets that time. You do not type it.','<b>IPOS 10 &amp; 12</b> and <b>IPOS 11 &amp; 1</b> take turns, like KitchenIQ: the 10 &amp; 12 group is on IPOS 10–11 and 12–1.','If a person is on an IPOS time spot and another position, the other position shows the rest of their time by itself.','Each IPOS time block has 4 spots. Required: <b>4</b> from 11a–1p and 5p–7p, <b>3</b> other hours from 8a–8p, <b>2</b> before 8a and after 8p.','A spot split in two halves (gray and red) is required for only part of the time. It is a reminder, not a rule: the app does not move people to fill it.','The <b>10 &amp; 12</b> and <b>11 &amp; 1</b> spots are shown together in one <b>IPOS</b> grid: one row for each person, one column for each hour. A filled square means the person is on IPOS that hour. Tap a square to put them on or take them off that hour.','If you turn off one of a person’s IPOS hours, that hour shows as <b>Free</b>: in the grid, in Breaks (a good time for their break, and Auto-schedule picks it first) and in <b>Place on</b> for other positions, where picking them places them only for the free time. The raised-hand button on each row picks a buddy. People on IPOS at the same hours can not be buddies. If the buddy is on another position, the buddy goes on IPOS for the hours the person is off (for example 11a and 1p) and the person takes the buddy’s position for those hours.','The bottom row shows how many are on IPOS each hour out of the number expected. Green means enough. Orange means short. This is a reminder only. <b>+ Add to IPOS</b> (or dragging a name onto the card) puts the person on the group that needs people most.','Change an IPOS spot’s time and its required count follows.']],
-['Carry over and switching',['<b>Carry over</b> puts people from the setup right before (for example 5a–10a) on the same positions, if they still work.','Use the time menu in the bottom bar (for example <b>10a–2p ▾</b>) to go between the setups of the day. Your changes stay.']],
+['Carry over and switching',['<b>Carry over</b> brings people from the setup right before (for example 5a–10a) who still work, and mixes up their positions: Outside goes to Front Counter, Front Counter goes outside, and everyone else moves to a different position they know.','Use the time menu in the bottom bar (for example <b>10a–2p ▾</b>) to go between the setups of the day. Your changes stay.']],
 ['Save and publish',['Your work is kept on this phone while you build. If you leave the page, the Setups screen shows <b>Not saved yet</b> with <b>Continue</b>.','<b>Save draft</b> saves it. The team can not see a draft. Drafts show a yellow <b>Draft</b> tag.','<b>Publish</b> shows it to the team in <b>My setups</b>. After that, <b>Save</b> updates what they see.','<b>⋯</b> has <b>Copy text</b> (for GroupMe) and <b>Template</b> (save these positions as a template).']],
 ['Buddies and breaks',['Tap the raised-hand button next to a name to pick a buddy. Pick a name on the half circle, or tap the red ✕ to close.','Buddies cover each other for breaks. The buddy’s initials show on the button.','Tap <b>Breaks</b> to see who needs a break and to plan breaks. People who need one are marked in the setup.']],
 ['Trainees and training',['People with a training plan show in <b>Training needs</b> (Setups list or Training page). A plan is a list of positions in order. The first one not signed off is what they learn now.','<b>Trainees</b> puts each trainee on that position and pairs them with a trainer or team leader who knows it. If none is free, one is moved and required spots are filled again.','When a trainee can do the position, a manager taps <b>Mark trained</b> in Training needs. It is saved on their profile and the next position becomes the priority.','A plan also assigns the matching Learn module. The team member sees the plan and the modules in <b>Learn → My training</b>.']],
@@ -599,11 +610,24 @@ function wireSwitch(box){box.querySelectorAll('[data-swto]').forEach(function(b)
 /* carry over: people from the setup right before this one stay on the same position if they still work now */
 function prevSetup(su){var a=t2m(su.from);if(a==null)return null;var best=null;((S.db&&S.db.setups)||[]).forEach(function(x){if(x.date!==su.date||x.side!==su.side||x.id===su.id)return;var e=t2m(x.to),s=t2m(x.from);if(e==null||s==null||s>=a)return;if(!best||t2m(best.to)<e)best=x});return best}
 function carryOver(su){var pv=prevSetup(su);if(!pv){toast('No earlier setup today to carry over from.');return}
-  var P=pool(su),byK={};P.forEach(function(p){byK[p.k]=p});var n=0,skip=[];
-  pv.pos.forEach(function(pp){pp.people.forEach(function(x){if(x.bz||x.tn)return;var pe=byK[x.k];if(!pe||placed(su,x.k))return;
-    var free=function(q){return!q.people.length&&covOf(su,q,pe)>=0.5},sk=skillFor(pp.name),ok=su.pos.filter(function(q){return q.name===pp.name&&free(q)})[0]||(sk?su.pos.filter(function(q){return skillFor(q.name)===sk&&free(q)})[0]:null);
-    if(ok){ok.people.push({k:x.k,n:pe.n,from:'',to:''});n++}else if(covOf(su,{from:'',to:''},pe)>=0.5)skip.push(pe.n.split(' ')[0])})});
-  chg();render();toast(n?n+' carried over from '+rng(pv.from,pv.to)+' to the same positions.'+(skip.length?' No open spot for '+skip.slice(0,6).join(', ')+(skip.length>6?'…':'')+'.':'')+' Check it, then Save.':'No one from '+rng(pv.from,pv.to)+' could be carried over (not working now, or their position is full).')}
+  /* Dec 29 2026: carry the people over but mix up the positions. FOH: Outside goes inside (Front Counter), Front Counter goes outside, everyone else moves to a different position.
+     Only positions they know, and the placement rules (leader baggers 11a–1p) still apply. */
+  var P=pool(su),byK={};P.forEach(function(p){byK[p.k]=p});var cols=areaCols(su.side),AN=function(n){var a=areaOf(su.side,n,cols,su.part);return cols[a]?cols[a].n:'Other'};
+  var M={},ppl=[];pv.pos.forEach(function(pp){pp.people.forEach(function(x){if(x.bz||x.tn)return;var pe=byK[x.k];if(!pe||placed(su,x.k))return;
+    if(!M[x.k]){M[x.k]={k:x.k,pe:pe,was:[],area:AN(pp.name)};ppl.push(M[x.k])}if(M[x.k].was.indexOf(pp.name)<0)M[x.k].was.push(pp.name)})});
+  if(!ppl.length){toast('No one from '+rng(pv.from,pv.to)+' can be carried over (not working now, or already placed).');return}
+  var dest=function(m){if(su.side!=='foh')return null;return m.area==='Outside'?'Front Counter':m.area==='Front Counter'?'Outside':'other'};
+  var inDest=function(i,m){var d=dest(m),a=AN(su.pos[i].name);if(!d)return a!==m.area;if(d==='other')return a!=='Outside'&&a!=='Front Counter';return a===d};
+  var fits=function(i,m){var q=su.pos[i];return!q.people.length&&!isOpt(q)&&covOf(su,q,m.pe)>=0.5&&allowed(su,i,m.k,false)&&knows(su,m.k,q.name)>0&&m.was.indexOf(q.name)<0};
+  var done={},n=0,moved=0,put=function(i,m){su.pos[i].people.push({k:m.k,n:m.pe.n,from:'',to:''});done[m.k]=1;n++;if(inDest(i,m))moved++};
+  var sc=function(i,m){return(rating(m.k,su.pos[i].name)||0.5)+(isReq(su.pos[i])?3:0)+(inDest(i,m)?6:0)+Math.random()*1.5};
+  /* 1. leader baggers first */
+  su.pos.forEach(function(q,i){if(!leadBag(su,i)||q.people.length)return;var c=ppl.filter(function(m){return!done[m.k]&&fits(i,m)}).sort(function(a,b){return sc(i,b)-sc(i,a)});if(c.length)put(i,c[0])});
+  /* 2. everyone else, required spots first, mixed */
+  ppl.slice().sort(function(){return Math.random()-0.5}).forEach(function(m){if(done[m.k])return;var best=-1,bs=-1;su.pos.forEach(function(q,i){if(!fits(i,m))return;var v=sc(i,m);if(v>bs){bs=v;best=i}});if(best>=0)put(best,m)});
+  var skip=ppl.filter(function(m){return!done[m.k]}).map(function(m){return m.pe.n.split(' ')[0]});
+  applyIpos(su);chg();render();
+  toast(n?n+' carried over from '+rng(pv.from,pv.to)+' and mixed up'+(su.side==='foh'?' (outside ↔ front counter, others moved)':'')+'.'+(skip.length?' No open spot they know for '+skip.slice(0,6).join(', ')+(skip.length>6?'…':'')+'.':'')+' Check it, then Save.':'No one could be carried over: no open positions they know.')}
 /* ---- keep the view where it was when the same setup is drawn again (Dec 26 2026) ---- */
 function keepScroll(box,su){var key=(su.id||'new:'+su.date+su.side+su.from)+'|'+(S.mode||'')+'|'+lay(),sc=box.querySelector('.sucols'),x=sc?sc.scrollLeft:0,y=window.scrollY,same=S._sk===key;S._sk=key;
   return function(){if(!same)return;var n=box.querySelector('.sucols');if(n)n.scrollLeft=x;window.scrollTo(window.scrollX,y)}}
@@ -667,7 +691,7 @@ window.suRulesCard=function(el){if(!el)return;
     if(!S.busy){S.busy=true;call({op:'get'}).then(function(){S.busy=false;suRulesCard(document.getElementById('ad_brk'))},function(e){S.busy=false;el.innerHTML='<div class="card trerr">'+H(e.message)+'</div>'})}return}
   el.innerHTML='<div class="card"><div class="trsecthead"><h3 style="margin:0">'+IC('cup')+' Break rules</h3><button id="ad_rules">Edit</button></div>'+(rules().length?rules().map(function(r,i){return'<p class="small brule"><b>Rule '+(i+1)+'.</b> '+rtxt(r)+'</p>'}).join(''):'<p class="small">No rules. No breaks are planned.</p>')+'<p class="small brule">Auto-schedule: first in goes first. <b>FOH</b> breaks from <b>'+H(tl(bFirst2()))+'</b> when more than <b>'+bBig()+'</b> on the setup, otherwise <b>'+H(tl(bFirst()))+'</b>; at most <b>'+bCap()+'</b> out at once; none from 12 to 1. <b>BOH</b>: no limits.</p></div>';
   var b=document.getElementById('ad_rules');if(b)b.onclick=function(){S.rl=JSON.parse(JSON.stringify(rules()));S.view='rules';S.rlFrom='admin';location.hash='setups';window.scrollTo(0,0)}};
-window.suDbg=function(){return{S:S,tpls:tpls,asText:asText,freeR:freeR,dayShifts:dayShifts}};window.suDbg2=function(n){return skillFor(n)};
+window.suDbg=function(){return{S:S,tpls:tpls,asText:asText,freeR:freeR,dayShifts:dayShifts,isLeader:isLeader,rating:rating,leadBag:leadBag,aceNine:aceNine,areaOf:function(su,n){var c=areaCols(su.side),a=areaOf(su.side,n,c,su.part);return c[a]?c[a].n:"?"}}};window.suDbg2=function(n){return skillFor(n)};
 function tmpl(su){return su.side==='foh'?T.foh:(su.part==='Breakfast'?T.bohB:T.bohL)}
 function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).length}
 
@@ -872,15 +896,15 @@ function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.for
   if(!open.length){var m1=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone.'+m1+' Use Clear to start over.');return}
   if(!Object.keys(left).length){var m2=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Everyone is already placed.'+m2);return}
   var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:'',to:''});left[k]--;if(!left[k])delete left[k];open.splice(open.indexOf(i),1)};
-  var ok=function(i,k){return covOf(su,su.pos[i],byK[k])>=0.5};
-  var knowers=function(i){return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&ok(i,k)})};
+  var ok=function(i,k){return covOf(su,su.pos[i],byK[k])>=0.5&&allowed(su,i,k,aces)};
+  var knowers=function(i){if(aces&&isMobileDr(su.pos[i].name))return[];return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&ok(i,k)})};
   var phase=function(idx){var mine=function(){return idx.filter(function(i){return open.indexOf(i)>=0})};
-    if(aces){var pairs=[];mine().forEach(function(i){Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+covOf(su,su.pos[i],byK[k])*0.5+Math.random()*0.01})})});
+    if(aces){var pairs=[];mine().forEach(function(i){if(isMobileDr(su.pos[i].name))return;Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&ok(i,k))pairs.push({i:i,k:k,s:r+(aceNine(su,i)?5:0)+covOf(su,su.pos[i],byK[k])*0.5+Math.random()*0.01})})});
       pairs.sort(function(a,b){return b.s-a.s}).forEach(function(x){if(open.indexOf(x.i)>=0&&left[x.k]){put(x.i,x.k);nA++}})}
     for(var g=0;g<200;g++){var best=null,bc=1e9;mine().forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(a,b){return score(a)-score(b)});put(best,cands[0]);nK++}
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left);if(!ks.length)return;
-      var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=good.length?good:ks.filter(function(k){return ok(i,k)});if(!pick.length)pick=ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
+      var good=ks.filter(function(k){return ok(i,k)&&knows(su,k,su.pos[i].name)!==0}),pick=good.length?good:ks.filter(function(k){return ok(i,k)});if(!pick.length){if(leadBag(su,i)||(aces&&aceNine(su,i)))return;pick=ks}put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
   phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
   applyIpos(su);var pr={n:0,pulled:[]};
   chg();render();var reqOpen=su.pos.filter(function(p){return isReq(p)&&!p.reqAt&&!p.people.length}).length;
