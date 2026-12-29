@@ -1,6 +1,6 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v197';
-var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'rewards.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
+var VERSION = 'tt-evals-v198';
+var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'sched.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'rewards.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg', 'ex/wedger.jpg', 'ex/slicer.jpg',
   'fonts/archivo.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
@@ -28,4 +28,19 @@ self.addEventListener('fetch', function (e) {
     return;
   }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (m) { return m || fetch(req); }));
+});
+
+/* Schedule alerts (Dec 29 2026). The push has no text, so show a short alert and open the Schedule tab. */
+self.addEventListener('push', function (e) {
+  var t = 'TigerTown schedule', b = 'There is an update to the schedule or your requests. Tap to see it.';
+  try { if (e.data) { var d = e.data.json(); t = d.title || t; b = d.body || b; } } catch (x) { }
+  e.waitUntil(self.registration.showNotification(t, { body: b, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'tt-sched', renotify: true, data: { url: './#sched' } }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './#sched';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    for (var i = 0; i < cs.length; i++) { if ('focus' in cs[i]) { cs[i].navigate(url); return cs[i].focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

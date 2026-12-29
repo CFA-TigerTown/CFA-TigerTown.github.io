@@ -16,6 +16,7 @@ if(/(^|\.)tmua\.cfahome\.com$/.test(location.hostname))return posSync();
 if(/^report\.opshub\.cfahome\.com$/.test(location.hostname))return opsSync();
 if(/(^|\.)smg\.com$/.test(location.hostname))return cemSync();
 if(/^analytics\.cfahome\.com$/.test(location.hostname))return dashSync();
+if(/^signal-core\.signalui\.cfahome\.com$/.test(location.hostname))return sigSync();
 if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports), Analytics Hub (Smart Shop dashboard), SMG 360 (CEM) or Team Member User Administration (Manage POS Details).');return}
 var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
 if(!window.__ttGrid){apiSync(function(){if(!box||!hm){show('Could not read the schedule. Sign in to HotSchedules again, then tap the bookmark again.');return}window.__ttGrid=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)});return}
@@ -112,6 +113,36 @@ function cemSync(){show('Reading the CEM dashboard…<br><small>Keep this tab op
           show('Sent '+tiles.length+' CEM scores to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
         window.addEventListener('message',lis);show('Opening the portal…');
         setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}},800)})()}
+
+/* ---- CFA Signal sales forecast (Dec 29 2026). Reads the Week table (Forecasted, Edited, Actual) for this week and the next 2. ---- */
+function sigSync(){
+  if(!/\/forecasting/.test(location.pathname)){show('Open Forecasting › Sales in CFA Signal, then tap the bookmark again.');return}
+  var MO={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+  function btns(){return[].slice.call(document.querySelectorAll('button'))}
+  function rangeBtn(){return btns().filter(function(b){return/^[A-Z][a-z]{2} \d{1,2} - [A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(b.textContent.trim())})[0]}
+  function num(t){if(!t||/^-$/.test(t))return null;var v=Number(String(t).replace(/[$,]/g,''));return isFinite(v)?v:null}
+  function read(){var rb=rangeBtn();if(!rb)return null;var rt=rb.textContent.trim(),yE=+rt.slice(-4),mE=MO[rt.split(' - ')[1].slice(0,3)];
+    var L=document.querySelector('main')?document.querySelector('main').innerText:document.body.innerText;L=L.split('\n').map(function(x){return x.trim()}).filter(String);
+    var hd=[];L.forEach(function(x,i){var m=x.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), ([A-Z][a-z]{2}) (\d{1,2})$/);if(m)hd.push({i:i,mo:MO[m[2]],d:+m[3]})});if(!hd.length)return null;
+    var n=hd.length,row=function(lbl){var i=L.indexOf(lbl,hd[n-1].i);if(i<0)return[];return L.slice(i+1,i+1+n)};
+    var F=row('Forecasted'),E=row('Edited'),A=row('Actual'),out={};
+    hd.forEach(function(h,k){var y=h.mo>mE?yE-1:yE,ds=y+'-'+String(h.mo).padStart(2,'0')+'-'+String(h.d).padStart(2,'0');var f=num(F[k]);if(f==null)return;out[ds]={f:f,e:num(E[k]),a:num(A[k])}});
+    return{range:rt,days:out}}
+  function wait(prev,cb,t){t=t||0;var rb=rangeBtn(),r=read();if(rb&&rb.textContent.trim()!==prev&&r&&Object.keys(r.days).length)return cb(r);if(t>40)return cb(null);setTimeout(function(){wait(prev,cb,t+1)},300)}
+  function next(){var bs=btns(),i=bs.indexOf(rangeBtn());return i>=0?bs[i+1]:null}
+  function prev(){var bs=btns(),i=bs.indexOf(rangeBtn());return i>0?bs[i-1]:null}
+  var first=read();if(!first||!Object.keys(first.days).length){show('No forecast table found. In Forecasting › Sales pick <b>Week</b> and the table view (grid icon), wait for the numbers, then tap the bookmark again.');return}
+  var all=Object.assign({},first.days),got=[first.range],steps=0;show('Reading '+first.range+'…<br><small>Keep this tab open.</small>');
+  (function more(){if(steps>=2)return back(steps);var nb=next(),cur=rangeBtn().textContent.trim();if(!nb)return back(steps);nb.click();steps++;
+    wait(cur,function(r){if(r){Object.assign(all,r.days);got.push(r.range);show('Reading '+r.range+'…<br><small>Keep this tab open.</small>');more()}else back(steps)})})();
+  function back(n){var k=0;(function go(){if(k>=n)return done();var pb=prev();if(!pb)return done();var cur=rangeBtn().textContent.trim();pb.click();k++;wait(cur,function(){go()})})()}
+  function done(){var ks=Object.keys(all).sort(),tot=0;ks.forEach(function(d){var v=all[d];tot+=v.e!=null&&v.e>0?v.e:v.f});
+    show('<b>Forecast for '+ks.length+' days</b> ('+got.join(', ')+').<div style="font-size:13px;margin-top:6px;max-height:35vh;overflow:auto">'+ks.map(function(d){var v=all[d];return d+': <b>$'+Math.round(v.e!=null&&v.e>0?v.e:v.f).toLocaleString()+'</b>'+(v.e!=null&&v.e>0?' (edited)':'')}).join('<br>')+'</div>'+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#sched','_blank');if(!w){show('Pop-up blocked. Allow pop-ups for CFA Signal, then tap the bookmark again.');return}
+      var data={tt:'fc',days:all},sent=false;
+      var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);show('Sent the forecast to the portal ✓<br><small>Tap <b>Save forecast</b> in the portal tab. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}}}
 
 /* ---- Analytics Hub Smart Shop dashboard (analytics.cfahome.com). It is a Tableau view: the Tableau page API
    reads the data behind every chart on every dashboard tab (Overview, Fast And Accurate, 2MS, Standards, Leaderboard). ---- */
