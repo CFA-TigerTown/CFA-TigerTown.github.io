@@ -523,6 +523,37 @@ function posGrid(su,idxs){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)re
     h+='<div class="suipr" role="row"><div class="suipnw" role="rowheader"><button class="suipn" data-per="'+H(pe.k)+'" title="'+H(pe.n)+'"><b>'+H(sh)+'</b>'+bPill(su,pe.k)+'</button>'+budBtn(su,{k:pe.k,n:pe.n})+'</div>'+HS.map(function(x){var o=on(pe,x);return o&&!(S.mode==='view'&&su.id)?'<button type="button" role="cell" class="suipq on" data-gcut="'+H(pe.k+'|'+x[0]+'|'+x[1]+'|'+idxs.join(','))+'" aria-label="Take '+H(pe.n)+' off '+H(hShort(x[0]))+'" title="Tap to take off this hour"></button>':'<span role="cell" class="suipq'+(o?' on':'')+'" aria-label="'+H(hShort(x[0]))+(o?' working':' off')+'"></span>'}).join('')+'</div>'});
   h+='<div class="suipr suipft" role="row"><span role="rowheader">Here</span>'+HS.map(function(x){var n=P.filter(function(pe){return on(pe,x)}).length;return'<span role="cell" class="suipt'+(n?' ok':' lo')+'">'+n+'</span>'}).join('')+'</div></div>';
   return h}
+/* ---- One IPOS grid for all the hour spots (IPOS 2-3 … 9-10) (Levi, Dec 30 2026).
+   A switch shows each hour as it is, or one grid for all hours. Changes in the grid change the hour spots.
+   Each hour spot keeps its own List / Grid choice; the switch does not change it. ---- */
+function ipHourSpots(su){if(!su||su.side!=='foh')return[];var o=[];su.pos.forEach(function(p,i){if(isIpos(p.name)&&!isRot(p)&&!p.opt&&p.from&&p.to)o.push(i)});return o}
+function ipAllOn(){try{return localStorage.getItem('tt_su_ipall')==='1'}catch(e){return false}}
+function ipAllBar(su,on){var IH=ipHourSpots(su);if(!IH.length)return'';var f=t2m(su.pos[IH[0]].from),t=null;IH.forEach(function(i){var b=t2m(su.pos[i].to);if(b!=null&&(t==null||b>t))t=b});
+  return'<div class="suipall"><span class="small"><b>IPOS</b></span><span class="sugv" role="group" aria-label="IPOS view"><button type="button" class="'+(on?'':'on')+'" aria-pressed="'+!on+'" data-ipall="0">Each hour</button><button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-ipall="1">'+H(hShort(f)+'–'+hShort(t))+' grid</button></span></div>'}
+function ipAllHours(su){var IH=ipHourSpots(su),M={},o=[];IH.forEach(function(i){var p=su.pos[i],a=t2m(p.from),b=t2m(p.to);if(b<=a)b+=1440;var k=a+'-'+b;if(!M[k]){M[k]={a:a,b:b,ix:[],name:p.name};o.push(M[k])}M[k].ix.push(i)});return o.sort(function(x,y){return x.a-y.a})}
+function ipAllGrid(su){var HS=ipAllHours(su);if(!HS.length)return'';var P={},order=[];
+  HS.forEach(function(hh){hh.ix.forEach(function(i){su.pos[i].people.forEach(function(e){if(e.bz)return;if(!P[e.k]){P[e.k]={k:e.k,n:e.n};order.push(e.k)}})})});
+  (S.ipAdd||[]).forEach(function(k){if(!P[k]){var x=pool(su).filter(function(y){return y.k===k})[0];if(x){P[k]={k:k,n:x.n};order.push(k)}}});
+  var at=function(k,hh){for(var j=0;j<hh.ix.length;j++){if(su.pos[hh.ix[j]].people.some(function(e){return e.k===k&&!e.bz}))return hh.ix[j]}return-1};
+  var first=function(k){for(var j=0;j<HS.length;j++)if(at(k,HS[j])>=0)return j;return 99};
+  order.sort(function(a,b){return first(a)-first(b)});
+  var h='<div class="card sucard suipallc"><div class="suhead"><b>IPOS by the hour</b></div><p class="small" style="margin:-2px 0 8px">Tap a box to put someone on IPOS that hour, or tap a blue box to take them off. The hour spots change too.</p>'+
+    '<div class="suipgrid suposg" role="table" style="--ipc:'+HS.length+'"><div class="suipr suiphd" role="row"><span role="columnheader"></span>'+HS.map(function(x){return'<span role="columnheader">'+H(hShort(x.a))+'</span>'}).join('')+'</div>';
+  order.forEach(function(k){var pe=P[k],nm=pe.n.split(/\s+/),sh=nm[0]+(nm[1]?' '+nm[1][0]+'.':'');
+    h+='<div class="suipr" role="row"><div class="suipnw" role="rowheader"><button class="suipn" data-per="'+H(k)+'" title="'+H(pe.n)+'"><b>'+H(sh)+'</b>'+bPill(su,k)+'</button></div>'+HS.map(function(x,j){var i=at(k,x);
+      return'<button type="button" role="cell" class="suipq'+(i>=0?' on':'')+'" data-ipa="'+H(k+'|'+j)+'" aria-label="'+H(pe.n+' '+hShort(x.a)+(i>=0?' on IPOS, tap to take off':' off IPOS, tap to put on'))+'"></button>'}).join('')+'</div>'});
+  h+='<div class="suipr suipft" role="row"><span role="rowheader">On IPOS</span>'+HS.map(function(x){var n=0;x.ix.forEach(function(i){n+=su.pos[i].people.filter(function(e){return!e.bz}).length});var need=0;x.ix.forEach(function(i){if(isReq(su.pos[i]))need++});
+    return'<span role="cell" class="suipt'+(n>=need?' ok':' lo')+'" title="'+n+' of '+need+' needed">'+n+'</span>'}).join('')+'</div></div>'+
+    '<button type="button" class="suaddp" data-ipaadd>+ Add someone</button></div>';
+  return h}
+/* put k on IPOS for hour j (first open spot), or take them off */
+function ipAllTap(su,k,j){var HS=ipAllHours(su),x=HS[j];if(!x)return;var nm=nameOf(su,k);
+  for(var a=0;a<x.ix.length;a++){var p=su.pos[x.ix[a]];if(p.people.some(function(e){return e.k===k&&!e.bz})){p.people=p.people.filter(function(e){return e.k!==k||e.bz});chg();render();toast(nm.split(' ')[0]+' is off '+x.name+'.');return}}
+  var open=x.ix.filter(function(i){return!su.pos[i].people.some(function(e){return!e.bz})})[0];if(open==null){toast(x.name+' is full. Add a spot with + on '+x.name+' first.');return}
+  /* if they are on another position that hour, take them off it for this hour */
+  var moved=[];su.pos.forEach(function(p,i){if(x.ix.indexOf(i)>=0)return;if(!p.people.some(function(e){var w=e.k===k&&!e.bz?spanOf(su,p,e):null;return w&&w[0]<x.b&&w[1]>x.a}))return;if(gridCut(su,k,x.a,x.b,[i]))moved.push(p.name)});
+  su.pos[open].people.push({k:k,n:nm,from:'',to:''});chg();render();toast(nm.split(' ')[0]+' is on '+x.name+(moved.length?' (off '+moved.join(', ')+' for that hour)':'')+'.')}
+
 /* tap a blue hour in a position's grid: take the person off that hour only (Levi, Dec 30 2026). Their free time shows under People and + on a position. */
 function gridCut(su,k,h0,h1,idxs){var n=0,nm='';idxs.forEach(function(i){var p=su.pos[i];if(!p)return;var out=[];p.people.forEach(function(e){if(e.k!==k||e.bz){out.push(e);return}var w=spanOf(su,p,e);
     if(!w||w[1]<=h0||w[0]>=h1){out.push(e);return}nm=e.n;n++;[[w[0],Math.min(w[1],h0)],[Math.max(w[0],h1),w[1]]].forEach(function(r){if(r[1]-r[0]<15)return;var c=JSON.parse(JSON.stringify(e));c.from=m2t(r[0]);c.to=m2t(r[1]);delete c.only;out.push(c)})});p.people=out});
@@ -1133,7 +1164,8 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
     '<button class="suic" id="se_brks" aria-label="Breaks"><span class="suico">'+IC('cup')+'</span><span>Breaks</span>'+(due?'<span class="sbadge">'+due+'</span>':'')+'</button></div>'+
     (sel?'<div class="suplacing"><span>Placing <b>'+H(sel.n)+'</b> · tap <b>Place here</b></span><button id="se_selx" type="button">Cancel</button></div>':'<div class="suauto"><button id="se_auto">'+IC('shuffle')+' Auto-fill</button><button id="se_aces">'+IC('award')+' Aces in their places</button><button id="se_tn">'+IC('grad')+' Trainees</button>'+(prevSetup(su)?'<button id="se_carry">'+IC('history')+' Carry over '+H(rng(prevSetup(su).from,prevSetup(su).to))+'</button>':'')+'<button id="se_clr" class="'+(S.arm==='clr'?'danger':'')+'">'+(S.arm==='clr'?'Tap to clear all':'Clear')+'</button><button id="se_guide">'+IC('book')+' Guide</button></div><p class="small" style="margin:6px 0 0">'+(left?'Tap a position to place someone, or use Auto-fill. ':'Everyone is placed. ')+'Tap a placed name for breaks and details.</p>')+'</div>';
   /* positions */
-  var IR=ipRot(su),DG=dupGroups(su);h+=layBar(su)+layout(su,function(p,i){var k=IR.indexOf(i);if(k===0)return ipGrid(su,sel);if(k>0)return'';var d=DG[i];if(d)return d.first?(sel?grpEdit(su,d.g,sel):withGV(su,grpEdit(su,d.g,sel),d.g)):'';return sel?editCard(su,p,i,sel):withGV(su,editCard(su,p,i,sel),[i])});
+  var IR=ipRot(su),DG=dupGroups(su),IH=ipHourSpots(su),IPA=ipAllOn()&&IH.length>0;h+=layBar(su)+layout(su,function(p,i){if(IH.indexOf(i)>=0){if(i!==IH[0]&&IPA)return'';var pre=i===IH[0]?ipAllBar(su,IPA):'';if(IPA)return pre+ipAllGrid(su);return pre+ipCardOne(p,i)}return ipCardOne(p,i)});
+  function ipCardOne(p,i){var k=IR.indexOf(i);if(k===0)return ipGrid(su,sel);if(k>0)return'';var d=DG[i];if(d)return d.first?(sel?grpEdit(su,d.g,sel):withGV(su,grpEdit(su,d.g,sel),d.g)):'';return sel?editCard(su,p,i,sel):withGV(su,editCard(su,p,i,sel),[i])}
   var rest=tmpl(su).filter(function(n){return!su.pos.some(function(p){return p.name===n})});
   h+=goalCard(su);
   h+='<div class="card"><div class="row"><label class="wide">Add a position<input id="se_posn" list="se_posl" placeholder="Position name"></label><button id="se_posadd">Add</button></div><datalist id="se_posl">'+rest.concat(tmpl(su)).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
@@ -1259,6 +1291,10 @@ function btile(su,e,x,i,k,n,sh){var st=bState(su,x),armed=S.arm==='bk'+k+'.'+i&&
 function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg" data-shx></div><div class="sushc" role="dialog">';
   if(sh.t==='cols')return h+colsSheet(su)+'</div></div>';
   if(sh.t==='pick')return h+pickSheet(su,P)+'</div></div>';
+  if(sh.t==='ipadd'){var on={};ipHourSpots(su).forEach(function(i){su.pos[i].people.forEach(function(e){on[e.k]=1})});(S.ipAdd||[]).forEach(function(k){on[k]=1});
+    var L0=P.filter(function(x){return!on[x.k]}).sort(function(a,b){return rScore(b.k,'IPOS')-rScore(a.k,'IPOS')||a.n.localeCompare(b.n)});
+    return h+'<div class="sushh"><h3>Add to the IPOS grid</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><p class="small">Pick a person. Then tap the hours they take IPOS.</p><div class="sulist">'+
+      (L0.length?L0.map(function(x){var fr=total(su,x.k)-placed(su,x.k)>0?'Not placed yet':freeR(su,x.k).length?'Free '+freeTxt(su,x.k):'Placed (they come off their spot for the hours you tap)';return'<button class="suvp surowp" data-ipaddk="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+'</b><small>'+H((x.sh.length?shTxt(x.sh)+' · ':'')+fr)+'</small></span>'+rPill(x.k,'IPOS')+'</button>'}).join(''):'<p class="small">Everyone on the schedule is already on the grid.</p>')+'</div></div></div>'}
   if(sh.t==='fill')return h+fillSheet(su)+'</div></div>';
   if(sh.t==='ppl'&&S.mode==='view'){h+='<div class="sushh"><h3>Roster</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div><div class="sulist">'+(P.length?P.map(function(p){var ps=[];su.pos.forEach(function(q){q.people.forEach(function(x){if(x.k===p.k)ps.push(q.name)})});
       return'<button class="suvp surowp" data-per="'+H(p.k)+'">'+av(p.n)+'<span class="suvn"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+' · '+(ps.length?H(ps.join(', ')):'<span style="color:#d0021b">not placed</span>')+'</small></span></button>'}).join(''):'<p class="small">No one on the schedule for this time.</p>')+'</div>'}
@@ -1300,6 +1336,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   q('[data-shx]').forEach(function(b){b.onclick=close});
   if(sh.t==='cols')return wireCols(box,su);
   if(sh.t==='pick')return wirePickSheet(box,su);
+  if(sh.t==='ipadd'){q('[data-ipaddk]').forEach(function(b){b.onclick=function(){S.ipAdd=(S.ipAdd||[]).concat([b.dataset.ipaddk]);S.sheet=null;render();toast('Now tap the hours on the IPOS grid.')}});}
   if(sh.t==='fill')return wireFill(box,su);
   q('[data-bopen]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.bopen};render()}});
   if(S.mode==='view')q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
@@ -1394,6 +1431,9 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
     if(s.from==='pool'){var fr0=!s.cp&&total(su,s.k)-placed(su,s.k)<=0&&!isRot(su.pos[i])?freeR(su,s.k):[];if(fr0.length)fr0.forEach(function(r){var e2=newEnt(su,su.pos[i],s.k,s.n);e2.from=m2t(r[0]);e2.to=m2t(r[1]);su.pos[i].people.push(e2)});else su.pos[i].people.push(newEnt(su,su.pos[i],s.k,s.n));var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
+  q('[data-ipall]').forEach(function(b){b.onclick=function(e){e.stopPropagation();try{localStorage.setItem('tt_su_ipall',b.dataset.ipall)}catch(er){}render()}});
+  q('[data-ipa]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var v=b.dataset.ipa.split('|');ipAllTap(su,v[0],+v[1])}});
+  q('[data-ipaadd]').forEach(function(b){b.onclick=function(e){e.stopPropagation();S.sheet={t:'ipadd'};render()}});
   q('[data-gcut]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var v=b.dataset.gcut.split('|'),nm=gridCut(su,v[0],+v[1],+v[2],v[3].split(',').map(Number));if(!nm)return;chg();render();toast(nm.split(' ')[0]+' is off '+su.pos[+v[3].split(',')[0]].name+' '+hm(+v[1])+'–'+hm(+v[2])+'. They show under People as free then.')}});
   q('[data-gv]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var v=b.dataset.gv,c=v.lastIndexOf('|');gvMode('');S.gv[v.slice(0,c)]=v.slice(c+1);try{localStorage.setItem('tt_su_gv',JSON.stringify(S.gv))}catch(er){}render()}});
   q('[data-ipx]').forEach(function(b){b.onclick=function(e){e.stopPropagation();var k=b.dataset.ipx,n=nameOf(su,k);ipSet(su,k,[]);chg();render();toast('Took '+n.split(' ')[0]+' off IPOS.')}});
