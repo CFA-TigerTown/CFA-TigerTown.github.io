@@ -20,7 +20,7 @@ var DINING=[['betty','terry'],['erline','brown'],['jack','m'],['deborah','c'],['
 var SK='tt_setups_v1',S={db:null,at:0,busy:false,err:'',view:'list',date:'',cur:null,sel:null,dirty:false,showAll:false,arm:'',pend:null,msg:'',ot:{},sheet:null,rl:null,mode:'edit'};
 try{var c=JSON.parse(localStorage.getItem(SK)||'null');if(c&&c.db){S.db=c.db;S.at=c.at||0}}catch(e){}
 function saveLocal(){try{localStorage.setItem(SK,JSON.stringify({db:S.db,at:S.at}))}catch(e){}}
-var _clr=window.trClear;window.trClear=function(){if(_clr)_clr();S.db=null;S.cur=null;S.pend=null;try{localStorage.removeItem(SK)}catch(e){}};
+var _clr=window.trClear;window.trClear=function(){if(_clr)_clr();S.db=null;S.cur=null;S.pend=null;S.shMine=null;S.shMineAsk=0;S.shUrl=null;S.shErr='';S.shTry=null;try{localStorage.removeItem(SK)}catch(e){}};
 function H(s){return esc(s)}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function today(){return ymd(new Date())}
@@ -585,11 +585,11 @@ function openGuide(){var old=document.getElementById('suguide');if(old)old.remov
 var DK='tt_su_drafts';
 function drafts(){try{var d=JSON.parse(localStorage.getItem(DK)||'{}'),now=Date.now(),ch=false;Object.keys(d).forEach(function(k){if(!d[k]||!d[k].su||now-d[k].at>36*3600000){delete d[k];ch=true}});if(ch)localStorage.setItem(DK,JSON.stringify(d));return d}catch(e){return{}}}
 function dkey(su){if(!su._dk)su._dk=su.id||('new:'+uid());return su._dk}
-function saveDraft(){var su=S.cur;if(!su||S.view!=='edit'||(S.mode==='view'&&su.id)||!S.dirty)return;try{var d=drafts();d[dkey(su)]={su:su,at:Date.now()};localStorage.setItem(DK,JSON.stringify(d))}catch(e){}}
+function saveDraft(){var su=S.cur;if(!su||(S.view!=='edit'&&S.view!=='sheet')||(S.mode==='view'&&su.id)||!S.dirty)return;try{var d=drafts();d[dkey(su)]={su:su,at:Date.now(),v:S.view==='sheet'?'sheet':'edit'};localStorage.setItem(DK,JSON.stringify(d))}catch(e){}}
 function dropDraft(su){if(!su)return;try{var d=drafts(),k=su._dk||su.id;if(k&&d[k]){delete d[k];localStorage.setItem(DK,JSON.stringify(d))}if(su.id&&d[su.id]){delete d[su.id];localStorage.setItem(DK,JSON.stringify(d))}}catch(e){}}
 function draftFor(id){var d=drafts();return id&&d[id]?d[id]:null}
 function myDrafts(date){var d=drafts();return Object.keys(d).map(function(k){return d[k]}).filter(function(x){return(!date||x.su.date===date)&&(!KSD()||x.su.side===KSD())}).sort(function(a,b){return b.at-a.at})}
-function resumeDraft(x){S.cur=JSON.parse(JSON.stringify(x.su));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.mode='edit';S.sel=null;S.sheet=null;S.dirty=true;S.date=S.cur.date;render();window.scrollTo(0,0)}
+function resumeDraft(x){S.cur=JSON.parse(JSON.stringify(x.su));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view=x.v==='sheet'&&S.cur.sheet&&!KSD()?'sheet':'edit';S.mode='edit';S.sel=null;S.sheet=null;S.shPick=null;S.dirty=true;S.date=S.cur.date;render();window.scrollTo(0,0)}
 function agoTxt(t){var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
 window.addEventListener('pagehide',function(){saveDraft()});document.addEventListener('visibilitychange',function(){if(document.hidden)saveDraft()});
 /* setups of the same day and side, saved or in progress, to jump between */
@@ -793,16 +793,16 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){var on=S.tuse===t.id;return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-tuse="'+H(t.id)+'" aria-expanded="'+on+'"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></button>'+
-      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+(shOk(t)&&!shUser()&&window.LV&&LV()>=4?'<label class="small shtry"><input type="checkbox" id="tu_sh"'+(S.shTry?' checked':'')+'> Use Elena’s sheet layout (preview)</label>':'')+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
+      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+(shOk(t)&&shUser()?'<label class="small shtry"><input type="checkbox" id="tu_sh"'+((S.shTry!=null?S.shTry:shPref())?' checked':'')+'> Use the sheet layout (import your Google Sheet)</label>':'')+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
       (t.built?'':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div>')+'</div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('su_retry',function(){load()});
   box.querySelectorAll('[data-tuse]').forEach(function(b){b.onclick=function(){S.tuse=S.tuse===b.dataset.tuse?null:b.dataset.tuse;render()}});
-  var tsh=$('tu_sh');if(tsh)tsh.onchange=function(){S.shTry=tsh.checked};
+  var tsh=$('tu_sh');if(tsh)tsh.onchange=function(){S.shTry=tsh.checked;try{localStorage.setItem('tt_shlay:'+shMe().toLowerCase(),tsh.checked?'1':'0')}catch(e){}};
   on('tu_go',function(){var d=$('tu_date').value,tp=tpls().filter(function(t){return t.id===S.tuse})[0];if(!tp)return;if(!d){toast('Pick the day.');return}
     if(!tp.from||!tp.to){toast('This template has no time frame. Use + New setup and pick the times.');return}
-    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';if(shOk(tp)&&(shUser()||S.shTry)){S.cur.sheet=shBlank();S.view='sheet';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0);return}diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
+    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';if(shOk(tp)&&shUser()&&(S.shTry!=null?S.shTry:shPref())){S.shErr='';S.shUm=null;S.cur.sheet=shBlank();S.view='sheet';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0);return}diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
   $('su_date').onchange=function(){S.date=this.value||today();S.msg='';render()};
   on('su_prev',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);S.date=ymd(d);S.msg='';render()});
   on('su_next',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]+1);S.date=ymd(d);S.msg='';render()});
@@ -870,7 +870,10 @@ var SHB=['Desserts','Stuff','Run','Mobile Drinks'];
 var SH_OPT=['Float','Preclose','Lemonade','Dining room'];
 function shBrOne(sh){var all=[];Object.keys(sh.br||{}).forEach(function(b){(sh.br[b]||[]).forEach(function(k){if(all.indexOf(k)<0)all.push(k)})});var bb=sh.bb||{};sh.br={All:all.filter(function(k){return bb[k]}).concat(all.filter(function(k){return!bb[k]}))}}
 function bqCard(su){var q=su.bq||{},ks=Object.keys(q).filter(function(b){return(q[b]||[]).length});if(!ks.length)return'';return'<div class="card shbq"><b>Breaks</b>'+ks.map(function(b){return'<p class="small"><b>'+H(b)+(b==='Needs a break'?'</b> (in order, ★ first): ':'</b> runs: ')+q[b].map(function(n){return H(n.replace(/^★ /,'★')).split(' ')[0]}).join(', ')+'</p>'}).join('')+'</div>'}
-function shUser(){var n=String((window.L&&L.me&&L.me.name)||'').trim();return/^elena\b/i.test(n)}
+function shMe(){return String((window.L&&L.me&&L.me.name)||by()||'').trim()}
+function shUser(){return !KSD()&&!!window.LV&&LV()>=2}
+function shPref(){try{var v=localStorage.getItem('tt_shlay:'+shMe().toLowerCase());if(v!=null)return v==='1'}catch(e){}return/^elena\b/i.test(shMe())}
+function shMine(su){var m=String((su&&(su.mk||su.by))||'').trim().toLowerCase();return!!m&&(m===shMe().toLowerCase()||m===by().toLowerCase())}
 function shOk(tp){return tp&&tp.id==='b:foh-pm'}
 function shBlank(){return{rows:{},ip:{},nine:{},br:{}}}
 function shSpan(su){var a=t2m(su.from),b=t2m(su.to);if(b<=a)b+=1440;return[a,b]}
@@ -953,8 +956,9 @@ function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sh
     for(var i=0;i<n;i++)c+=cell(grp+':'+def[0],i,shCellTxt(su,L0[i]),umc(L0[i]));return'<div class="shr"><b>'+H(def[0])+'</b><div class="shcs">'+c+'</div></div>'};
   var h='<div class="trsecthead"><h2 style="margin:4px">FOH setup · '+H(dlabel(su.date))+'</h2><button class="back" id="sh_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   h+='<div class="card shtop"><span>'+H(hm(r[0])+'–'+hm(r[1]))+' · sheet layout</span><button id="sh_std" class="shlink">Use the standard editor</button></div>';
-  var shu=S.shUrl!=null?S.shUrl:((S.db&&S.db.shurl)||'');h+='<div class="card shimp"><b>Import from your Google Sheet</b><div class="row"><input id="sh_url" type="url" placeholder="Paste the sheet link" value="'+H(shu)+'"><button id="sh_imp" class="primary">Import '+H(SH_DOW[new Date(su.date+'T12:00:00').getDay()].replace(/^./,function(c){return c.toUpperCase()}))+'</button></div><p class="small" style="margin:4px 0 0">Reads the '+H(dlabel(su.date).split(' ')[0])+' block and fills this page. Check it, then publish. Share the sheet with the portal’s Google account once.</p>'+
-    (S.shUm&&S.shUm.length?'<p class="small shumw">Not matched to the schedule: <b>'+S.shUm.map(H).join(', ')+'</b>. Tap a red name to pick the right person. The portal remembers it next time.</p>':'')+'</div>';
+  if(S.shMine==null&&!S.shMineAsk){S.shMineAsk=1;api('POST',{tp:{op:'shurl'}}).then(function(r){S.shMine=(r&&r.ok&&r.url)||'';if(S.shMine&&S.shUrl==null&&S.view==='sheet'){var u=$('sh_url');if(u&&!u.value)u.value=S.shMine}},function(){S.shMine=''})}
+  var shu=S.shUrl!=null?S.shUrl:(S.shMine||'');h+='<div class="card shimp"><b>Import from your Google Sheet</b><div class="row"><input id="sh_url" type="url" placeholder="Paste the sheet link" value="'+H(shu)+'"><button id="sh_imp" class="primary">Import '+H(SH_DOW[new Date(su.date+'T12:00:00').getDay()].replace(/^./,function(c){return c.toUpperCase()}))+'</button></div><p class="small" style="margin:4px 0 0">Reads the '+H(dlabel(su.date).split(' ')[0])+' block and fills this page. Check it, then publish. Share the sheet with the portal’s Google account once.</p>'+
+    (S.shErr?'<p class="sherr" role="alert">'+H(S.shErr)+'</p>':'')+(S.shUm&&S.shUm.length?'<p class="small shumw">Not matched to the schedule: <b>'+S.shUm.map(H).join(', ')+'</b>. Tap a red name to pick the right person. The portal remembers it next time.</p>':'')+'</div>';
   h+='<div class="shwrap"><aside class="shroster card">';
   var grp={tm:[],ld:[],tr:[]};P.forEach(function(p){(isLeader(su,p.k)?grp.ld:shTrainee(su,p.k)?grp.tr:grp.tm).push(p)});
   [['tm','Team Members'],['ld','Leaders'],['tr','Training']].forEach(function(g){if(!grp[g[0]].length)return;h+='<h4>'+g[1]+'</h4>'+grp[g[0]].map(function(p){return'<div class="shp'+(used[p.k]?' used':'')+'">'+H(shPoolTxt(su,p))+(used[p.k]?' ✓':'')+'</div>'}).join('')});
@@ -1000,10 +1004,10 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
     b.ondblclick=function(){clearTimeout(tm);tm=null;var a=b.dataset.shbx.split('|'),k=(sh.br[a[0]]||[])[+a[1]];if(!k)return;sh.bb=sh.bb||{};if(sh.bb[k])delete sh.bb[k];else sh.bb[k]=1;shBrOne(sh);touch()}});
   q('[data-shpx]').forEach(function(b){b.onclick=function(){S.shPick=null;render()}});
   var ui=$('sh_url');if(ui)ui.oninput=function(){S.shUrl=ui.value};
-  on('sh_imp',function(){var url=($('sh_url').value||'').trim();if(!url){toast('Paste the sheet link first.');return}var b=this;b.disabled=true;b.textContent='Importing…';
-    api('POST',{tp:{op:'shimp',url:url}}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Import failed.');return r}).then(function(r){if(S.db){S.db.shurl=url;S.db.shalias=r.alias||{}}var res=shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){toast(res.err);render();return}
+  on('sh_imp',function(){var url=($('sh_url').value||'').trim();if(!url){S.shErr='Paste the sheet link first.';render();return}S.shErr='';var b=this;b.disabled=true;b.textContent='Importing…';
+    api('POST',{tp:{op:'shimp',url:url}}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Import failed.');return r}).then(function(r){S.shMine=url;S.shUrl=url;if(S.db){S.db.shalias=r.alias||{}}var res=shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){S.shErr=res.err;render();return}
       var keep=su.sheet&&Object.keys(su.sheet.rows||{}).length;su.sheet=res.sheet;S.shUm=res.um;if(res.extra.length&&!(su.notes||'').trim())su.notes=res.extra.join('\n');S.dirty=true;saveDraft();render();
-      toast('Imported from “'+(r.name||'sheet')+'”.'+(res.um.length?' '+res.um.length+' name'+(res.um.length>1?'s':'')+' to match.':' Every name matched.'))},function(e){toast(e.message);render()})});
+      toast('Imported from “'+(r.name||'sheet')+'”.'+(res.um.length?' '+res.um.length+' name'+(res.um.length>1?'s':'')+' to match.':' Every name matched.'))},function(e){S.shErr=e.message||'Import failed.';render()})});
   var nt=$('sh_notes');if(nt)nt.oninput=function(){su.notes=nt.value;S.dirty=true;saveDraft()};
   var pk=S.shPick;if(pk){var a=pk.key.split(':'),g=a[0],rk=a.slice(1).join(':'),r=shSpan(su);
     var put=function(c){if(g==='ip'){sh.ip[rk]=sh.ip[rk]||[];sh.ip[rk][pk.i]=c||'';}else{sh[g][rk]=sh[g][rk]||[];if(c)sh[g][rk][pk.i]=c;else sh[g][rk].splice(pk.i,1);sh[g][rk]=sh[g][rk].filter(Boolean)}};
@@ -1085,7 +1089,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   if(!isPub(su))h+='<div class="card sudraftv"><b>Draft.</b> <span class="small">The team can’t see this setup yet.</span><button class="primary" id="sv_pub">Publish</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">'+(isPub(su)?IC('check')+' Published':'Saved')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
   var IRv=ipRot(su),DGv=dupGroups(su);h+=layout(su,function(p,i){var k=IRv.indexOf(i);if(k===0)return ipGrid(su,null,true);if(k>0)return'';var d=DGv[i];if(d)return d.first?grpView(su,d.g):'';return viewCard(su,p)});
-  h+=bqCard(su);h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button>'+(su.sheet&&(shUser()||(window.LV&&LV()>=4))&&!KSD()?'<button id="sv_sheet">Edit in sheet layout</button>':'')+'</div>';
+  h+=bqCard(su);h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button>'+(su.sheet&&!KSD()&&window.LV&&(LV()>=4||(LV()>=2&&shMine(su)))?'<button id="sv_sheet">Edit in sheet layout</button>':'')+'</div>';
   if(S.sheet)h+=sheetHtml(su,P);
   var ks=keepScroll(box,su);box.innerHTML=h;ks();var _sv=box.querySelector('.suvh');if(_sv){var _sb=switchBar(su);if(_sb){_sv.insertAdjacentHTML('afterend',_sb);var _p=box.querySelector('.suvsel');if(_p)_p.style.display='none'}}wireSwitch(box);
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
@@ -1094,7 +1098,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   var svp=$('sv_pub');if(svp)svp.onclick=function(){if(goalMissing(su).length){toast('Add the '+goalMissing(su).join(' and ')+' goal first: tap Edit.');return}svp.disabled=true;svp.textContent='Publishing…';var q=JSON.parse(JSON.stringify(su));q.gv=1;q.pub=true;call({op:'setup',setup:q}).then(function(r){dropDraft(su);openSu(r.id);toast('Published. The team can see it now.')},function(e){svp.disabled=false;svp.textContent='Publish';toast(e.message)})};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
   box.querySelectorAll('.supos [data-per],.sucols [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});wireLay(box,su);
-  $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};var svs=$('sv_sheet');if(svs)svs.onclick=function(){S.cur=JSON.parse(JSON.stringify(su));S.view='sheet';S.mode='edit';S.shPick=null;S.dirty=false;render();window.scrollTo(0,0)};
+  $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};var svs=$('sv_sheet');if(svs)svs.onclick=function(){S.shErr='';S.cur=JSON.parse(JSON.stringify(su));S.view='sheet';S.mode='edit';S.shPick=null;S.dirty=false;render();window.scrollTo(0,0)};
   if(S.sheet)wireSheet(box,su)}
 
 /* ---- auto-fill and Aces: fill OPEN positions with people not yet placed. Knows = Training rating above 0 (or trained, not rated). ---- */

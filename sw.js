@@ -1,5 +1,5 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v216';
+var VERSION = 'tt-evals-v217';
 var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'sched.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'rewards.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg', 'ex/wedger.jpg', 'ex/slicer.jpg',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', function (e) {
 self.addEventListener('push', function (e) {
   var t = 'TigerTown schedule', b = 'There is an update to the schedule or your requests. Tap to see it.';
   try { if (e.data) { var d = e.data.json(); t = d.title || t; b = d.body || b; } } catch (x) { }
-  e.waitUntil(self.registration.showNotification(t, { body: b, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'tt-sched', renotify: true, data: { url: './#sched' } }));
+  e.waitUntil(self.registration.showNotification(t, { body: b, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'tt-sched', renotify: true, data: { url: './#sched' } }));
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
