@@ -288,7 +288,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v228';
+var APP_VER='tt-evals-v229';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -1043,8 +1043,11 @@ setInterval(function(){if(!document.hidden&&Object.keys(L.dirty).length)push();i
    1 Team Member/Cashier (Setups they are on, view only) · 2 Manager/Team Leader (all but Secret Shopper)
    3 Director (all) · 4 Admin (all + Admin tab). Secret shoppers keep their own link and password (no sign-in).
    Every request is checked on the server, so hiding a button here is only for looks. */
-function LV(){return(L.role!=='shop'&&L.tok&&L.me)?(+L.me.lvl||0):0}
-window.SCH=function(){return LV()>=4||!!(L.me&&L.me.sch)};
+function RLV(){return(L.role!=='shop'&&L.tok&&L.me)?(+L.me.lvl||0):0}
+/* Admin preview (Levi, Dec 30 2026): the admin can see the app as a lower level. Only the screens change; the server still knows you are the admin. */
+function VAS(){var r=RLV();if(r<4)return 0;var v=0;try{v=+sessionStorage.getItem('tt_viewas')||0}catch(e){}return v>=1&&v<r?v:0}
+function LV(){var r=RLV(),v=VAS();return v?v:r}
+window.SCH=function(){return LV()>=4||(!VAS()&&!!(L.me&&L.me.sch))};
 /* FOH / BOH setup iPad: 'foh' or 'boh' (signed in by the admin from the Admin tab; Setups only, its own side). */
 function KS(){return(LV()&&L.me&&L.me.ks)||''}
 function empTok(){return L.role!=='shop'&&L.tok?L.tok:''}
@@ -1059,13 +1062,17 @@ function authCheck(r){if(r&&r.error==='update_required'){forceUpdate();return r}
 function purgeLocal(){var lv=LV();if(L.role==='shop'||lv>=3)return;Object.keys(L.sheets).forEach(function(k){var s=L.sheets[k];if(!s)return;if((lv<=1&&!L.mine[k])||(s.type==='shop'&&!L.mine[k])){delete L.sheets[k];delete L.dirty[k]}})}
 function whoBar(){var el=$('whobar');if(!el)return;var lv=LV();el.hidden=!lv;if(!lv)return;
   if(KS()){el.innerHTML='<b>'+esc(L.me.name)+'</b> · stays signed in · the admin can sign it out from the Admin tab';return}
-  el.innerHTML='Signed in as <b>'+esc(L.me.name)+'</b> · '+esc(L.me.role||'')+' · <a href="#" id="signout">Sign out</a>';$('signout').onclick=function(e){e.preventDefault();signOut()}}
+  var rl=RLV(),va=VAS(),N={1:'Team Member',2:'Manager',3:'Director',4:'Admin',5:'Operator'};
+  el.innerHTML='Signed in as <b>'+esc(L.me.name)+'</b> · '+esc(L.me.role||'')+' · <a href="#" id="signout">Sign out</a>'+
+    (rl>=4?'<label class="viewas'+(va?' on':'')+'">View as <select id="viewas"><option value="0">'+esc(N[rl])+' (you)</option>'+[3,2,1].map(function(l){return'<option value="'+l+'"'+(va===l?' selected':'')+'>'+N[l]+'</option>'}).join('')+'</select></label>'+(va?'<span class="viewasn">Preview only. Changes you make still save as you.</span>':''):'');
+  $('signout').onclick=function(e){e.preventDefault();signOut()};
+  var vs=$('viewas');if(vs)vs.onchange=function(){try{if(+vs.value)sessionStorage.setItem('tt_viewas',vs.value);else sessionStorage.removeItem('tt_viewas')}catch(e){}location.reload()}}
 function devId(){if(!L.dev){L.dev=Math.random().toString(36).slice(2,12)+Date.now().toString(36);lsave()}return L.dev}
 function authCall(o){SYNC_URL=syncUrl();if(!SYNC_URL)return Promise.reject(new Error('No server set.'));
   return fetch(SYNC_URL,{method:'POST',body:JSON.stringify({auth:o}),redirect:'follow'}).then(function(r){return r.json()})}
 function signIn(me,tok,rk){L.tok=tok;L.me=me;L.role=me.lvl>=2?'lead':'tm';L.mpw=me.lvl>=2?String(rk||''):me.ks?'ipad':'';L.trBy=me.name;L.spw='';
   try{localStorage.removeItem('tt_training_v1');localStorage.removeItem('tt_setups_v1')}catch(e){}purgeLocal();lsave()}
-function signOut(silent,msg){var t=L.tok;if(t&&!silent)authCall({op:'logout',tok:t}).catch(function(){});
+function signOut(silent,msg){try{sessionStorage.removeItem('tt_viewas')}catch(e){}var t=L.tok;if(t&&!silent)authCall({op:'logout',tok:t}).catch(function(){});
   L.tok='';L.me=null;L.mpw='';L.role='lead';if(window.trClear)trClear();
   Object.keys(L.sheets).forEach(function(k){if(!L.mine[k]){delete L.sheets[k];delete L.dirty[k]}});lsave();
   try{sessionStorage.setItem('tt_lmsg',msg||'Signed out.')}catch(e){}location.hash='';location.reload()}
