@@ -288,7 +288,7 @@ function MENU(){return MENUS[L.role]||null}
 var SS_LEGEND='= non-compliant on a recent Smart Shop (Oct Tue = Tuesday dinner, Oct Fri = Friday afternoon, Nov Tue = Tuesday afternoon, Nov Wed = Wednesday lunch).';
 var APP='Digital Operations Portal',APP_SHOP='TigerTown Evaluations';
 /* Must match VERSION in sw.js. The app checks sw.js and shows an update notice when they differ. */
-var APP_VER='tt-evals-v208';
+var APP_VER='tt-evals-v209';
 /* Shoppers keep the old name: page title, home-screen name and app manifest. */
 function brand(){var shop=L.role==='shop';try{document.title=shop?APP_SHOP:APP;var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=shop?'TT Evals':'Ops Portal';var mf=document.querySelector('link[rel="manifest"]');if(mf){var h=shop?'manifest-shop.webmanifest':'manifest.webmanifest';if(mf.getAttribute('href')!==h)mf.setAttribute('href',h)}}catch(e){}}
 function EV(t){return EVALS[t]||EVALS.ipos}
@@ -1044,6 +1044,7 @@ setInterval(function(){if(!document.hidden&&Object.keys(L.dirty).length)push();i
    3 Director (all) · 4 Admin (all + Admin tab). Secret shoppers keep their own link and password (no sign-in).
    Every request is checked on the server, so hiding a button here is only for looks. */
 function LV(){return(L.role!=='shop'&&L.tok&&L.me)?(+L.me.lvl||0):0}
+window.SCH=function(){return LV()>=4||!!(L.me&&L.me.sch)};
 /* FOH / BOH setup iPad: 'foh' or 'boh' (signed in by the admin from the Admin tab; Setups only, its own side). */
 function KS(){return(LV()&&L.me&&L.me.ks)||''}
 function empTok(){return L.role!=='shop'&&L.tok?L.tok:''}

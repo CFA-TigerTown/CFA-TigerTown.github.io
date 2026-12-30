@@ -10,6 +10,7 @@ function $(i){return document.getElementById(i)}
 function H(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function T(m){return typeof toast==='function'?toast(m):alert(m)}
 function lv(){return window.LV?LV():1}
+function cs(){return window.SCH?SCH():lv()>=4}
 function lbCall(q){return api('POST',{lb:q}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Something went wrong.');return r})}
 function hm(m){m=Math.round(m);var h=Math.floor(m/60)%24,mm=m%60;return(h%12||12)+(mm?':'+('0'+mm).slice(-2):'')+(h<12?'a':'p')}
 function hmL(m){var h=Math.floor(m/60)%24,mm=m%60;return(h%12||12)+':'+('0'+mm).slice(-2)+' '+(h<12?'AM':'PM')}
@@ -30,8 +31,8 @@ function box(){return $('v_sc')}
 /* ---------- load ---------- */
 function loadMe(){return lbCall({op:'me'}).then(function(r){SC.me=r;SC.err='';render()},function(e){SC.err=e.message;render()})}
 function loadWk(w){SC.busy=true;render();return lbCall({op:'wk',wk:w||SC.ws||mon(today())}).then(function(r){takeWk(r)},function(e){SC.busy=false;T(e.message);render()})}
-function takeWk(r){SC.undo=[];SC._snap=null;SC.busy=false;if(!SC.wk&&lv()>=2&&!SC.taskSeen){SC.taskSeen=1;var off=false;try{off=localStorage.getItem('ttTasksOff')==='1'||sessionStorage.getItem('ttTasks')==='1'}catch(e){}if(!off)SC.tasks=true}SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
-window.scShow=function(){if(!SC.me)loadMe();if(lv()>=2&&!SC.wk&&!SC.busy)loadWk();render()};
+function takeWk(r){SC.undo=[];SC._snap=null;SC.busy=false;if(!SC.wk&&cs()&&!SC.taskSeen){SC.taskSeen=1;var off=false;try{off=localStorage.getItem('ttTasksOff')==='1'||sessionStorage.getItem('ttTasks')==='1'}catch(e){}if(!off)SC.tasks=true}SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
+window.scShow=function(){if(!SC.me)loadMe();if(cs()&&!SC.wk&&!SC.busy)loadWk();render()};
 if(typeof view!=='undefined'&&view==='sched')setTimeout(function(){window.scShow()},0);
 window.scBack=function(){if(SC.prof&&!SC.ed){SC.prof=null;render();return true}if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
 
@@ -84,9 +85,9 @@ function warns(x){var w=[],p=pBy(x.u);if(!p)return['This person is not on the te
 
 /* ---------- render ---------- */
 function render(){var b=box();if(!b||b.hidden)return;if(SC.sh){var cur=JSON.stringify(SC.sh);if(SC._snap!=null&&cur!==SC._snap&&SC._snapWk===SC.ws&&!SC._undoing){SC.undo=(SC.undo||[]).concat([SC._snap]).slice(-40)}SC._snap=cur;SC._snapWk=SC.ws;SC._undoing=false}var y=window.scrollY,h='';
-  if(lv()>=2)h+='<div class="sctabs" role="tablist">'+[['mine','☺','My week'],['build','▦','Build'],['req','✉','Requests',reqCount()],['rep','≡','Reports'],['ann','✦','Announce'],['set','⚙','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'"><i aria-hidden="true">'+t[1]+'</i>'+t[2]+(t[3]?'<b class="scbadge">'+t[3]+'</b>':'')+'</button>'}).join('')+'<button id="sc_tasks" class="sctkbtn" title="Tasks">To-do'+(SC.wk&&taskList().length?'<b class="scbadge">'+taskList().length+'</b>':'')+'</button></div>';
+  if(cs())h+='<div class="sctabs" role="tablist">'+[['mine','☺','My week'],['build','▦','Build'],['req','✉','Requests',reqCount()],['rep','≡','Reports'],['ann','✦','Announce'],['set','⚙','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'"><i aria-hidden="true">'+t[1]+'</i>'+t[2]+(t[3]?'<b class="scbadge">'+t[3]+'</b>':'')+'</button>'}).join('')+'<button id="sc_tasks" class="sctkbtn" title="Tasks">To-do'+(SC.wk&&taskList().length?'<b class="scbadge">'+taskList().length+'</b>':'')+'</button></div>';
   if(SC.fcPend)h+=fcPendHtml();
-  if(SC.tab==='mine'||lv()<2)h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else if(SC.tab==='ann')h+=annHtml();else h+=setHtml();
+  if(SC.tab==='mine'||!cs())h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else if(SC.tab==='ann')h+=annHtml();else h+=setHtml();
   if(SC.tasks&&SC.wk)h+=tasksHtml();if(SC.prof)h+=profHtml();if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();
   var ps=document.querySelector('.scprof .scsp'),py=ps?ps.scrollTop:0;
   b.innerHTML=h;wire(b);wireProf(b);wireDrag(b);wireRep(b);wireLv(b);if(SC.prof){var ps2=document.querySelector('.scprof .scsp');if(ps2)ps2.scrollTop=py}if(!SC.ed&&!SC.goalEd)window.scrollTo(0,y)}
@@ -162,7 +163,7 @@ function buildHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small"
     '<label class="small scchk"><input type="checkbox" id="sc_school"'+(schoolWeek()?'':' checked')+'> No school this week (minor hour limits relax)</label></div>';
   var S=0,Hh=0,B=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d);B+=budget(d)});var lab=0;days.forEach(function(d){lab+=dayCost(d)});var lp=S?lab/S*100:0,pr=Hh?S/Hh:0,gw=w.goalWk||{},gl=gw.lp||w.set.lp,gp=gw.prod||w.set.prod;
   h+='<div class="scsum"><div><span>Proj. sales</span><b>'+(S?money(S):'—')+'</b></div><div><span>Hours</span><b>'+f1(Hh)+'</b>'+(S?'<small>budget '+f1(B)+'</small>':'')+'</div><div class="'+(S?(lp<=gl?'ok':'lo'):'')+'"><span>Labor %</span><b>'+(S?f1(lp)+'%':'—')+'</b><small>goal &lt; '+gl+'%</small></div><div class="'+(S?(pr>=gp?'ok':'lo'):'')+'"><span>SPLH</span><b>'+(S?'$'+f1(pr):'—')+'</b><small>goal $'+gp+'+</small></div><button class="scmini" id="sc_goal">Goals</button></div>';
-  if(!S)h+='<p class="small" style="margin:0 0 8px">No forecast for this week yet. '+(lv()>=3?'Sync it from CFA Signal (Settings › Forecast).':'Ask the admin to sync the forecast.')+'</p>';
+  if(!S)h+='<p class="small" style="margin:0 0 8px">No forecast for this week yet. '+((cs()&&lv()>=3)?'Sync it from CFA Signal (Settings › Forecast).':'Ask the admin to sync the forecast.')+'</p>';
   h+='<div class="sctools"><div class="scseg" role="group" aria-label="View"><button class="'+(SC.view==='week'?'on':'')+'" data-scv="week">Week</button><button class="'+(SC.view==='day'?'on':'')+'" data-scv="day">Day</button></div><details class="scmenu" id="sc_tools"><summary>Tools ▾</summary><div class="scmenul" role="menu">'+
     '<button role="menuitem" id="sc_auto">Auto-fill this week</button><button role="menuitem" id="sc_copy"'+(w.prev.length?'':' disabled')+'>Copy last week</button>'+
     '<div class="scmenur"><span>Copy from</span><select id="sc_cpwk">'+[2,3,4,5,6].map(function(n){var k=addD(w.wk,-7*n);return'<option value="'+k+'">'+H(dlong(k))+'</option>'}).join('')+'</select><button id="sc_cpgo" class="scmini">Copy</button></div>'+
@@ -212,7 +213,7 @@ function laborChart(days){var A=20,Z=92,per=Z-A,N=days.length*per,pts=[],mc=1,ms
   var step=function(key,yf){var p='';pts.forEach(function(o,k){if(o[key]==null){return}var y=yf(o[key]).toFixed(2);p+=(p&&pts[k-1]&&pts[k-1][key]!=null&&k%per?'H'+k+'V'+y:'M'+k+' '+y)});return p};
   var line=function(key,yf){var p='';pts.forEach(function(o,k){if(o[key]==null)return;var y=yf(o[key]).toFixed(2);p+=(p&&pts[k-1]&&pts[k-1][key]!=null&&k%per?'L':'M')+X(k)+' '+y});return p};
   var h='<div class="card sclv"><div class="sclvh"><h3>Labor volume</h3><span class="sclvk"><i class="k1"></i>Scheduled'+(SC.grp!=='all'?' ('+H(grpShort(SC.grp))+')':'')+' <i class="k2"></i>Forecast sales <i class="k3"></i>Actual sales'+'</span></div>';
-  if(!hasQ)h+='<p class="small">No 15-minute forecast yet. '+(lv()>=3?'Sync it from CFA Signal: open Forecasting, tap the <b>Sync to Portal</b> bookmark, then Send.':'Ask the admin to sync the forecast.')+'</p>';
+  if(!hasQ)h+='<p class="small">No 15-minute forecast yet. '+((cs()&&lv()>=3)?'Sync it from CFA Signal: open Forecasting, tap the <b>Sync to Portal</b> bookmark, then Send.':'Ask the admin to sync the forecast.')+'</p>';
   h+='<div class="sclvw"><div class="sclvy l">'+[mc,mc/2,0].map(function(v){return'<span>'+v+'</span>'}).join('')+'</div><div class="sclvp" data-lv="1"><svg viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none" aria-hidden="true">'+
     days.map(function(d,i){return'<line x1="'+i*per+'" x2="'+i*per+'" y1="0" y2="'+Hh+'" class="dv"/>'}).join('')+'<line x1="0" x2="'+W+'" y1="'+Hh/2+'" y2="'+Hh/2+'" class="hz"/>'+
     '<path class="s1" d="'+step('c',Yc)+'"/>'+'<path class="s2" d="'+line('s',Ys)+'"/><path class="s3" d="'+line('a',Ys)+'"/></svg>'+
@@ -276,8 +277,8 @@ function setHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">L
     '<p class="small" style="margin:8px 0 0">'+w.em+' team member'+(w.em===1?' has':'s have')+' an email on file. '+w.nps+' get phone notifications.</p></div>';
   h+='<div class="card"><h3>Minors</h3><p class="small" style="margin:0 0 8px">Mark minors so the schedule warns about hour limits: 14–15 (federal and Alabama limits) and 16–17 in school (no 10p–5a before a school day). Check the rules with HR.</p><div class="scminors">'+
     P().map(function(p){return'<label class="scmr"><button type="button" class="scpn" data-scp="'+H(p.id)+'">'+H(p.n)+'</button><select data-mn="'+H(p.id)+'"><option value="">Adult</option><option value="14"'+(p.mn==='14'?' selected':'')+'>14–15</option><option value="16"'+(p.mn==='16'?' selected':'')+'>16–17 in school</option></select><select data-sdp="'+H(p.id)+'"><option value="foh"'+(p.sd==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(p.sd==='boh'?' selected':'')+'>BOH</option></select></label>'}).join('')+'</div><button class="primary" id="sc_msave">Save minors and sides</button></div>';
-  if(lv()>=3)h+='<div class="card"><h3>Team data from HotSchedules</h3><p class="small">'+(w.hsAt?'Last synced '+H(new Date(w.hsAt).toLocaleString())+'. '+Object.keys(w.wg||{}).length+' pay rates on file.':'Not synced yet.')+' Brings in availability, max hours, pay rates, emails and time off. Pay rates are seen only by the admin and directors. Others see labor cost from the average wage.</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://app.hotschedules.com/" target="_blank" rel="noopener">HotSchedules</a>, signed in.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Team data</b>, then <b>Send to Portal</b>.</li></ol></div>';
-  if(lv()>=3)h+='<div class="card"><h3>Forecast</h3><p class="small">'+(Object.keys(w.fc).length?'This week has a forecast for '+Object.keys(w.fc).length+' days.':'No forecast for this week yet.')+'</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://signal-core.signalui.cfahome.com/forecasting?product-items=breader&type=sales&granularity=week&view=table" target="_blank" rel="noopener">Forecasting in CFA Signal</a>, signed in, and wait for the numbers.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>. It reads this week and the next 2.</li></ol></div>';
+  if((cs()&&lv()>=3))h+='<div class="card"><h3>Team data from HotSchedules</h3><p class="small">'+(w.hsAt?'Last synced '+H(new Date(w.hsAt).toLocaleString())+'. '+Object.keys(w.wg||{}).length+' pay rates on file.':'Not synced yet.')+' Brings in availability, max hours, pay rates, emails and time off. Pay rates are seen only by the admin and directors. Others see labor cost from the average wage.</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://app.hotschedules.com/" target="_blank" rel="noopener">HotSchedules</a>, signed in.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Team data</b>, then <b>Send to Portal</b>.</li></ol></div>';
+  if((cs()&&lv()>=3))h+='<div class="card"><h3>Forecast</h3><p class="small">'+(Object.keys(w.fc).length?'This week has a forecast for '+Object.keys(w.fc).length+' days.':'No forecast for this week yet.')+'</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://signal-core.signalui.cfahome.com/forecasting?product-items=breader&type=sales&granularity=week&view=table" target="_blank" rel="noopener">Forecasting in CFA Signal</a>, signed in, and wait for the numbers.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>. It reads this week and the next 2.</li></ol></div>';
   return h}
 function fcPendHtml(){var d=SC.fcPend,ks=Object.keys(d).sort();return'<div class="card"><h3>Forecast from CFA Signal</h3><p class="small">'+ks.length+' days: '+H(dlong(ks[0]))+' – '+H(dlong(ks[ks.length-1]))+'</p><button class="primary" id="sc_fcgo">Save forecast</button> <button id="sc_fcx">Discard</button></div>'}
 
@@ -437,7 +438,7 @@ function calHtml(){var C=SC.cal||(SC.cal={view:'week',at:SC.ws||mon(today()),dat
   return h+'<p class="small"><span class="sccalp ok">Approved</span> <span class="sccalp pending">Waiting</span> Click a name for the profile.</p></div>'}
 function scUndo(){if(!SC.undo||!SC.undo.length)return;var prev=SC.undo.pop();SC._undoing=true;SC.sh=JSON.parse(prev);SC._snap=prev;SC.dirty=true;SC.ed=null;render();T('Undone.')}
 /* keyboard shortcuts on a computer (Build tab) */
-document.addEventListener('keydown',function(ev){var b=box();if(!b||b.hidden||SC.tab!=='build'||lv()<2||!SC.wk)return;var t=ev.target,typing=t&&(/input|select|textarea/i.test(t.tagName)||t.isContentEditable);
+document.addEventListener('keydown',function(ev){var b=box();if(!b||b.hidden||SC.tab!=='build'||!cs()||!SC.wk)return;var t=ev.target,typing=t&&(/input|select|textarea/i.test(t.tagName)||t.isContentEditable);
   if((ev.ctrlKey||ev.metaKey)&&!ev.shiftKey&&(ev.key==='z'||ev.key==='Z')&&!typing){ev.preventDefault();scUndo();return}
   if((ev.ctrlKey||ev.metaKey)&&(ev.key==='s'||ev.key==='S')){ev.preventDefault();if(SC.dirty)save();return}
   if(typing||ev.ctrlKey||ev.metaKey||ev.altKey||SC.ed||SC.prof||SC.goalEd||SC.tasks)return;
@@ -612,8 +613,8 @@ function pushOn(){if(!('serviceWorker' in navigator)){T('This browser can not sh
 var HS_ORIGIN='https://app.hotschedules.com';
 if(window.opener&&/#sched/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;[SIG_ORIGIN,HS_ORIGIN].forEach(function(o){try{window.opener.postMessage({tt:'ready'},o)}catch(e){}});if(tries>40)clearInterval(iv)},700);
   window.addEventListener('message',function(e){if(!e.data)return;
-    if(e.origin===SIG_ORIGIN&&e.data.tt==='fc'&&e.data.days){clearInterval(iv);SC.fcPend=e.data.days;if(lv()>=2){SC.tab='set'}render();return}
+    if(e.origin===SIG_ORIGIN&&e.data.tt==='fc'&&e.data.days){clearInterval(iv);SC.fcPend=e.data.days;if(cs()){SC.tab='set'}render();return}
     if(e.origin===HS_ORIGIN&&e.data.tt==='hsteam'&&e.data.d){clearInterval(iv);var d=e.data.d;(function go(n){if(!SC.wk&&n<60)return setTimeout(function(){go(n+1)},500);
-      if(lv()<3){T('Only the admin and directors can sync team data.');return}T('Saving HotSchedules team data…');
+      if(!(cs()&&lv()>=3)){T('Only the admin and directors can sync team data.');return}T('Saving HotSchedules team data…');
       lbCall({op:'hs',wk:SC.ws,d:d}).then(function(r){SC.tab='set';takeWk(r)},function(x){T('Team data sync failed: '+x.message)})})(0)}})}
 })();

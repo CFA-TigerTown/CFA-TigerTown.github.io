@@ -3,8 +3,8 @@
 (function(){
 var POS_ORIGIN='https://tmua.cfahome.com';
 var A={pos:null,posRes:null,users:null,log:[],sess:{},q:'',lvl:'',busy:false,err:'',arm:'',edit:'',tool:'',locked:false,fails:0,msg:''};
-var LVN={1:'Team Member',2:'Manager',3:'Director',4:'Admin'};
-var LVD={1:'Setups they are on (view only)',2:'Everything except Secret Shopper',3:'Everything, including Secret Shopper',4:'Everything + this Admin tab'};
+var LVN={1:'Team Member',2:'Manager',3:'Director',4:'Admin',5:'Operator'};
+var LVD={1:'Setups they are on (view only)',2:'Everything except Secret Shopper',3:'Everything, including Secret Shopper',4:'Everything + this Admin tab + scheduling',5:'Same as Admin'};
 function H(s){return esc(s)}
 function call(o){o.tok=L.tok;return authCall(o).then(function(r){if(r&&r.error==='signed_out'){authCheck(r);throw new Error('Signed out.')}if(!r||!r.ok)throw new Error((r&&r.error)==='no_access'?'Only the admin can do this.':(r&&r.error)||'Something went wrong.');
   if(r.users)A.users=r.users;if(r.log)A.log=r.log;return r})}
@@ -29,7 +29,7 @@ function renderPos(box){var r=A.posRes||{},li=function(a){return a&&a.length?'<u
     call({op:'bulkoff',ids:r.gone.map(function(x){return x.id})}).then(function(x){A.posRes.gone=[];done('Access turned off for '+x.n+' people.')},function(e){b.disabled=false;toast(e.message)})}}
 function render(){var box=$('v_ad');if(!box||box.hidden)return;
   if(A.tool==='add')return renderAdd(box);if(A.tool==='import')return renderImport(box);if(A.tool==='log')return renderLog(box);if(A.tool==='pos')return renderPos(box);
-  var U=A.users||[],act=U.filter(function(u){return u.active}),by={1:0,2:0,3:0,4:0};act.forEach(function(u){by[u.lvl]++});
+  var U=A.users||[],act=U.filter(function(u){return u.active}),by={1:0,2:0,3:0,4:0,5:0};act.forEach(function(u){by[u.lvl]++});
   var on=Object.keys(A.sess).length;
   var h='<div class="trhead"><h2 style="margin:0">Admin</h2><p class="small" style="margin:2px 0 0">Who can sign in, and what they can see.</p></div>';
   if(A.err)h+='<div class="card trerr">'+H(A.err)+' <button id="ad_retry">Try again</button></div>';
@@ -44,8 +44,8 @@ function render(){var box=$('v_ad');if(!box||box.hidden)return;
     '<label>BOH iPad clock-in number<input id="ad_kn_boh" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><button id="ad_ks_boh">Save</button></div>'+
     '<p class="small" style="margin:4px 0 0">With a number set, anyone can sign an iPad in at the sign-in screen with it. It opens only that side’s setups.</p>'+
     '<div class="actions" style="margin-top:6px"><button id="ad_kfoh" class="'+(A.arm==='kfoh'?'danger':'')+'">'+(A.arm==='kfoh'?'Tap again: make this the FOH iPad':'Make this device the FOH iPad')+'</button><button id="ad_kboh" class="'+(A.arm==='kboh'?'danger':'')+'">'+(A.arm==='kboh'?'Tap again: make this the BOH iPad':'Make this device the BOH iPad')+'</button></div>'+
-    '<p class="small" style="margin:10px 0 0">Levels: '+[1,2,3,4].map(function(l){return'<b>'+LVN[l]+'</b> ('+by[l]+') = '+LVD[l]}).join(' · ')+'</p></div>';
-  h+='<div class="card"><div class="row"><label class="wide">Search<input id="ad_q" value="'+H(A.q)+'" placeholder="Name"></label><label>Level<select id="ad_lv"><option value="">All</option>'+[4,3,2,1].map(function(l){return'<option value="'+l+'"'+(A.lvl==l?' selected':'')+'>'+LVN[l]+'</option>'}).join('')+'<option value="off"'+(A.lvl==='off'?' selected':'')+'>Access off</option></select></label></div>';
+    '<p class="small" style="margin:10px 0 0">Levels: '+[1,2,3,4,5].map(function(l){return'<b>'+LVN[l]+'</b> ('+by[l]+') = '+LVD[l]}).join(' · ')+'. <b>Scheduling</b> (Build, requests, schedule reports) is for the Admin and Operator, plus anyone with the Scheduling box checked.</p></div>';
+  h+='<div class="card"><div class="row"><label class="wide">Search<input id="ad_q" value="'+H(A.q)+'" placeholder="Name"></label><label>Level<select id="ad_lv"><option value="">All</option>'+[5,4,3,2,1].map(function(l){return'<option value="'+l+'"'+(A.lvl==l?' selected':'')+'>'+LVN[l]+'</option>'}).join('')+'<option value="off"'+(A.lvl==='off'?' selected':'')+'>Access off</option></select></label></div>';
   if(!A.users)h+='<p class="small">'+(A.busy?'Loading…':'')+'</p>';
   else{var q=A.q.toLowerCase(),list=U.filter(function(u){return(!q||(u.name+' '+u.nick).toLowerCase().indexOf(q)>=0)&&(A.lvl===''||(A.lvl==='off'?!u.active:(u.active&&String(u.lvl)===A.lvl)))}).sort(function(a,b){return b.lvl-a.lvl||a.name.localeCompare(b.name)});
     h+='<p class="small" style="margin:8px 0 0">'+list.length+' shown</p><div>'+list.map(row).join('')+'</div>'}
@@ -53,7 +53,7 @@ function render(){var box=$('v_ad');if(!box||box.hidden)return;
 function row(u){var me=L.me&&u.id===L.me.id,ed=A.edit===u.id,s=A.sess[u.id]||0;
   return'<div class="adrow'+(u.active?'':' adoff')+'"><div class="adname"><b>'+H(u.name)+'</b>'+(u.nick?' <span class="small">('+H(u.nick)+')</span>':'')+(me?' <span class="adlvl">you</span>':'')+
     '<small>'+H(u.group||'—')+' · last sign-in '+H(ago(u.last))+(s?' · signed in on '+s+' device'+(s>1?'s':''):'')+(u.active?'':' · <b>access off</b>')+'</small></div>'+
-    '<select data-lvl="'+H(u.id)+'"'+(me?' disabled':'')+'>'+[1,2,3,4].map(function(l){return'<option value="'+l+'"'+(u.lvl===l?' selected':'')+'>'+LVN[l]+'</option>'}).join('')+'</select>'+
+    '<select data-lvl="'+H(u.id)+'"'+(me?' disabled':'')+'>'+[1,2,3,4,5].map(function(l){return'<option value="'+l+'"'+(u.lvl===l?' selected':'')+'>'+LVN[l]+'</option>'}).join('')+'</select>'+(u.ks?'':'<label class="adsch" title="Can build schedules"><input type="checkbox" data-sch="'+H(u.id)+'"'+(u.lvl>=4||u.sch?' checked':'')+(u.lvl>=4?' disabled':'')+'> Scheduling</label>')+
     '<div class="adacts">'+(ed?'<input data-num="'+H(u.id)+'" type="password" inputmode="numeric" maxlength="8" placeholder="New clock-in number" style="width:190px;min-height:34px"><button data-numsave="'+H(u.id)+'" class="primary">Save number</button><button data-numx="1">Cancel</button>':
       '<button data-numed="'+H(u.id)+'">Change clock-in number</button>'+(me?'':'<button data-act="'+H(u.id)+'">'+(u.active?'Turn access off':'Turn access on')+'</button>')+(s&&!me?'<button data-so="'+H(u.id)+'">Sign out</button>':'')+
       (me?'':'<button data-rm="'+H(u.id)+'" class="'+(A.arm==='rm'+u.id?'danger':'')+'">'+(A.arm==='rm'+u.id?'Tap again to remove':'Remove')+'</button>'))+'</div></div>'}
@@ -72,6 +72,7 @@ function wire(box){var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('ad_all',function(){if(A.arm!=='all')return arm('all');A.arm='';call({op:'signout',id:'*'}).then(function(r){A.sess={};done('Signed out everyone else ('+r.n+' sessions). They sign in again with their clock-in number.');load()},function(e){toast(e.message)})});
   var qi=$('ad_q');if(qi)qi.oninput=function(){A.q=this.value;var p=this.selectionStart;render();var n=$('ad_q');n.focus();try{n.setSelectionRange(p,p)}catch(e){}};
   var lv=$('ad_lv');if(lv)lv.onchange=function(){A.lvl=this.value;render()};
+  box.querySelectorAll('[data-sch]').forEach(function(c){c.onchange=function(){var id=c.dataset.sch,u=find(id),on=c.checked;call({op:'user',user:{id:id,sch:on}}).then(function(){done(u.name+(on?' can now build schedules.':' can no longer build schedules.')+' It applies the next time their app opens.')},function(e){toast(e.message);render()})}});
   box.querySelectorAll('[data-lvl]').forEach(function(s){s.onchange=function(){var id=s.dataset.lvl,l=+s.value,u=find(id);call({op:'user',user:{id:id,lvl:l}}).then(function(){done(u.name+' is now '+LVN[l]+'. It applies the next time their app opens.')},function(e){toast(e.message);render()})}});
   box.querySelectorAll('[data-numed]').forEach(function(b){b.onclick=function(){A.edit=b.dataset.numed;render();var i=box.querySelector('[data-num]');if(i)i.focus()}});
   box.querySelectorAll('[data-numx]').forEach(function(b){b.onclick=function(){A.edit='';render()}});
