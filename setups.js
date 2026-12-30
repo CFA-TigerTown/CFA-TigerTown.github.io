@@ -77,6 +77,7 @@ function pool(su){var a=t2m(su.from),b=t2m(su.to);if(b!=null&&a!=null&&b<=a)b+=1
     if(m[k]){m[k].sh.push(x);return}m[k]={k:k,n:x.n,sh:[x]};out.push(m[k])});
   (su.add||[]).forEach(function(x){if(!m[x.k]){m[x.k]={k:x.k,n:x.n,sh:[],added:1};out.push(m[x.k])}});
   return out.sort(function(p,q){return (p.sh[0]?p.sh[0].s:9999)-(q.sh[0]?q.sh[0].s:9999)||p.n.localeCompare(q.n)})}
+function cpSel(k,n){if(S.sel&&S.sel.cp&&S.sel.k===k){S.sel=null;render();return}S.sel={from:'pool',k:k,n:n,cp:1};S.sheet=null;render();toast('Copied '+n.split(' ')[0]+'. Tap Paste on a spot.')}
 function placed(su,k){var n=0;su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k)n++})});return n}
 function total(su,k){return 1+(su.extra||[]).filter(function(x){return x.k===k}).length}
 function needsTime(su,k){return total(su,k)>1||placed(su,k)>1}
@@ -270,10 +271,10 @@ function editCard(su,p,i,sel){var h='',bs=bubSpot(su,p);var r=sel?rating(sel.k,p
       var showT=need||x.from||x.to||S.ot['x'+p.id+'.'+j];
       var hs=halfSide(su,p,x),hr=hs<0?null:ipRanges(su,p)[hs];
       h+='<div class="superson'+(on?' on':'')+(bad?' bad':'')+(hs<0?'':' suhalf'+(hs?' suhalf-r':''))+'" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b>'+(hr?'<small>'+H(hm(hr[0])+'–'+hm(hr[1])+' only')+'</small>':x.from&&x.to?'<small>'+H(rng(x.from,x.to))+'</small>':restTxt(su,p,x)?'<small>'+H(restTxt(su,p,x))+'</small>':'')+(x.bz?'<small class="sualt">↔ buddy swap (auto)</small>':altInfo(su,x.k)?'<small class="sualt">↔ Swaps with '+H(altInfo(su,x.k).bn)+' every '+every(altInfo(su,x.k))+' · '+H(bzRange(su,p,x.k))+'</small>':'')+'</button>'+budBtn(su,x)+hrsBtn(su,p,x,i,j)+
-        (showT||hs>=0?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+(hs>=0?'':'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button>')+'<button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
+        (showT||hs>=0?'':'<button class="sumini" data-xtog="'+i+'.'+j+'" title="Set a time" aria-label="Set a time">'+IC('clock')+'</button>')+(hs>=0?'':''+(S.sel&&S.sel.cp&&S.sel.k===x.k?'<button class="sumini supaste" data-xcopy="'+i+'.'+j+'" title="Cancel paste">Paste</button>':'<button class="sumini" data-xcopy="'+i+'.'+j+'" title="Copy name">⧉</button>')+'')+'<button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off">✕</button></div>'+
         (showT?'<div class="sutime">'+tsel('data-xf="'+i+'.'+j+'" aria-label="From"',x.from,'From')+'<span class="small">to</span>'+tsel('data-xt="'+i+'.'+j+'" aria-label="To"',x.to,'To')+'</div>':'')+'</div>'+
         (!x.bz&&altInfo(su,x.k)&&p.people.some(function(y){return y.bz===bzKey(su,x.k)})?'<button class="subz" data-bzt="'+H(p.id+bzKey(su,x.k))+'">'+(S.ot['bz'+p.id+bzKey(su,x.k)]?'Hide each time':'Show each time ('+p.people.filter(function(y){return y.bz===bzKey(su,x.k)}).length+' more)')+'</button>':'')+(bad?'<p class="small" style="color:var(--bad);margin:2px 0 6px">On this setup more than once: time frame needed.</p>':'')});
-    h+='<!--/P-->';if(sel)h+='<button class="suplace" data-place="'+i+'">Place '+H(sel.n)+' here</button>';
+    h+='<!--/P-->';if(sel)h+='<button class="suplace" data-place="'+i+'">'+(sel.cp?'Paste ':'Place ')+H(sel.n)+' here</button>';
     else h+='<button class="suaddp" type="button" data-pickb="'+i+'">+ '+(p.people.length?'Add someone':'Place someone')+'</button>';}
     h+='</div>'
   return h}
@@ -415,7 +416,7 @@ function ipCard(su,sel,ro){var L=ipLanes(su);if(!L.length)return'';var HS=ipHour
       var pills=l.hrs.map(function(z,hh){var on=mine.some(function(w){return w[0]===z[0]});return ro?(on?'<span class="suhp on">'+H(hShort(z[0]))+'</span>':''):'<button type="button" class="suhp'+(on?' on':'')+'" aria-pressed="'+on+'" data-hp="'+i+'.'+j+'.'+hh+'" title="'+(on?'Works ':'Off ')+H(hm(z[0])+'–'+hm(z[1]))+'. Tap to change.">'+H(hShort(z[0]))+'</button>'}).join('');
       h+=ro?'<button class="suvp suipv" data-per="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+'</b></span><span class="suhps">'+pills+'</span></button>':
         '<div class="superson suipp" data-drag="'+i+'.'+j+'"><div class="suprow"><button class="suname" data-per="'+H(x.k)+'"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b></button><span class="suhps">'+pills+'</span>'+budBtn(su,x)+'<button class="sumini" data-xdel="'+i+'.'+j+'" title="Take off" aria-label="Take '+H(x.n)+' off IPOS">✕</button></div></div>'})});
-    if(!ro){if(sel)h+=(free.length?'<button class="suplace" data-place="'+tgt+'">Place '+H(sel.n)+' here</button>':'<p class="small">This group is full (4).</p>');
+    if(!ro){if(sel)h+=(free.length?'<button class="suplace" data-place="'+tgt+'">'+(sel.cp?'Paste ':'Place ')+H(sel.n)+' here</button>':'<p class="small">This group is full (4).</p>');
       else h+=free.length?'<button class="suaddp" type="button" data-pickb="'+tgt+'">+ Add to '+H(l.hrs.map(function(z){return hShort(z[0])}).join(' & '))+'</button>':''}
     if(ro&&!cnt)h+='<p class="small" style="margin:4px 0 0">Open</p>';
     h+='</div>'});
@@ -440,7 +441,7 @@ function ipGrid(su,sel,ro){var L=ipLanes(su);if(!L.length)return'';var HS=ipHour
       return ro?'<span role="cell" class="suipq'+(on?' on':'')+'" aria-label="'+H(hShort(x.a))+(on?' on IPOS':' off')+'"></span>':'<button type="button" role="cell" class="suipq'+(on?' on':'')+'" data-ipq="'+H(pe.k)+'|'+x.a+'" aria-pressed="'+on+'" aria-label="'+H(pe.n)+' '+H(hm(x.a)+'–'+hm(x.b))+(on?', on IPOS. Tap to take off.':', off. Tap to put on IPOS.')+'"></button>'}).join('')+'</div>'});
   if(!P.length)h+='<p class="small suipe">No one on IPOS yet.</p>';
   h+='<div class="suipr suipft" role="row"><span role="rowheader">On IPOS</span>'+HS.map(function(x){var ok=x.n>=x.need;return'<span role="cell" class="suipt'+(ok?' ok':' lo')+'" title="'+H(hm(x.a)+'–'+hm(x.b))+': '+x.n+' of '+x.need+' expected">'+x.n+'<i>/'+x.need+'</i></span>'}).join('')+'</div></div>';
-  if(!ro)h+=sel?'<button class="suplace" data-place="'+tgt+'">Place '+H(sel.n)+' on IPOS</button>':'<button class="suaddp" type="button" data-pickb="'+tgt+'">+ Add to IPOS</button>';
+  if(!ro)h+=sel?'<button class="suplace" data-place="'+tgt+'">'+(sel.cp?'Paste ':'Place ')+H(sel.n)+' on IPOS</button>':'<button class="suaddp" type="button" data-pickb="'+tgt+'">+ Add to IPOS</button>';
   return h+'</div>'}
 /* free time: inside this setup and the person's shift, but not on any position (e.g. off IPOS for an hour).
    Only when every placement of the person has a set time (IPOS hours, a timed spot). Ranges of 15 min or more. */
@@ -497,7 +498,7 @@ function grpEdit(su,g,sel){var I=grpInfo(su,g),p=I.P[0],i0=g[0],isFC=p.name===FC
   return'<div class="card sucard sugrp'+(I.filled?'':' sunone')+(I.reqOpen?' sureqopen':'')+(sel?'':' sutap')+'" data-pick="'+I.tgt+'"><div class="suhead"><b>'+H(p.name)+(I.anyReq?' <span class="sureq">Required</span>':'')+' <span class="sucnt'+(I.empty.length?' lo':'')+'" title="'+I.filled+' of '+g.length+' spots filled">'+I.filled+'/'+g.length+'</span></b>'+(sel?rPill(sel.k,p.name):'')+
     '<span class="sutools"><button class="sumini" data-poscopy="'+i0+'" title="Add a spot" aria-label="Add a '+H(p.name)+' spot"'+(isFC&&fcCount(su)>=FCMAX?' disabled':'')+'>＋</button><button class="sumini" data-posdel="'+I.del+'" title="Remove a spot" aria-label="Remove a '+H(p.name)+' spot"'+(isFC&&fcCount(su)<=1?' disabled':'')+'>−</button></span></div>'+
     (p.from&&p.to?'<div class="small" style="margin:-4px 0 6px">'+H(rng(p.from,p.to))+'</div>':'')+'<!--P-->'+rows+'<!--/P-->'+
-    (sel?'<button class="suplace" data-place="'+I.tgt+'">Place '+H(sel.n)+' here</button>':'<button class="suaddp" type="button" data-pickb="'+I.tgt+'">+ '+(I.filled?'Add someone':'Place someone')+(I.empty.length?' <span class="small">('+I.empty.length+' open)</span>':'')+'</button>')+'</div>'}
+    (sel?'<button class="suplace" data-place="'+I.tgt+'">'+(sel.cp?'Paste ':'Place ')+H(sel.n)+' here</button>':'<button class="suaddp" type="button" data-pickb="'+I.tgt+'">+ '+(I.filled?'Add someone':'Place someone')+(I.empty.length?' <span class="small">('+I.empty.length+' open)</span>':'')+'</button>')+'</div>'}
 function grpKey(su,x){if(!x||!x.from)return-1;var m=t2m(x.from),a=t2m(su.from);if(a!=null&&m<a)m+=1440;return m}
 function grpView(su,g){var I=grpInfo(su,g),p=I.P[0],rows='',ch=[];g.forEach(function(i){su.pos[i].people.forEach(function(x){if(x.bz)return;var one={people:[x],name:su.pos[i].name,from:su.pos[i].from,to:su.pos[i].to,req:su.pos[i].req,opt:su.pos[i].opt},c=viewCard(su,one),a=c.indexOf('</div>');ch.push({h:c.slice(a+6,c.length-6),t:grpKey(su,x),n:ch.length})})});
   ch.sort(function(u,v){return u.t-v.t||u.n-v.n});rows=ch.map(function(o){return o.h}).join('');
@@ -719,6 +720,15 @@ function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup ti
 function budOf(su,k){var e=su.brk&&su.brk[k];if(e&&e.bud)return e.bud;var o=null;Object.keys(su.brk||{}).forEach(function(j){if(su.brk[j]&&su.brk[j].bud===k)o=j});return o}
 function spots(su,k){var o=[];su.pos.forEach(function(p){p.people.forEach(function(x){if(x.k===k&&!x.bz)o.push({p:p,x:x})})});return o}
 /* buddy swap fills the real spots: A on IPOS 10–11 and B on FC runner 10–11 adds B IPOS 11–12, A FC runner 11–12, A IPOS 12–1 ... (edit mode, redone on each change) */
+/* buddy swap with IPOS runs by itself (Dec 30 2026): as soon as both buddies are placed (in any order), the buddy covers IPOS for the
+   IPOS person's off hours and the IPOS person takes the buddy's position then. Done once per pair (su.ipSw), so a manual change stays. */
+function autoIpSwap(su){su.ipSw=su.ipSw||{};if(!ipRot(su).length)return[];var pairs=[],seen={},msg=[];
+  su.pos.forEach(function(p){p.people.forEach(function(x){if(x.bz)return;var b=budOf(su,x.k);if(!b||b===x.k)return;var key=[x.k,b].sort().join('|');if(seen[key])return;seen[key]=1;pairs.push([x.k,b,key])})});
+  Object.keys(su.ipSw).forEach(function(key){if(!seen[key])delete su.ipSw[key]});
+  pairs.forEach(function(r){if(su.ipSw[r[2]]||!spots(su,r[0]).length||!spots(su,r[1]).length)return;
+    var P=ipPeople(su,ipLanes(su)),on=function(k){return P.some(function(x){return x.k===k})};if(on(r[0])&&on(r[1])){su.ipSw[r[2]]=1;return}
+    var m=ipBuddySwap(su,r[0],r[1]);if(m){su.ipSw[r[2]]=1;msg.push(m)}});
+  return msg}
 function syncBuddies(su){su.bzSig=su.bzSig||{};var live={},seen={},drop=function(key){su.pos.forEach(function(p){p.people=p.people.filter(function(x){return x.bz!==key})})};
   su.pos.forEach(function(p0){p0.people.forEach(function(x0){if(x0.bz)return;var k=x0.k,b=budOf(su,k);if(!b||b===k)return;var key=[k,b].sort().join('|');if(seen[key])return;seen[key]=1;
     var a=spots(su,k),bb=spots(su,b);if(a.length!==1||bb.length!==1||a[0].p.name===bb[0].p.name)return;
@@ -848,7 +858,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
     var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;diningSlot(S.cur);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
 /* ---- editor ---- */
-function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;if(timeSort(su))S.dirty=true;var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
+function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;if(timeSort(su))S.dirty=true;var am=autoIpSwap(su);if(am.length){S.dirty=true;setTimeout(function(){toast(am.join(' '))},0)}var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   dkey(su);
   h+='<div class="card"><div class="su3"><label>Day<input type="date" id="se_date" value="'+H(su.date)+'"></label><label>From'+tsel('id="se_from"',su.from)+'</label><label>To'+tsel('id="se_to"',su.to)+'</label></div></div>';
@@ -944,7 +954,7 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
   else if(sh.t==='ppl'){h+='<div class="sushh"><h3>Available people</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
     '<label class="small suall surow2"><input type="checkbox" id="se_all"'+(S.showAll?' checked':'')+'> Show everyone '+(su.side==='foh'?'FOH':'BOH')+' today</label><p class="small" style="margin:4px 0 8px">Tap a name, then <b>Place here</b> on a position. ⧉ = place twice. ⓘ = breaks and details.</p><div class="sulist">';
     var any=false;P.forEach(function(p){var left=total(su,p.k)-placed(su,p.k);if(left<=0)return;any=true;
-      h+='<div class="surowp"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+(left>1?' ×'+left:'')+' '+bPill(su,p.k)+'</b><small>'+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button><button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button>'+((su.extra||[]).some(function(x){return x.k===p.k})?'<button class="sumini" data-puncopy="'+H(p.k)+'" title="Remove a copy" aria-label="Remove a copy">−</button>':'')+'</div>'});
+      h+='<div class="surowp"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+(left>1?' ×'+left:'')+' '+bPill(su,p.k)+'</b><small>'+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button>'+(S.sel&&S.sel.cp&&S.sel.k===p.k?'<button class="sumini supaste" data-pcopy="'+H(p.k)+'" title="Cancel paste" aria-label="Cancel paste of '+H(p.n)+'">Paste</button>':'<button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button>')+''+((su.extra||[]).some(function(x){return x.k===p.k})?'<button class="sumini" data-puncopy="'+H(p.k)+'" title="Remove a copy" aria-label="Remove a copy">−</button>':'')+'</div>'});
     if(!any)h+='<p class="small" style="margin:0">'+(shifts(su.date).length?'Everyone is placed.':'No schedule for this day. Sync from HotSchedules, or add people below.')+'</p>';
     h+='</div><div class="row" style="margin-top:12px"><label class="wide">Add someone not on the schedule<input id="se_addn" list="se_ppl_dl" placeholder="Name"></label><button id="se_add">Add</button></div><datalist id="se_ppl_dl">'+(S.db?S.db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join(''):'')+'</datalist>'}
   else if(sh.t==='pos'){var pi=-1;su.pos.forEach(function(p,i){if(p.id===sh.id)pi=i});var P0=su.pos[pi];if(!P0){S.sheet=null;return''}
@@ -1063,10 +1073,11 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   var sa=$('se_all');if(sa)sa.onchange=function(){S.showAll=this.checked;render()};
   q('[data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});
   q('[data-pk]').forEach(function(b){b.onclick=function(){var k=b.dataset.pk;if(S.sel&&S.sel.from==='pool'&&S.sel.k===k)S.sel=null;else{var p=pool(su).filter(function(x){return x.k===k})[0];S.sel={from:'pool',k:k,n:p?p.n:k};S.sheet=null}render()}});
-  q('[data-pcopy]').forEach(function(b){b.onclick=function(){var k=b.dataset.pcopy,p=pool(su).filter(function(x){return x.k===k})[0];su.extra.push({k:k,n:p?p.n:k});chg();render();toast('Copy made. Each spot will need a time frame.')}});
+  q('[data-pcopy]').forEach(function(b){b.onclick=function(){var k=b.dataset.pcopy,p=pool(su).filter(function(x){return x.k===k})[0];cpSel(k,p?p.n:k)}});
   q('[data-puncopy]').forEach(function(b){b.onclick=function(){var k=b.dataset.puncopy,ix=-1;su.extra.forEach(function(x,i){if(x.k===k)ix=i});if(ix>=0)su.extra.splice(ix,1);if(S.sel&&S.sel.k===k&&total(su,k)-placed(su,k)<=0)S.sel=null;chg();render()}});
   q('[data-sel]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.sel),x=su.pos[a[0]].people[a[1]];if(S.sel&&S.sel.from==='pos'&&S.sel.pi===a[0]&&S.sel.ii===a[1])S.sel=null;else S.sel={from:'pos',pi:a[0],ii:a[1],k:x.k,n:x.n};render()}});
   q('[data-place]').forEach(function(b){b.onclick=function(){var i=+b.dataset.place,s=S.sel;if(!s)return;
+    if(s.cp){su.extra.push({k:s.k,n:s.n});su.pos[i].people.push(newEnt(su,su.pos[i],s.k,s.n));S.sel=null;chg();render();toast('Pasted '+s.n.split(' ')[0]+' in '+su.pos[i].name+'. Set a time frame for each spot.');return}
     if(s.from==='pool'){su.pos[i].people.push(newEnt(su,su.pos[i],s.k,s.n));var left=total(su,s.k)-placed(su,s.k);S.sel=null}
     else{var x=su.pos[s.pi].people.splice(s.ii,1)[0];su.pos[i].people.push(x);S.sel=null}
     chg();render()}});
@@ -1096,7 +1107,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   q('[data-pedit]').forEach(function(b){b.onclick=function(){S.sheet={t:'pos',id:su.pos[+b.dataset.pedit].id};render()}});
   q('[data-ptog]').forEach(function(b){b.onclick=function(){var p=su.pos[+b.dataset.ptog];S.ot['p'+p.id]=!S.ot['p'+p.id];render()}});
   q('[data-xtog]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xtog);S.ot['x'+su.pos[a[0]].id+'.'+a[1]]=1;render()}});
-  q('[data-xcopy]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xcopy),x=su.pos[a[0]].people[a[1]];su.extra.push({k:x.k,n:x.n});chg();render();toast('Copy of '+x.n+' is in the list. Place it, then set both time frames.')}});
+  q('[data-xcopy]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xcopy),x=su.pos[a[0]].people[a[1]];cpSel(x.k,x.n)}});
   q('[data-xdel]').forEach(function(b){b.onclick=function(){var a=ij(b.dataset.xdel);su.pos[a[0]].people.splice(a[1],1);S.sel=null;chg();render()}});
   q('[data-xf]').forEach(function(b){b.onchange=function(){var a=ij(b.dataset.xf);su.pos[a[0]].people[a[1]].from=b.value;chg();render()}});
   q('[data-xt]').forEach(function(b){b.onchange=function(){var a=ij(b.dataset.xt);su.pos[a[0]].people[a[1]].to=b.value;chg();render()}});

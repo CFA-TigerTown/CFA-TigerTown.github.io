@@ -154,19 +154,51 @@ function cemParse(text){var L=String(text).replace(/\t/g,'\n').split('\n').map(f
     var cmp=[],j=i+1;while(j+1<L.length&&cmp.length<6){var v=pct(L[j+1]);if(v==null||pct(L[j])!=null)break;cmp.push({label:L[j],v:v});j+=2}
     var key=name+'|'+range;if(seen[key])continue;seen[key]=1;tiles.push({name:name,range:range,cur:big,cmp:cmp})}
   return tiles}
-function cemSync(){show('Reading the CEM dashboard…<br><small>Keep this tab open.</small>');
+/* ---- SMG Comment Explorer (Dec 30 2026): guest comments with date, time, survey, OSAT, tags and "Celebration" call-outs ---- */
+function cmtParse(text){var L=String(text).split('\n').map(function(x){return x.replace(/\s+/g,' ').trim()}).filter(String),out=[],cur=null,mode='',day='';
+  var now=new Date(),ymd=function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)},MO={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  var dayOf=function(x){if(x==='Today')return ymd(now);if(x==='Yesterday'){var y=new Date(now);y.setDate(y.getDate()-1);return ymd(y)}
+    var m=x.match(/^(?:[A-Z][a-z]+day, )?([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?$/);if(!m||MO[m[1]]==null)return null;var yr=m[3]?+m[3]:now.getFullYear(),d=new Date(yr,MO[m[1]],+m[2]);if(!m[3]&&d>now)d.setFullYear(yr-1);return ymd(d)};
+  var sum='',si=L.indexOf('What customers are saying');if(si>=0&&L[si+1])sum=L[si+1];
+  var st=L.indexOf('Sort');for(var i=st>=0?st+1:0;i<L.length;i++){var x=L[i],dd=dayOf(x);
+    if(dd){day=dd;continue}
+    if(/^\d{5} - /.test(x)){cur={d:day,tm:'',sv:'',os:null,cat:false,txt:'',tags:[],cel:'',ctags:[]};out.push(cur);mode='tm';continue}
+    if(!cur)continue;
+    if(mode==='tm'&&/^\d{1,2}:\d{2} [AP]M$/.test(x)){cur.tm=x;mode='';continue}
+    if(/CEM$/.test(x)&&!cur.sv){cur.sv=x;cur.cat=/Catering/.test(x);continue}
+    var om=x.match(/^(Catering )?OSAT = (\d+)$/);if(om){cur.os=+om[2];if(om[1])cur.cat=true;mode='txt';continue}
+    if(x==='Celebration'){mode='cel';continue}
+    if(mode==='txt'){cur.txt=x;mode='tag';continue}
+    if(mode==='cel'){cur.cel=x;mode='ctag';continue}
+    if(/^\+\d+$/.test(x))continue;
+    if(mode==='ctag')cur.ctags.push(x);else if(mode==='tag')cur.tags.push(x)}
+  return{cmts:out.filter(function(c){return c.d&&(c.txt||c.cel)}),sum:sum}}
+function cmtScroll(doc,done){var n=0,last=-1,same=0;var sc=function(){return[doc.scrollingElement].concat([].slice.call(doc.querySelectorAll('*')).filter(function(e){return e.scrollHeight>e.clientHeight+100&&/auto|scroll/.test(getComputedStyle(e).overflowY)}))};
+  (function step(){var c=(doc.body.innerText.match(/\n\d{5} - /g)||[]).length;if(c===last)same++;else{same=0;last=c}
+    if(same>=6||++n>80)return done();sc().forEach(function(e){try{e.scrollTop=e.scrollHeight}catch(x){}});if(n%5===0)show('Reading guest comments… '+c+' so far');setTimeout(step,400)})()}
+function cmtLoad(cb){if(/\/i\/comments/.test(location.pathname)){cmtScroll(document,function(){cb(cmtParse(document.body.innerText))});return}
+  var f=document.createElement('iframe');f.src='/i/comments';f.style.cssText='position:fixed;left:-3000px;top:0;width:1200px;height:900px;border:0';document.body.appendChild(f);
+  var t0=Date.now(),fin=false,end=function(r){if(fin)return;fin=true;try{f.remove()}catch(x){}cb(r)};
+  (function wait(){var d=null;try{d=f.contentDocument}catch(x){}
+    if(d&&d.body&&/\n\d{5} - /.test(d.body.innerText))return cmtScroll(d,function(){end(cmtParse(d.body.innerText))});
+    if(Date.now()-t0>45000)return end({cmts:[],sum:'',err:1});setTimeout(wait,700)})()}
+function cemSync(){if(/\/i\/comments/.test(location.pathname)){show('Reading guest comments…<br><small>Keep this tab open.</small>');return cmtLoad(function(C){if(!C.cmts.length){show('No comments found. Wait for Comment Explorer to load, then tap the bookmark again.');return}cemSend([],C)})}
+  show('Reading the CEM dashboard…<br><small>Keep this tab open.</small>');
   var sc=[document.scrollingElement].concat([].slice.call(document.querySelectorAll('*')).filter(function(e){return e.scrollHeight>e.clientHeight+100&&/auto|scroll/.test(getComputedStyle(e).overflowY)}));
   var n=0;(function step(){sc.forEach(function(e){try{e.scrollTop=e.scrollTop+Math.max(300,e.clientHeight*0.8)}catch(x){}});if(++n<12)return setTimeout(step,250);
     setTimeout(function(){sc.forEach(function(e){try{e.scrollTop=0}catch(x){}});var tiles=cemParse(document.body.innerText);
       if(!tiles.length){show('No score tiles found. Open the CEM dashboard in SMG 360, wait for it to load, then tap the bookmark again.');return}
-      show('<b>'+tiles.length+' CEM scores</b>'+(tiles[0].range?' for '+tiles[0].range:'')+'.<div style="font-size:13px;margin-top:6px;max-height:35vh;overflow:auto">'+tiles.map(function(t){return t.name+': <b>'+t.cur+'%</b>'}).join('<br>')+'</div>'+btn('tthsgo','Send to Portal'));
+      show('Read '+tiles.length+' CEM scores. Now reading guest comments…<br><small>Keep this tab open.</small>');cmtLoad(function(C){cemSend(tiles,C)})},800)})()}
+function cemSend(tiles,C){C=C||{cmts:[],sum:''};
+      
+      show((tiles.length?'<b>'+tiles.length+' CEM scores</b>'+(tiles[0].range?' for '+tiles[0].range:'')+' and ':'')+'<b>'+C.cmts.length+' guest comments</b>'+(C.err?' (comments did not load)':'')+'.<div style="font-size:13px;margin-top:6px;max-height:35vh;overflow:auto">'+tiles.map(function(t){return t.name+': <b>'+t.cur+'%</b>'}).join('<br>')+'</div>'+btn('tthsgo','Send to Portal'));
       document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#manager','_blank');
         if(!w){show('Pop-up blocked. Allow pop-ups for SMG, then tap the bookmark again.');return}
-        var data={tt:'cem',tiles:tiles,url:location.href.split('?')[0]},sent=false;
+        var data={tt:'cem',tiles:tiles,cmts:C.cmts,sum:C.sum,url:location.href.split('?')[0]},sent=false;
         var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
-          show('Sent '+tiles.length+' CEM scores to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+          show('Sent '+(tiles.length?tiles.length+' CEM scores and ':'')+C.cmts.length+' comments to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
         window.addEventListener('message',lis);show('Opening the portal…');
-        setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}},800)})()}
+        setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}}
 
 /* ---- CFA Signal sales forecast (Dec 29 2026). Reads the Week table (Forecasted, Edited, Actual) for this week and the next 2. ---- */
 function sigSync(){

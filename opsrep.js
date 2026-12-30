@@ -59,13 +59,35 @@ function renderCem(){var box=$('cemrep');if(!box)return;var lv=window.LV?LV():0,
     else h+='<p class="small" style="margin:0">'+H(s.range)+'</p>';
     h+='<div class="cemgrid">'+s.tiles.map(function(t){return'<div class="cemt"><b>'+H(t.name)+'</b><div class="v">'+t.cur+'%</div>'+t.cmp.filter(function(c){return!/current/i.test(c.label)}).map(function(c){return'<small class="'+(c.v>0?'up':c.v<0?'dn':'')+'">'+(c.v>0?'+':'')+c.v+'% '+H(c.label.replace(/^vs\.?\s*/i,'vs '))+'</small>'}).join('')+'</div>'}).join('')+'</div>'+
       '<p class="small" style="margin:0">Synced '+H(new Date(s.at).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))+(s.by?' by '+H(s.by):'')+'.</p>'}
-  if(lv>=3)h+='<details class="opssync"><summary>Sync CEM scores</summary><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open the <a href="https://360.smg.com/#/dashboard/6824d2b950406414b0ea3e3f?languageiso=en-US&view=dashboard&id=6824d2b950406414b0ea3e3f" target="_blank" rel="noopener">CEM dashboard in SMG 360</a>, signed in, and wait for the scores to load.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>.</li></ol></details>';
-  box.innerHTML=h;var sel=$('cem_sel');if(sel)sel.onchange=function(){O.ci=+this.value;renderCem()}}
-function doCem(){var t=O.cpend;O.cpend=null;if(!(window.LV&&LV()>=3)){O.cerr='Only the admin and directors can sync.';renderCem();return}
-  O.cmsg='';O.cerr='';var box=$('cemrep');if(box)box.innerHTML='<p class="small">Saving '+t.length+' CEM scores…</p>';
-  call({op:'cemsync',tiles:t}).then(function(r){O.ci=0;O.cmsg='Synced '+r.n+' CEM scores.';render()},function(e){O.cerr='Sync failed: '+e.message;renderCem()})}
+  h+=cmtHtml();
+  if(lv>=3)h+='<details class="opssync"><summary>Sync CEM scores</summary><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open the <a href="https://360.smg.com/#/dashboard/6824d2b950406414b0ea3e3f?languageiso=en-US&view=dashboard&id=6824d2b950406414b0ea3e3f" target="_blank" rel="noopener">CEM dashboard in SMG 360</a>, signed in, and wait for the scores to load.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>. It also reads Comment Explorer, so guest comments come with the scores. (On the Comment Explorer page, the bookmark sends only comments.)</li></ol></details>';
+  box.innerHTML=h;var sel=$('cem_sel');if(sel)sel.onchange=function(){O.ci=+this.value;renderCem()};
+  box.querySelectorAll('[data-cmf]').forEach(function(b){b.onclick=function(){O.cmf=b.dataset.cmf;O.cmn=25;renderCem()}});
+  var cq=$('cm_q');if(cq)cq.oninput=function(){O.cmq=cq.value;O.cmn=25;var p=cq.selectionStart;renderCem();var n=$('cm_q');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(e){}}};
+  var cmore=$('cm_more');if(cmore)cmore.onclick=function(){O.cmn=(O.cmn||25)+25;renderCem()}}
+/* ---- guest comments from SMG Comment Explorer (Dec 30 2026) ---- */
+function cmtHtml(){var A=(O.data&&O.data.cmts)||[];if(!A.length)return O.data?'<div class="cmbox"><h3>Guest comments</h3><p class="small">No comments synced yet.</p></div>':'';
+  var f=O.cmf||'all',q=(O.cmq||'').toLowerCase(),low=function(c){return c.os!=null&&c.os<=3},hasT=function(c,re){return(c.tags||[]).concat(c.ctags||[]).some(function(t){return re.test(t)})};
+  var L=A.filter(function(c){if(f==='low'&&!low(c))return false;if(f==='cel'&&!c.cel)return false;if(f==='miss'&&!hasT(c,/^(Missing|Accuracy)/))return false;if(f==='cat'&&!c.cat)return false;
+    if(q){var all=[c.txt,c.cel].concat(c.tags||[],c.ctags||[]).join(' ').toLowerCase();if(all.indexOf(q)<0)return false}return true});
+  var os=A.filter(function(c){return c.os!=null}),avg=os.length?Math.round(os.reduce(function(a,c){return a+c.os},0)/os.length*10)/10:null;
+  var h='<div class="cmbox"><h3>Guest comments</h3>';
+  if(O.data.csum&&O.data.csum.txt)h+='<div class="cmsum"><b>What guests are saying</b><p>'+H(O.data.csum.txt)+'</p><small>SMG summary · '+H(new Date(O.data.csum.at).toLocaleDateString())+'</small></div>';
+  h+='<div class="cmstat"><span><b>'+A.length+'</b> comments</span>'+(avg!=null?'<span><b>'+avg+'</b> avg OSAT</span>':'')+'<span><b>'+A.filter(low).length+'</b> scored 3 or less</span><span><b>'+A.filter(function(c){return c.cel}).length+'</b> shout-outs</span></div>';
+  h+='<div class="cmf">'+[['all','All'],['low','3 or less'],['miss','Missing or wrong'],['cel','Shout-outs'],['cat','Catering']].map(function(x){return'<button class="'+(f===x[0]?'on':'')+'" data-cmf="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  h+='<input id="cm_q" class="cmq" type="search" placeholder="Search comments, names, items" value="'+H(O.cmq||'')+'" autocomplete="off">';
+  var n=O.cmn||25,day='';h+=L.slice(0,n).map(function(c){var d=c.d!==day?(day=c.d,'<h4 class="cmday">'+H(new Date(c.d+'T12:00:00').toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'}))+'</h4>'):'';
+    var tg=function(a){return(a||[]).length?'<div class="cmtags">'+a.map(function(t){return'<span>'+H(t)+'</span>'}).join('')+'</div>':''};
+    return d+'<div class="cmc'+(low(c)?' low':'')+'"><div class="cmh"><span class="cmos s'+(c.os==null?'n':c.os)+'">'+(c.os==null?'–':c.os)+'</span><small>'+H(c.tm)+' · '+H(c.cat?'Catering':(c.sv||'').replace(/ • .*$/,''))+'</small></div>'+
+      (c.txt?'<p>'+H(c.txt)+'</p>'+tg(c.tags):'')+(c.cel?'<div class="cmcel"><b>Shout-out</b><p>'+H(c.cel)+'</p>'+tg(c.ctags)+'</div>':'')+'</div>'}).join('');
+  if(!L.length)h+='<p class="small">No comments match.</p>';
+  if(L.length>n)h+='<button id="cm_more">Show more ('+(L.length-n)+')</button>';
+  return h+'</div>'}
+function doCem(){var t=O.cpend,cm=O.cpc||[],sm=O.cps||'';O.cpend=null;O.cpc=null;O.cps='';if(!(window.LV&&LV()>=3)){O.cerr='Only the admin and directors can sync.';renderCem();return}
+  O.cmsg='';O.cerr='';var box=$('cemrep');if(box)box.innerHTML='<p class="small">Saving '+(t.length?t.length+' CEM scores and ':'')+cm.length+' comments…</p>';
+  call({op:'cemsync',tiles:t,cmts:cm,sum:sm}).then(function(r){O.ci=0;if(r.ops)O.data=r.ops;O.cmsg='Synced '+(r.n?r.n+' CEM scores':'')+(r.n&&r.nc?' and ':'')+(r.nc?r.nc+' comments ('+(r.nNew||0)+' new)':'')+'.';render()},function(e){O.cerr='Sync failed: '+e.message;renderCem()})}
 if(window.opener&&/#manager/.test(location.hash)){var ctries=0,civ=setInterval(function(){ctries++;try{window.opener.postMessage({tt:'ready'},SMG_ORIGIN)}catch(e){}if(ctries>40)clearInterval(civ)},700);
-  window.addEventListener('message',function(e){if(e.origin!==SMG_ORIGIN||!e.data||e.data.tt!=='cem'||!Array.isArray(e.data.tiles))return;clearInterval(civ);O.cpend=e.data.tiles;
+  window.addEventListener('message',function(e){if(e.origin!==SMG_ORIGIN||!e.data||e.data.tt!=='cem'||!Array.isArray(e.data.tiles))return;clearInterval(civ);O.cpend=e.data.tiles;O.cpc=Array.isArray(e.data.cmts)?e.data.cmts:[];O.cps=String(e.data.sum||'');
     try{setRep('cem')}catch(x){}if(typeof view!=='undefined'&&view==='manager')cemShow()})}
 /* hand-off from the bookmark */
 if(window.opener&&/#manager/.test(location.hash)){var tries=0,iv=setInterval(function(){tries++;try{window.opener.postMessage({tt:'ready'},OPS_ORIGIN)}catch(e){}if(tries>40)clearInterval(iv)},700);
