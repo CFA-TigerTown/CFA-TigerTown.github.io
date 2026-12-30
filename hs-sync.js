@@ -77,7 +77,7 @@ function teamSync(){
     (function(){var s0=new Date(t0);s0.setDate(s0.getDate()-28);var s1=new Date(t0);s1.setDate(s1.getDate()+14);return get('/hs/spring/scheduling/shift/?start='+encodeURIComponent(Y(s0)+'T00:00')+'&end='+encodeURIComponent(Y(s1)+'T00:00')).catch(function(){return[]})})()]).then(function(r){
     var SN={},JG={},JN={};((r[6]&&r[6].schedules)||[]).forEach(function(x){if(!x.disabled)SN[x.id]=x.name});
     (r[1]||[]).forEach(function(x){JN[x.id]=x.jobName||'';var g=SN[x.defaultScheduleId];if(!x.disabled&&g&&!/^xx/i.test(g)&&x.jobName)JG[x.jobName]=g});
-    var GC={},JC={};(r[7]||[]).forEach(function(x){if(x.scheduled===false)return;var jn=JN[x.jobId],g=JG[jn];if(!g)return;var c=GC[x.ownerId]=GC[x.ownerId]||{};c[g]=(c[g]||0)+(+x.duration||0);var cj=JC[x.ownerId]=JC[x.ownerId]||{};cj[jn]=(cj[jn]||0)+(+x.duration||0)});
+    var GC={},JC={},SD={};(r[7]||[]).forEach(function(x){if(x.scheduled===false)return;var jn=JN[x.jobId],g=JG[jn];if(!g)return;var c=GC[x.ownerId]=GC[x.ownerId]||{};c[g]=(c[g]||0)+(+x.duration||0);var cj=JC[x.ownerId]=JC[x.ownerId]||{};cj[jn]=(cj[jn]||0)+(+x.duration||0);var sk=g==='Back of House'||/\bBOH\b/i.test(jn)?'b':g==='Front of House'||/\bFOH\b/i.test(jn)?'f':'';if(sk){var so=SD[x.ownerId]=SD[x.ownerId]||{f:0,b:0};so[sk]+=+x.duration||0}});
     var top=function(o){var b=null;Object.keys(o||{}).forEach(function(k){if(!b||o[k]>o[b])b=k});return b};
     var J={},EJ={},AV={},people=[],to=[],nRate=0,nAv=0;(r[1]||[]).forEach(function(x){J[x.id]=x.jobName||''});
     (r[2]||[]).forEach(function(x){(EJ[x.employeeId]=EJ[x.employeeId]||[]).push(x)});
@@ -92,7 +92,9 @@ function teamSync(){
       var jn=J[e.primaryJobId]||(pj?J[pj.jobId]:'')||'',sd=/\bBOH\b|back of house/i.test(jn)?'boh':/\bFOH\b|front of house/i.test(jn)?'foh':'';
       var c=AV[e.id],av=c?avOf(c):null;if(av)nAv++;
       var mj=(EJ[e.id]||[]).map(function(x){return JN[x.jobId]}).filter(function(n){return n&&JG[n]}),grp=top(GC[e.id])||(mj.length?JG[mj[0]]:''),tj=top(JC[e.id])||mj.filter(function(n){return JG[n]===grp})[0]||'';
-      var sd2=grp==='Back of House'||/\bBOH\b|back of house/i.test(tj)?'boh':grp?'foh':sd;
+      /* FOH or BOH: hours worked on each side in the last 4 weeks (Leadership shifts count by their job name, like "BOH - Shift Leader"), else the jobs they hold */
+      var so=SD[e.id],jf=mj.filter(function(n){return JG[n]==='Front of House'||/\bFOH\b/i.test(n)}).length,jbk=mj.filter(function(n){return JG[n]==='Back of House'||/\bBOH\b/i.test(n)}).length;
+      var sd2=so&&(so.f||so.b)?(so.b>so.f?'boh':'foh'):jbk||jf?(jbk>jf?'boh':'foh'):(grp==='Back of House'?'boh':grp?'foh':sd);
       people.push({id:e.id,fn:e.firstname||'',ln:e.lastname||'',nk:e.nickname||'',full:e.displayFullName||'',em:e.email||'',wg:rate,sd:sd2,grp:grp,jobs:mj.slice(0,12),av:av})});
     var ST={};(r[5]||[]).forEach(function(x){var o=ST[x.timeoffRangeId];if(!o||String(x.statusDate)>String(o.statusDate))ST[x.timeoffRangeId]=x});
     (r[4]||[]).forEach(function(t){if(!ids[t.employeeId])return;var st=ST[t.id]?ST[t.id].status:'Pending';if(/cancel/i.test(st))return;
