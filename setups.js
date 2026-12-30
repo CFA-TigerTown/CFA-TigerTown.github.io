@@ -867,7 +867,8 @@ var SHR=[['DT bag','DT Bagger',3],['DT stuff','DT Stuffer',3],['Expo','Expo',4],
 var SH9=[['Drinks',['Drinks'],1],['Desserts',['Desserts'],1],['Expo',['Expo'],1],['Bagging',['FC Bagger','DT Bagger'],1],['Register',['Front counter'],1],['Preclose',['Preclose'],1],['IPOS',['IPOS'],2]];
 var SHB=['Desserts','Stuff','Run','Mobile Drinks'];
 var SH_OPT=['Float','Preclose','Lemonade','Dining room'];
-function bqCard(su){var q=su.bq||{},ks=Object.keys(q).filter(function(b){return(q[b]||[]).length});if(!ks.length)return'';return'<div class="card shbq"><b>Breaks to run</b>'+ks.map(function(b){return'<p class="small"><b>'+H(b)+'</b> runs: '+q[b].map(function(n){return H(shFirst(n))}).join(', ')+'</p>'}).join('')+'</div>'}
+function shBrOne(sh){var all=[];Object.keys(sh.br||{}).forEach(function(b){(sh.br[b]||[]).forEach(function(k){if(all.indexOf(k)<0)all.push(k)})});var bb=sh.bb||{};sh.br={All:all.filter(function(k){return bb[k]}).concat(all.filter(function(k){return!bb[k]}))}}
+function bqCard(su){var q=su.bq||{},ks=Object.keys(q).filter(function(b){return(q[b]||[]).length});if(!ks.length)return'';return'<div class="card shbq"><b>Breaks</b>'+ks.map(function(b){return'<p class="small"><b>'+H(b)+(b==='Needs a break'?'</b> (in order, ★ first): ':'</b> runs: ')+q[b].map(function(n){return H(n.replace(/^★ /,'★')).split(' ')[0]}).join(', ')+'</p>'}).join('')+'</div>'}
 function shUser(){var n=String((window.L&&L.me&&L.me.name)||'').trim();return/^elena\b/i.test(n)}
 function shOk(tp){return tp&&tp.id==='b:foh-pm'}
 function shBlank(){return{rows:{},ip:{},nine:{},br:{}}}
@@ -910,7 +911,7 @@ function shMatch(su,name,alias){var P=pool(su),low=name.toLowerCase(),a=alias&&a
   return null}
 function shImport(su,rows,bold,alias){var dow=SH_DOW[new Date(su.date+'T12:00:00').getDay()],R=rows.map(function(r){return r.map(shClean)}),nr=R.length,nc=nr?Math.max.apply(null,R.map(function(r){return r.length})):0;
   var dayRows=[];R.forEach(function(r,i){r.forEach(function(v){if(SH_DOW.indexOf(v.toLowerCase())>=0)dayRows.push({i:i,d:v.toLowerCase()})})});
-  var st=dayRows.filter(function(x){return x.d===dow})[0];if(!st)return{err:'Your sheet has no “'+dow.charAt(0).toUpperCase()+dow.slice(1)+'” block.'};
+  var st=dayRows.filter(function(x){return x.d===dow})[0];if(!st&&dayRows.length<=1)st=dayRows[0]||{i:-1,d:''};if(!st)return{err:'Your sheet has more than one day and no “'+dow.charAt(0).toUpperCase()+dow.slice(1)+'” block. Leave one setup on the sheet, or name this day.'};
   var nx=dayRows.filter(function(x){return x.i>st.i})[0],end=nx?nx.i:nr,g=function(i,j){return(R[i]&&R[i][j])||''};
   var sh=shBlank(),um={},put=function(grp,row,c){if(!c)return;if(c.name){var p=shMatch(su,c.name,alias),w=p?shShift(su,p.k):shSpan(su),f=c.f==null?w[0]:c.f,t=c.t==null?w[1]:c.t;if(t<=f)t=shSpan(su)[1];
       var cell={k:p?p.k:keyOf(c.name),n:p?p.n:c.name,f:m2t(f),t:m2t(t)};if(!p){cell.um=1;um[c.name]=1}c=cell}
@@ -922,8 +923,9 @@ function shImport(su,rows,bold,alias){var dow=SH_DOW[new Date(su.date+'T12:00:00
     for(var l=0;l<4;l++){var v=g(i,ipC+1+l);if(!v||/^-+$/.test(v))continue;var p=shMatch(su,v,alias);if(!p)um[v]=1;sh.ip[m0]=sh.ip[m0]||[];sh.ip[m0][l]=p?p.k:keyOf(v);if(!p){sh.ipn=sh.ipn||{};sh.ipn[keyOf(v)]=v}}}
   /* breaks */
   var bR=-1,bC=-1;for(i=st.i;i<end&&bR<0;i++)for(j=0;j<nc;j++)if(/^breaks?$/i.test(g(i,j))){bR=i;bC=j;break}
-  var brCells={};if(bR>=0){for(j=bC+1;j<nc;j++){var hd=g(bR-1,j);if(!hd)continue;var key=SHB.filter(function(b){return b.toLowerCase()===hd.toLowerCase()})[0]||(/stuff/i.test(hd)?'Stuff':/run/i.test(hd)?'Run':/dessert/i.test(hd)?'Desserts':/drink/i.test(hd)?'Mobile Drinks':null);if(!key)continue;brCells[(bR-1)+':'+j]=1;
-      for(i=bR;i<end;i++){var nmv=g(i,j);brCells[i+':'+j]=1;if(!nmv)continue;var pp=shMatch(su,nmv,alias);if(!pp)um[nmv]=1;sh.br[key]=sh.br[key]||[];sh.br[key].push(pp?pp.k:keyOf(nmv));if(bold&&bold[i]&&bold[i][j]){sh.bb=sh.bb||{};sh.bb[pp?pp.k:keyOf(nmv)]=1}}}}
+  var brCells={};if(bR>=0){for(j=bC+1;j<nc;j++){var hd=g(bR-1,j);if(hd)brCells[(bR-1)+':'+j]=1;
+      for(i=bR;i<end;i++){var nmv=g(i,j);if(/^(extra|kitchen|note)/i.test(nmv))continue;brCells[i+':'+j]=1;if(!nmv)continue;var pp=shMatch(su,nmv,alias),bk=pp?pp.k:keyOf(nmv);if(!pp){um[nmv]=1;sh.ipn=sh.ipn||{};sh.ipn[bk]=nmv}sh.br.All=sh.br.All||[];if(sh.br.All.indexOf(bk)<0)sh.br.All.push(bk);if(bold&&bold[i]&&bold[i][j]){sh.bb=sh.bb||{};sh.bb[bk]=1}}}
+    /* bold = run this break first (Elena, Dec 30 2026) */if(sh.br.All&&sh.bb)sh.br.All=sh.br.All.filter(function(k){return sh.bb[k]}).concat(sh.br.All.filter(function(k){return!sh.bb[k]}))}
   /* positions and the last-hour list: label cells, values to the right until the next label */
   var isLbl=function(v){return!!SH_LBL[v.toLowerCase().replace(/:$/,'')]},nine=false,cur={};
   for(i=st.i+1;i<end;i++){var labs=[];for(j=0;j<nc;j++){var v2=g(i,j);if(!v2||ipRows[i]&&j>=ipC||brCells[i+':'+j])continue;var lv=v2.toLowerCase();
@@ -964,8 +966,8 @@ function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sh
   /* 9-10 */
   var last=hrs[hrs.length-1];var w9=sh.nh||[r[1]-60,r[1]];h+='<div class="card"><h3 style="margin:0 0 6px">'+shH(w9[0])+'-'+shH(w9[1])+' positions</h3><div class="shcol">'+SH9.map(function(d){return row(d,'nine')}).join('')+'</div><p class="small" style="margin:4px 0 0">Bagging covers FC Bagger and DT Bagger.</p></div>';
   /* breaks */
-  h+='<div class="card"><h3 style="margin:0 0 6px">Breaks</h3><p class="small" style="margin:0 0 6px">People who need a break, in order, under the spot that runs them.</p><div class="shbr">'+SHB.map(function(b){var L0=sh.br[b]||[];
-    return'<div class="shbc"><b>'+H(b)+'</b>'+L0.map(function(k,i){return'<button type="button" class="shbn'+(pool(su).some(function(p){return p.k===k})?'':' um')+(sh.bb&&sh.bb[k]?' bb':'')+'" data-shbx="'+H(b)+'|'+i+'" title="Tap to take off">'+H(shFirst(shNm(su,k)))+' ✕</button>'}).join('')+'<button type="button" class="shc" data-shba="'+H(b)+'"><span>+</span></button></div>'}).join('')+'</div></div>';
+  shBrOne(sh);h+='<div class="card"><h3 style="margin:0 0 6px">Breaks</h3><p class="small" style="margin:0 0 6px">Who needs a break, in order. ★ = run first. Tap a name to take it off; long-press or double-tap to mark ★.</p><div class="shbr">'+['All'].map(function(b){var L0=sh.br[b]||[];
+    return'<div class="shbc shbc1">'+L0.map(function(k,i){return'<button type="button" class="shbn'+(pool(su).some(function(p){return p.k===k})?'':' um')+(sh.bb&&sh.bb[k]?' bb':'')+'" data-shbx="'+H(b)+'|'+i+'" title="Tap to take off">'+(sh.bb&&sh.bb[k]?'★ ':'')+H(shFirst(shNm(su,k)))+' ✕</button>'}).join('')+'<button type="button" class="shc" data-shba="'+H(b)+'"><span>+ Add</span></button></div>'}).join('')+'</div></div>';
   h+=goalCard(su);
   h+='<div class="card"><label class="small">Notes<textarea id="sh_notes" rows="2" maxlength="1000">'+H(su.notes||'')+'</textarea></label></div>';
   h+='</div></div><div class="suftb shft"><button id="sh_save">Save draft</button><button id="sh_pub" class="primary">Publish</button></div>';
@@ -993,7 +995,8 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
   q('[data-shc]').forEach(function(b){b.onclick=function(){var a=b.dataset.shc,ix=a.lastIndexOf('|'),key=a.slice(0,ix),i=+a.slice(ix+1),g=key.split(':')[0],rk=key.slice(g.length+1);
     if(g==='ip'){S.shPick={key:key,i:i,cur:(sh.ip[rk]||[])[i]||''}}else{var L0=sh[g][rk]||[];S.shPick={key:key,i:i,c:L0[i]?JSON.parse(JSON.stringify(L0[i])):null}}render()}});
   q('[data-shba]').forEach(function(b){b.onclick=function(){S.shPick={key:'br:'+b.dataset.shba,i:-1};render()}});
-  q('[data-shbx]').forEach(function(b){b.onclick=function(){var a=b.dataset.shbx.split('|');(sh.br[a[0]]||[]).splice(+a[1],1);touch()}});
+  q('[data-shbx]').forEach(function(b){var tm=null;b.onclick=function(){if(tm)return;tm=setTimeout(function(){tm=null;var a=b.dataset.shbx.split('|');(sh.br[a[0]]||[]).splice(+a[1],1);touch()},280)};
+    b.ondblclick=function(){clearTimeout(tm);tm=null;var a=b.dataset.shbx.split('|'),k=(sh.br[a[0]]||[])[+a[1]];if(!k)return;sh.bb=sh.bb||{};if(sh.bb[k])delete sh.bb[k];else sh.bb[k]=1;shBrOne(sh);touch()}});
   q('[data-shpx]').forEach(function(b){b.onclick=function(){S.shPick=null;render()}});
   var ui=$('sh_url');if(ui)ui.oninput=function(){S.shUrl=ui.value};
   on('sh_imp',function(){var url=($('sh_url').value||'').trim();if(!url){toast('Paste the sheet link first.');return}var b=this;b.disabled=true;b.textContent='Importing…';
@@ -1041,7 +1044,7 @@ function shApply(su){var sh=su.sheet;if(!sh)return;var r=shSpan(su),full=functio
   SH9.forEach(function(d){(sh.nine[d[0]]||[]).forEach(function(c){if(!c||!c.k)return;d[1].forEach(function(pn){if(pn==='IPOS'){var h9=sh.nh?sh.nh[0]:r[1]-60;add(ipName(h9),{k:c.k,n:c.n,from:'',to:''},h9)}else add(pn,{k:c.k,n:c.n,from:c.f,to:c.t})})})});
   /* break queues: shown on the setup as "Breaks to run" */
   var cnt={};su.pos.forEach(function(p){p.people.forEach(function(x){cnt[x.k]=(cnt[x.k]||0)+1})});su.extra=[];Object.keys(cnt).forEach(function(k){for(var i=1;i<cnt[k];i++)su.extra.push({k:k,n:shNm(su,k)})});
-  su.bq={};SHB.forEach(function(b){var L0=(sh.br[b]||[]).map(function(k){return shNm(su,k)});if(L0.length)su.bq[b]=L0})}
+  shBrOne(sh);su.bq={};var L0=(sh.br.All||[]).map(function(k){return(sh.bb&&sh.bb[k]?'★ ':'')+shNm(su,k)});if(L0.length)su.bq['Needs a break']=L0}
 
 
 /* ---- editor ---- */
