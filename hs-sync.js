@@ -87,7 +87,9 @@ function teamSync(){
         if(!bl.length)continue;var free=[],cur=0;bl.forEach(function(x){if(x[0]>cur)free.push([cur,x[0]]);cur=Math.max(cur,x[1])});if(cur<1440)free.push([cur,1440]);
         free=free.filter(function(x){return x[1]-x[0]>=60});d[wd-1]=free.slice(0,3).map(function(x){return[x[0],Math.min(x[1],1439)]})}
       var th=c.threshold||{};return{d:d,max:th.hoursInWeekMax>0?th.hoursInWeekMax:0,at:Date.parse(c.approvalDate||c.submitDate||'')||0}};
-    var ids={};(r[0]||[]).forEach(function(e){ids[e.id]=1;var jobs=EJ[e.id]||[],pj=jobs.filter(function(x){return x.primary})[0]||jobs[0],rate=pj&&pj.payRate>0?pj.payRate:0;
+    /* minor bracket from the birth date, worked out here in the browser (Dec 30 2026). Only '14' (14-15) or '16' (16-17) or '' (adult/unknown) is sent; the birth date itself never leaves this page. */
+    var mnOf=function(bd){if(typeof bd!=='number'||!isFinite(bd))return null;var b=new Date(bd),y=t0.getFullYear()-b.getUTCFullYear();if(t0.getMonth()<b.getUTCMonth()||(t0.getMonth()===b.getUTCMonth()&&t0.getDate()<b.getUTCDate()))y--;if(y<0||y>100)return null;return y<16?'14':y<18?'16':''};var nMn={'14':0,'16':0};
+    var ids={};(r[0]||[]).forEach(function(e){ids[e.id]=1;var mn=mnOf(e.birthDate);if(mn)nMn[mn]++;var jobs=EJ[e.id]||[],pj=jobs.filter(function(x){return x.primary})[0]||jobs[0],rate=pj&&pj.payRate>0?pj.payRate:0;
       if(!rate)jobs.forEach(function(x){if(x.payRate>rate)rate=x.payRate});if(rate)nRate++;
       var jn=J[e.primaryJobId]||(pj?J[pj.jobId]:'')||'',sd=/\bBOH\b|back of house/i.test(jn)?'boh':/\bFOH\b|front of house/i.test(jn)?'foh':'';
       var c=AV[e.id],av=c?avOf(c):null;if(av)nAv++;
@@ -95,7 +97,7 @@ function teamSync(){
       /* FOH or BOH: hours worked on each side in the last 4 weeks (Leadership shifts count by their job name, like "BOH - Shift Leader"), else the jobs they hold */
       var so=SD[e.id],jf=mj.filter(function(n){return JG[n]==='Front of House'||/\bFOH\b/i.test(n)}).length,jbk=mj.filter(function(n){return JG[n]==='Back of House'||/\bBOH\b/i.test(n)}).length;
       var sd2=so&&(so.f||so.b)?(so.b>so.f?'boh':'foh'):jbk||jf?(jbk>jf?'boh':'foh'):(grp==='Back of House'?'boh':grp?'foh':sd);
-      people.push({id:e.id,fn:e.firstname||'',ln:e.lastname||'',nk:e.nickname||'',full:e.displayFullName||'',em:e.email||'',wg:rate,sd:sd2,grp:grp,jobs:mj.slice(0,12),av:av})});
+      people.push({id:e.id,fn:e.firstname||'',ln:e.lastname||'',nk:e.nickname||'',full:e.displayFullName||'',em:e.email||'',wg:rate,sd:sd2,grp:grp,jobs:mj.slice(0,12),av:av,mn:mn})});
     var ST={};(r[5]||[]).forEach(function(x){var o=ST[x.timeoffRangeId];if(!o||String(x.statusDate)>String(o.statusDate))ST[x.timeoffRangeId]=x});
     (r[4]||[]).forEach(function(t){if(!ids[t.employeeId])return;var st=ST[t.id]?ST[t.id].status:'Pending';if(/cancel/i.test(st))return;
       var s0=String(t.startDateTime||''),e0=String(t.endDateTime||''),fd=s0.slice(0,10),ed=e0.slice(0,10),sm=mm(s0.slice(11)),em=mm(e0.slice(11)),part=null;
@@ -104,7 +106,7 @@ function teamSync(){
     var tos=to;
     var pend=tos.filter(function(t){return t.st==='pending'}).length,ok=tos.filter(function(t){return t.st==='ok'}).length;
     var gc={};people.forEach(function(p){var g=p.grp||'No group';gc[g]=(gc[g]||0)+1});
-    show('<b>'+people.length+' people</b><br>'+nAv+' with availability · '+nRate+' pay rates<br>Time off: '+ok+' approved, '+pend+' pending<br><small>'+Object.keys(gc).sort().map(function(g){return g+' '+gc[g]}).join(' · ')+'</small>'+btn('tthsgo','Send to Portal'));
+    show('<b>'+people.length+' people</b><br>'+nAv+' with availability · '+nRate+' pay rates<br>Time off: '+ok+' approved, '+pend+' pending<br>Minors: '+nMn['14']+' age 14-15 · '+nMn['16']+' age 16-17<br><small>'+Object.keys(gc).sort().map(function(g){return g+' '+gc[g]}).join(' · ')+'</small>'+btn('tthsgo','Send to Portal'));
     document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#sched','_blank');
       if(!w){show('Pop-up blocked. Allow pop-ups for HotSchedules, then tap the bookmark again.');return}
       var data={tt:'hsteam',d:{people:people,to:tos,jg:JG}},sent=false;

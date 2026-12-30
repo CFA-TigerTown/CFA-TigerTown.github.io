@@ -773,7 +773,7 @@ window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1&&!KSD())return
 window.suBack=function(){if(S.sheet){S.sheet=null;S.arm='';render();return true}if(S.view==='list')return false;
   if(S.view==='edit'&&S.mode==='edit'&&S.cur&&S.cur.id){if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to drop your changes.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}S.arm='';dropDraft(S.cur);S.dirty=false;S.sel=null;openSu(S.cur.id);return true}if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to leave without saving.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}if(S.dirty)dropDraft(S.cur);S.view='list';S.cur=null;S.sel=null;S.dirty=false;S.arm='';render();return true};
 
-function render(){var box=$('v_su');if(!box||box.hidden||!L.mpw)return;if(S.view==='new')return renderNew(box);if(S.view==='rules')return renderRules(box);if(S.view==='edit'&&S.cur)return renderEdit(box);renderList(box)}
+function render(){var box=$('v_su');if(!box||box.hidden||!L.mpw)return;if(S.view==='new')return renderNew(box);if(S.view==='rules')return renderRules(box);if(S.view==='sheet'&&S.cur)return renderSheet(box);if(S.view==='edit'&&S.cur)return renderEdit(box);renderList(box)}
 
 /* ---- list ---- */
 function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0">Setups</h2></div>';
@@ -792,15 +792,16 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){var on=S.tuse===t.id;return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-tuse="'+H(t.id)+'" aria-expanded="'+on+'"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></button>'+
-      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label><button class="primary" id="tu_go">Create setup</button></div>':'')+
+      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+(shOk(t)&&!shUser()&&window.LV&&LV()>=4?'<label class="small shtry"><input type="checkbox" id="tu_sh"'+(S.shTry?' checked':'')+'> Use Elena’s sheet layout (preview)</label>':'')+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
       (t.built?'':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div>')+'</div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
   on('su_retry',function(){load()});
   box.querySelectorAll('[data-tuse]').forEach(function(b){b.onclick=function(){S.tuse=S.tuse===b.dataset.tuse?null:b.dataset.tuse;render()}});
+  var tsh=$('tu_sh');if(tsh)tsh.onchange=function(){S.shTry=tsh.checked};
   on('tu_go',function(){var d=$('tu_date').value,tp=tpls().filter(function(t){return t.id===S.tuse})[0];if(!tp)return;if(!d){toast('Pick the day.');return}
     if(!tp.from||!tp.to){toast('This template has no time frame. Use + New setup and pick the times.');return}
-    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
+    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';if(shOk(tp)&&(shUser()||S.shTry)){S.cur.sheet=shBlank();S.view='sheet';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0);return}diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
   $('su_date').onchange=function(){S.date=this.value||today();S.msg='';render()};
   on('su_prev',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);S.date=ymd(d);S.msg='';render()});
   on('su_next',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]+1);S.date=ymd(d);S.msg='';render()});
@@ -857,6 +858,120 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
     if(t2m(t)===t2m(f)){$('sn_err').textContent='From and To can’t be the same.';return}
     var tp=curT();S.date=d;S.cur=tp?fromTpl(tp,d,f,t):blank(d,side,part,f,t);if(tp&&tp.side==='boh'&&!tp.part)S.cur.part=part;diningSlot(S.cur);S.view='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)}}
 
+/* ---- Sheet layout for the FOH 2p–close setup (Dec 30 2026). Elena builds setups in a Google Sheet; this is the same layout.
+   Left: who is scheduled. Middle: positions with "Name 5-9" cells, the hourly IPOS grid, the 9-10 list and the breaks lists.
+   Publish turns it into the normal setup (positions + people + times) that the team and the FOH iPad see. ---- */
+var SHL=[['FC bag','FC Bagger',3],['FC stuff','FC Stuffer',3,1],['FC run','FC runner',3,1],['M-Drinks','Mobile drinks',3],['Register','Front counter',6],
+  ['Float','Float',3],['Stock','FC Stocker',3],['DR','Dining room',3],['Preclose','Preclose',3],['Lemonade','Lemonade',3]];
+var SHR=[['DT bag','DT Bagger',3],['DT stuff','DT Stuffer',3],['Expo','Expo',4],['Matcher','Matcher',3],['DT drinks','Drinks',3],['Desserts','Desserts',3,1]];
+var SH9=[['Drinks',['Drinks'],1],['Desserts',['Desserts'],1],['Expo',['Expo'],1],['Bagging',['FC Bagger','DT Bagger'],1],['Register',['Front counter'],1],['Preclose',['Preclose'],1],['IPOS',['IPOS'],2]];
+var SHB=['Desserts','Stuff','Run','Mobile Drinks'];
+var SH_OPT=['Float','Preclose','Lemonade','Dining room'];
+function bqCard(su){var q=su.bq||{},ks=Object.keys(q).filter(function(b){return(q[b]||[]).length});if(!ks.length)return'';return'<div class="card shbq"><b>Breaks to run</b>'+ks.map(function(b){return'<p class="small"><b>'+H(b)+'</b> runs: '+q[b].map(function(n){return H(shFirst(n))}).join(', ')+'</p>'}).join('')+'</div>'}
+function shUser(){var n=String((window.L&&L.me&&L.me.name)||'').trim();return/^elena\b/i.test(n)}
+function shOk(tp){return tp&&tp.id==='b:foh-pm'}
+function shBlank(){return{rows:{},ip:{},nine:{},br:{}}}
+function shSpan(su){var a=t2m(su.from),b=t2m(su.to);if(b<=a)b+=1440;return[a,b]}
+function shHours(su){var r=shSpan(su),o=[];for(var m=Math.ceil(r[0]/60)*60;m<r[1];m+=60)o.push(m);return o}
+function shH(m){m=((m%1440)+1440)%1440;var h=Math.floor(m/60)%12||12,mm=m%60;return h+(mm?':'+String(mm).padStart(2,'0'):'')}
+function shFirst(n){var p=String(n||'').trim().split(/\s+/);return p[0]||''}
+/* "Elena - 5", "Owen 5-8", "Landon 5-C" */
+function shCellTxt(su,c){if(!c)return'';if(c.ip)return'IPOS '+c.ip;var r=shSpan(su),f=t2m(c.f),t=t2m(c.t),nm=shFirst(c.n);if(f==null||t==null)return nm;if(t<=f)t+=1440;if(f<r[0]&&f+1440<r[1])f+=1440,t+=1440;
+  var a=f<=r[0],z=t>=r[1];if(a&&z)return nm;if(a)return nm+' - '+shH(t);return nm+' '+shH(f)+'-'+(z?'C':shH(t))}
+function shShift(su,k){var P=pool(su).filter(function(p){return p.k===k})[0],r=shSpan(su);if(!P||!P.sh.length)return[r[0],r[1]];var a=P.sh[0].s,b=P.sh[P.sh.length-1].e;if(b<=r[0]&&a+1440<r[1])a+=1440,b+=1440;return[Math.max(a,r[0]),Math.min(b,r[1])]}
+function shPoolTxt(su,p){if(!p.sh.length)return shFirst(p.n);var a=p.sh[0].s,b=p.sh[p.sh.length-1].e,r=shSpan(su);return shFirst(p.n)+' '+(a<=r[0]-60*6?'':'')+shH(a)+(b>=r[1]?'-C':(a<r[0]?' - ':'-')+shH(b)).replace(/^ - /,' - ')}
+function shTrainee(su,k){return shifts(su.date).some(function(x){return keyOf(x.n)===k&&/in training/i.test(String(x.j||''))})}
+function shUsed(su){var u={},sh=su.sheet;Object.keys(sh.rows).forEach(function(r){(sh.rows[r]||[]).forEach(function(c){if(c&&c.k)u[c.k]=1})});Object.keys(sh.ip).forEach(function(h){(sh.ip[h]||[]).forEach(function(k){if(k)u[k]=1})});
+  Object.keys(sh.nine).forEach(function(r){(sh.nine[r]||[]).forEach(function(c){if(c&&c.k)u[c.k]=1})});return u}
+function shNm(su,k){var p=pool(su).filter(function(x){return x.k===k})[0];return p?p.n:k.replace(/^n:/,'')}
+
+function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sheet,P=pool(su),used=shUsed(su),hrs=shHours(su),r=shSpan(su);
+  var cell=function(key,i,txt,extra){return'<button type="button" class="shc'+(txt?' on':'')+(extra||'')+'" data-shc="'+H(key)+'|'+i+'">'+(txt?H(txt):'<span>+</span>')+'</button>'};
+  var row=function(def,grp){var L0=sh[grp][def[0]]||[],n=Math.max(def[2],grp==='rows'?L0.length+1:def[2]),c='';n=Math.min(n,grp==='rows'?8:def[2]);
+    for(var i=0;i<n;i++)c+=cell(grp+':'+def[0],i,shCellTxt(su,L0[i]));return'<div class="shr"><b>'+H(def[0])+'</b><div class="shcs">'+c+'</div></div>'};
+  var h='<div class="trsecthead"><h2 style="margin:4px">FOH setup · '+H(dlabel(su.date))+'</h2><button class="back" id="sh_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
+  h+='<div class="card shtop"><span>'+H(hm(r[0])+'–'+hm(r[1]))+' · sheet layout</span><button id="sh_std" class="shlink">Use the standard editor</button></div>';
+  h+='<div class="shwrap"><aside class="shroster card">';
+  var grp={tm:[],ld:[],tr:[]};P.forEach(function(p){(isLeader(su,p.k)?grp.ld:shTrainee(su,p.k)?grp.tr:grp.tm).push(p)});
+  [['tm','Team Members'],['ld','Leaders'],['tr','Training']].forEach(function(g){if(!grp[g[0]].length)return;h+='<h4>'+g[1]+'</h4>'+grp[g[0]].map(function(p){return'<div class="shp'+(used[p.k]?' used':'')+'">'+H(shPoolTxt(su,p))+(used[p.k]?' ✓':'')+'</div>'}).join('')});
+  if(!P.length)h+='<p class="small">No one on the schedule for this time.</p>';
+  h+='</aside><div class="shmain"><div class="card shgrid"><div class="shcol">'+SHL.map(function(d){return row(d,'rows')}).join('')+'</div><div class="shcol">'+SHR.map(function(d){return row(d,'rows')}).join('')+'</div></div>';
+  /* IPOS grid */
+  h+='<div class="card"><h3 style="margin:0 0 6px">IPOS</h3><div class="shipg"><div class="shiph"><b>Hour</b>'+[1,2,3,4].map(function(n){return'<b>'+n+'</b>'}).join('')+'</div>'+
+    hrs.map(function(m,ix){var L0=sh.ip[m]||[];return'<div class="shipr'+(ix%2?'':' alt')+'"><b>'+shH(m)+'-'+shH(m+60)+'</b>'+[0,1,2,3].map(function(j){return cell('ip:'+m,j,L0[j]?shFirst(shNm(su,L0[j])):'')}).join('')+'</div>'}).join('')+'</div>'+
+    '<p class="small" style="margin:6px 0 0">FC stuff, FC run and Desserts can be set to “IPOS 1/2/3”: the person off IPOS in that lane works there that hour.</p></div>';
+  /* 9-10 */
+  var last=hrs[hrs.length-1];h+='<div class="card"><h3 style="margin:0 0 6px">'+shH(r[1]-60)+'-'+shH(r[1])+' positions</h3><div class="shcol">'+SH9.map(function(d){return row(d,'nine')}).join('')+'</div><p class="small" style="margin:4px 0 0">Bagging covers FC Bagger and DT Bagger.</p></div>';
+  /* breaks */
+  h+='<div class="card"><h3 style="margin:0 0 6px">Breaks</h3><p class="small" style="margin:0 0 6px">People who need a break, in order, under the spot that runs them.</p><div class="shbr">'+SHB.map(function(b){var L0=sh.br[b]||[];
+    return'<div class="shbc"><b>'+H(b)+'</b>'+L0.map(function(k,i){return'<button type="button" class="shbn" data-shbx="'+H(b)+'|'+i+'" title="Tap to take off">'+H(shFirst(shNm(su,k)))+' ✕</button>'}).join('')+'<button type="button" class="shc" data-shba="'+H(b)+'"><span>+</span></button></div>'}).join('')+'</div></div>';
+  h+=goalCard(su);
+  h+='<div class="card"><label class="small">Notes<textarea id="sh_notes" rows="2" maxlength="1000">'+H(su.notes||'')+'</textarea></label></div>';
+  h+='</div></div><div class="suftb shft"><button id="sh_save">Save draft</button><button id="sh_pub" class="primary">Publish</button></div>';
+  if(S.shPick)h+=shPickHtml(su);
+  box.innerHTML=h;wireSheetLay(box,su)}
+
+function shPickHtml(su){var pk=S.shPick,P=pool(su),used=shUsed(su),r=shSpan(su),a=pk.key.split(':'),grp=a[0],rk=a.slice(1).join(':'),def=null;
+  if(grp==='rows')def=SHL.concat(SHR).filter(function(d){return d[0]===rk})[0];if(grp==='nine')def=SH9.filter(function(d){return d[0]===rk})[0];
+  var cur=pk.c||{},title=grp==='ip'?'IPOS '+shH(+rk)+'-'+shH(+rk+60)+' · spot '+(pk.i+1):grp==='br'?'Needs a break · '+rk:rk;
+  var h='<div class="sush"><div class="sushbg" data-shpx></div><div class="sushc" role="dialog" aria-label="'+H(title)+'"><div class="sushh"><h3>'+H(title)+'</h3><button class="sumini shx" data-shpx aria-label="Close">✕</button></div>';
+  if(grp==='rows'||grp==='nine'){if(cur.k){var f=t2m(cur.f),t=t2m(cur.t);h+='<div class="shtm"><b>'+H(shNm(su,cur.k))+'</b><label class="small">From<select id="shp_f">'+shOpts(r[0],r[1]-15,f)+'</select></label><label class="small">To<select id="shp_t">'+shOpts(r[0]+15,r[1],t<=f?t+1440:t)+'</select></label>'+
+      '<div class="row"><button class="primary" id="shp_ok">Done</button><button id="shp_clr" class="danger">Take off</button></div></div>'}}
+  if(!cur.k){if(grp==='rows'&&def&&def[3])h+='<div class="shipopt">'+[1,2,3].map(function(n){return'<button type="button" data-shpip="'+n+'" class="'+(cur.ip===n?'on':'')+'">IPOS '+n+'</button>'}).join('')+'</div>';
+    if(cur.ip)h+='<button id="shp_clr" class="danger" style="margin:0 0 8px">Clear</button>';
+    if(grp==='ip'&&pk.cur)h+='<button id="shp_clr" class="danger" style="margin:0 0 8px">Take '+H(shFirst(shNm(su,pk.cur)))+' off</button>';
+    h+='<div class="shlist">'+P.map(function(p){return'<button type="button" data-shpk="'+H(p.k)+'" class="'+(used[p.k]?'used':'')+'"><b>'+H(p.n)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+(used[p.k]?' · placed':'')+'</small></button>'}).join('')+'</div>'}
+  return h+'</div></div>'}
+function shOpts(a,b,sel){var o='';for(var m=a;m<=b;m+=15)o+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+hm(m)+'</option>';return o}
+
+function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySelectorAll(s)},on=function(id,f){var e=$(id);if(e)e.onclick=f};
+  var touch=function(){S.dirty=true;saveDraft();render()};
+  on('sh_back',function(){if(S.dirty&&!confirm('Leave without saving?'))return;S.shPick=null;S.view='list';S.cur=null;S.dirty=false;render()});
+  on('sh_std',function(){shApply(su);S.shPick=null;S.view='edit';S.mode='edit';render();toast('Standard editor. Changes here are not copied back to the sheet layout.')});
+  q('[data-shc]').forEach(function(b){b.onclick=function(){var a=b.dataset.shc,ix=a.lastIndexOf('|'),key=a.slice(0,ix),i=+a.slice(ix+1),g=key.split(':')[0],rk=key.slice(g.length+1);
+    if(g==='ip'){S.shPick={key:key,i:i,cur:(sh.ip[rk]||[])[i]||''}}else{var L0=sh[g][rk]||[];S.shPick={key:key,i:i,c:L0[i]?JSON.parse(JSON.stringify(L0[i])):null}}render()}});
+  q('[data-shba]').forEach(function(b){b.onclick=function(){S.shPick={key:'br:'+b.dataset.shba,i:-1};render()}});
+  q('[data-shbx]').forEach(function(b){b.onclick=function(){var a=b.dataset.shbx.split('|');(sh.br[a[0]]||[]).splice(+a[1],1);touch()}});
+  q('[data-shpx]').forEach(function(b){b.onclick=function(){S.shPick=null;render()}});
+  var nt=$('sh_notes');if(nt)nt.oninput=function(){su.notes=nt.value;S.dirty=true;saveDraft()};
+  var pk=S.shPick;if(pk){var a=pk.key.split(':'),g=a[0],rk=a.slice(1).join(':'),r=shSpan(su);
+    var put=function(c){if(g==='ip'){sh.ip[rk]=sh.ip[rk]||[];sh.ip[rk][pk.i]=c||'';}else{sh[g][rk]=sh[g][rk]||[];if(c)sh[g][rk][pk.i]=c;else sh[g][rk].splice(pk.i,1);sh[g][rk]=sh[g][rk].filter(Boolean)}};
+    q('[data-shpk]').forEach(function(b){b.onclick=function(){var k=b.dataset.shpk,n=shNm(su,k);
+      if(g==='ip'){put(k);S.shPick=null;touch();return}
+      if(g==='br'){sh.br[rk]=sh.br[rk]||[];if(sh.br[rk].indexOf(k)<0)sh.br[rk].push(k);S.shPick=null;touch();return}
+      var w=g==='nine'?[r[1]-60,r[1]]:shShift(su,k);pk.c={k:k,n:n,f:m2t(w[0]),t:m2t(w[1])};render()}});
+    q('[data-shpip]').forEach(function(b){b.onclick=function(){put({ip:+b.dataset.shpip});S.shPick=null;touch()}});
+    on('shp_clr',function(){put(null);S.shPick=null;touch()});
+    on('shp_ok',function(){var f=+$('shp_f').value,t=+$('shp_t').value;if(t<=f){toast('The end time must be after the start time.');return}pk.c.f=m2t(f);pk.c.t=m2t(t);put(pk.c);S.shPick=null;touch()})}
+  box.querySelectorAll('[data-gt]').forEach(function(b){b.onclick=function(){var a=b.dataset.gt.split('|');su.goal=su.goal||{};var g=su.goal[a[0]]||{v:''};g.t=a[1];su.goal[a[0]]=g;touch()}});
+  box.querySelectorAll('[data-gv]').forEach(function(i){i.oninput=function(){var k=i.dataset.gv;su.goal=su.goal||{};var g=su.goal[k]||{t:'cars'};g.t=g.t||'cars';g.v=i.value.replace(/[^\d.]/g,'').slice(0,9);su.goal[k]=g;S.dirty=true;saveDraft()};i.onchange=function(){touch()}});
+  var go=function(b,pub){shApply(su);if((pub||isPub(su))&&su.date>=today()&&goalBlock(su))return;var lbl=b.textContent;b.disabled=true;b.textContent=pub?'Publishing…':'Saving…';
+    var q2=JSON.parse(JSON.stringify(su));q2.gv=1;if(pub)q2.pub=true;else delete q2.pub;
+    call({op:'setup',setup:q2}).then(function(r){dropDraft(su);S.dirty=false;S.shPick=null;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast(r.pub?(pub?'Published. The team can see it now.':'Saved. The team sees the change.'):'Draft saved. The team can’t see it until you publish.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent=lbl;toast(e.message)})};
+  on('sh_save',function(){go(this,false)});on('sh_pub',function(){go(this,true)})}
+
+/* sheet -> positions. Starts from the 2p–11p template positions; extra spots are added when a row has more people. */
+function shApply(su){var sh=su.sheet;if(!sh)return;var r=shSpan(su),full=function(f,t){var a=t2m(f),b=t2m(t);if(b<=a)b+=1440;return a<=r[0]&&b>=r[1]};
+  var tp=tpls('foh').filter(function(t){return t.id==='b:foh-pm'})[0];
+  var base=tp?tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,opt:!!x.opt,people:[]}}):[];
+  su.pos=base;var add=function(name,e,hour){var c=su.pos.filter(function(p){return p.name===name&&(hour==null||t2m(p.from)===hour%1440)}),p=c.filter(function(x){return!x.people.length})[0];
+    if(!p&&hour==null&&c.length&&(SH_OPT.indexOf(name)>=0||c.length))p=null;
+    if(!p){p={id:uid(),name:name,from:hour==null?'':m2t(hour),to:hour==null?'':m2t(hour+60),req:false,opt:SH_OPT.indexOf(name)>=0,people:[]};var at=-1;su.pos.forEach(function(x,i){if(x.name===name)at=i});if(at>=0)su.pos.splice(at+1,0,p);else su.pos.push(p)}
+    p.people.push(e)};
+  var ent=function(c){var e={k:c.k,n:c.n,from:'',to:''};if(!full(c.f,c.t)){e.from=c.f;e.to=c.t}return e};
+  var ipName=function(h){return'IPOS '+((Math.floor(h/60)%12)||12)+'-'+((Math.floor(h/60+1)%12)||12)};
+  /* IPOS grid: the template has 4 spots for each hour, named "IPOS 2-3" ... */
+  shHours(su).forEach(function(m){(sh.ip[m]||[]).forEach(function(k){if(k)add(ipName(m),{k:k,n:shNm(su,k),from:'',to:''},m)})});
+  var defs=SHL.concat(SHR);defs.forEach(function(d){(sh.rows[d[0]]||[]).forEach(function(c){if(!c)return;if(c.k)add(d[1],ent(c));
+    else if(c.ip){/* the person off IPOS in that lane works here that hour */var hrs=shHours(su),seg=[];hrs.forEach(function(m,ix){var on={};(sh.ip[m]||[]).forEach(function(k){if(k)on[k]=1});
+        var k=((sh.ip[hrs[ix-1]]||[])[c.ip-1])||((sh.ip[hrs[ix+1]]||[])[c.ip-1]);if(!k||on[k])return;var l=seg[seg.length-1];if(l&&l.k===k&&l.b===m)l.b=m+60;else seg.push({k:k,a:m,b:m+60})});
+      seg.forEach(function(x){add(d[1],{k:x.k,n:shNm(su,x.k),from:m2t(x.a),to:m2t(x.b)})})}})});
+  SH9.forEach(function(d){(sh.nine[d[0]]||[]).forEach(function(c){if(!c||!c.k)return;d[1].forEach(function(pn){if(pn==='IPOS'){add(ipName(r[1]-60),{k:c.k,n:c.n,from:'',to:''},r[1]-60)}else add(pn,{k:c.k,n:c.n,from:c.f,to:c.t})})})});
+  /* break queues: shown on the setup as "Breaks to run" */
+  var cnt={};su.pos.forEach(function(p){p.people.forEach(function(x){cnt[x.k]=(cnt[x.k]||0)+1})});su.extra=[];Object.keys(cnt).forEach(function(k){for(var i=1;i<cnt[k];i++)su.extra.push({k:k,n:shNm(su,k)})});
+  su.bq={};SHB.forEach(function(b){var L0=(sh.br[b]||[]).map(function(k){return shNm(su,k)});if(L0.length)su.bq[b]=L0})}
+
+
 /* ---- editor ---- */
 function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return renderView(box);var _rq=JSON.stringify(su.pos.map(function(p){return p.req}));applyIpos(su);if(JSON.stringify(su.pos.map(function(p){return p.req}))!==_rq)S.dirty=true;if(timeSort(su))S.dirty=true;var am=autoIpSwap(su);if(am.length){S.dirty=true;setTimeout(function(){toast(am.join(' '))},0)}var b4=JSON.stringify(su.pos);syncBuddies(su);if(JSON.stringify(su.pos)!==b4)S.dirty=true;var P=pool(su);
   var h='<div class="trsecthead"><h2 style="margin:4px">'+(su.side==='foh'?'FOH':'BOH')+' setup'+(su.part?' · '+H(su.part):'')+'</h2><button class="back" id="su_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
@@ -894,7 +1009,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   if(!isPub(su))h+='<div class="card sudraftv"><b>Draft.</b> <span class="small">The team can’t see this setup yet.</span><button class="primary" id="sv_pub">Publish</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">'+(isPub(su)?IC('check')+' Published':'Saved')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
   var IRv=ipRot(su),DGv=dupGroups(su);h+=layout(su,function(p,i){var k=IRv.indexOf(i);if(k===0)return ipGrid(su,null,true);if(k>0)return'';var d=DGv[i];if(d)return d.first?grpView(su,d.g):'';return viewCard(su,p)});
-  h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button></div>';
+  h+=bqCard(su);h+=(su.notes?'<div class="card"><b>Notes</b><p class="small" style="margin:4px 0 0">'+H(su.notes)+'</p></div>':'')+'<div class="actions" style="margin:4px"><button id="se_text">Copy as text</button>'+(su.sheet&&(shUser()||(window.LV&&LV()>=4))&&!KSD()?'<button id="sv_sheet">Edit in sheet layout</button>':'')+'</div>';
   if(S.sheet)h+=sheetHtml(su,P);
   var ks=keepScroll(box,su);box.innerHTML=h;ks();var _sv=box.querySelector('.suvh');if(_sv){var _sb=switchBar(su);if(_sb){_sv.insertAdjacentHTML('afterend',_sb);var _p=box.querySelector('.suvsel');if(_p)_p.style.display='none'}}wireSwitch(box);
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
@@ -903,7 +1018,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   var svp=$('sv_pub');if(svp)svp.onclick=function(){if(goalMissing(su).length){toast('Add the '+goalMissing(su).join(' and ')+' goal first: tap Edit.');return}svp.disabled=true;svp.textContent='Publishing…';var q=JSON.parse(JSON.stringify(su));q.gv=1;q.pub=true;call({op:'setup',setup:q}).then(function(r){dropDraft(su);openSu(r.id);toast('Published. The team can see it now.')},function(e){svp.disabled=false;svp.textContent='Publish';toast(e.message)})};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
   box.querySelectorAll('.supos [data-per],.sucols [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});wireLay(box,su);
-  $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
+  $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};var svs=$('sv_sheet');if(svs)svs.onclick=function(){S.cur=JSON.parse(JSON.stringify(su));S.view='sheet';S.mode='edit';S.shPick=null;S.dirty=false;render();window.scrollTo(0,0)};
   if(S.sheet)wireSheet(box,su)}
 
 /* ---- auto-fill and Aces: fill OPEN positions with people not yet placed. Knows = Training rating above 0 (or trained, not rated). ---- */
