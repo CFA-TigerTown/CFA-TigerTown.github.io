@@ -764,6 +764,7 @@ function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.d
 
 /* ---- view entry ---- */
 function KSD(){return window.KS?KS():''}
+document.addEventListener('tt-pics',function(){try{render()}catch(e){}});
 window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1&&!KSD())return suMine(box);if(!L.mpw){box.innerHTML='<div class="card"><h3>Setups</h3><p class="small" style="margin:0 0 10px">Setups are for managers. Unlock with the manager password.</p><div class="row"><label class="wide">Manager password<input id="su_pw" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="primary" id="su_pwgo">Unlock</button></div><p class="small" id="su_pwerr" style="color:var(--bad)"></p></div>';
     $('su_pwgo').onclick=function(){var pw=$('su_pw').value.trim(),btn=this;if(!pw)return;joinThen('mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(){pwCheck('action=mpw&mp='+encodeURIComponent(pw),$('su_pwerr'),btn,function(r){if(!(r&&r.ok&&r.mgr))return false;L.mpw=pw;lsave();suShow();return true})})};
     $('su_pw').addEventListener('keydown',function(e){if(e.key==='Enter')$('su_pwgo').click()});return}
@@ -1000,7 +1001,7 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
   q('[data-shpx]').forEach(function(b){b.onclick=function(){S.shPick=null;render()}});
   var ui=$('sh_url');if(ui)ui.oninput=function(){S.shUrl=ui.value};
   on('sh_imp',function(){var url=($('sh_url').value||'').trim();if(!url){toast('Paste the sheet link first.');return}var b=this;b.disabled=true;b.textContent='Importing…';
-    call({op:'shimp',url:url}).then(function(r){if(S.db){S.db.shurl=url;S.db.shalias=r.alias||{}}var res=shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){toast(res.err);render();return}
+    api('POST',{tp:{op:'shimp',url:url}}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Import failed.');return r}).then(function(r){if(S.db){S.db.shurl=url;S.db.shalias=r.alias||{}}var res=shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){toast(res.err);render();return}
       var keep=su.sheet&&Object.keys(su.sheet.rows||{}).length;su.sheet=res.sheet;S.shUm=res.um;if(res.extra.length&&!(su.notes||'').trim())su.notes=res.extra.join('\n');S.dirty=true;saveDraft();render();
       toast('Imported from “'+(r.name||'sheet')+'”.'+(res.um.length?' '+res.um.length+' name'+(res.um.length>1?'s':'')+' to match.':' Every name matched.'))},function(e){toast(e.message);render()})});
   var nt=$('sh_notes');if(nt)nt.oninput=function(){su.notes=nt.value;S.dirty=true;saveDraft()};
@@ -1008,7 +1009,7 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
     var put=function(c){if(g==='ip'){sh.ip[rk]=sh.ip[rk]||[];sh.ip[rk][pk.i]=c||'';}else{sh[g][rk]=sh[g][rk]||[];if(c)sh[g][rk][pk.i]=c;else sh[g][rk].splice(pk.i,1);sh[g][rk]=sh[g][rk].filter(Boolean)}};
     q('[data-shpk]').forEach(function(b){b.onclick=function(){var k=b.dataset.shpk,n=shNm(su,k);
       var was=g==='ip'?pk.cur:(pk.c&&pk.c.um?pk.c:null),wn=was?(typeof was==='string'?(sh.ipn&&sh.ipn[was])||'':was.n):'';
-      if(wn&&!pool(su).some(function(p){return p.k===(typeof was==='string'?was:was.k)})){var al={};al[wn]=k;call({op:'shalias',a:al}).then(function(r){if(S.db)S.db.shalias=r.alias},function(){});S.shUm=(S.shUm||[]).filter(function(x){return x!==wn});
+      if(wn&&!pool(su).some(function(p){return p.k===(typeof was==='string'?was:was.k)})){var al={};al[wn]=k;api('POST',{tp:{op:'shalias',a:al}}).then(function(r){if(S.db)S.db.shalias=r.alias},function(){});S.shUm=(S.shUm||[]).filter(function(x){return x!==wn});
         /* fix the same name everywhere on this page */var oldk=typeof was==='string'?was:was.k;Object.keys(sh.ip).forEach(function(h){(sh.ip[h]||[]).forEach(function(x,i2){if(x===oldk)sh.ip[h][i2]=k})});
         ['rows','nine'].forEach(function(gg){Object.keys(sh[gg]).forEach(function(rr){(sh[gg][rr]||[]).forEach(function(c){if(c&&c.k===oldk){c.k=k;c.n=n;delete c.um}})})});Object.keys(sh.br).forEach(function(bb){sh.br[bb]=sh.br[bb].map(function(x){return x===oldk?k:x})});
         if(g!=='ip'&&pk.c){pk.c.k=k;pk.c.n=n;delete pk.c.um;put(pk.c);S.shPick=null;touch();return}}
@@ -1072,7 +1073,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
 
 function openSu(id,quiet){var x=(S.db.setups||[]).filter(function(s){return s.id===id})[0];if(!x){S.view='list';S.cur=null;if(!quiet)render();return}
   S.cur=JSON.parse(JSON.stringify(x));S.cur.brk=S.cur.brk||{};S.cur.extra=S.cur.extra||[];S.cur.add=S.cur.add||[];S.view='edit';S.mode='view';if(!quiet)render()}
-function av(n){var w=String(n).trim().split(/\s+/),i=(w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:''),c=['#7b4fb8','#2f9e98','#2f7fd8','#6f7a8a','#c0563c','#3b8a4f'],h=0;for(var j=0;j<n.length;j++)h=(h*31+n.charCodeAt(j))>>>0;return'<span class="suav" style="background:'+c[h%c.length]+'">'+H(i.toUpperCase())+'</span>'}
+function av(n){var pi=window.picOf&&picOf(n);if(pi)return'<span class="suav suavp"><img src="'+pi+'" alt=""></span>';var w=String(n).trim().split(/\s+/),i=(w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:''),c=['#7b4fb8','#2f9e98','#2f7fd8','#6f7a8a','#c0563c','#3b8a4f'],h=0;for(var j=0;j<n.length;j++)h=(h*31+n.charCodeAt(j))>>>0;return'<span class="suav" style="background:'+c[h%c.length]+'">'+H(i.toUpperCase())+'</span>'}
 /* ---- posted setup: read only. Breaks, buddy and notes still work. Edit unlocks it. ---- */
 function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   var same=((S.db&&S.db.setups)||[]).filter(function(x){return x.date===su.date&&x.side===su.side}).sort(function(a,b){return a.from.localeCompare(b.from)});

@@ -40,21 +40,23 @@ function roadmap(){var T=LN.tp;if(!T||!T.plans||!T.plans.length)return'';var h='
         '<div class="small">'+(s.done?'Trained · signed off by '+H(s.by||'')+' · '+H(fdt(s.at)):now?'You are learning this now':'Coming up')+'</div>'+
         (m?'<button type="button" class="lnrm" data-lm="'+H(m.id)+'">'+IC('book')+' '+H(m.t)+(best(LN.d.mine||[],m.id)&&best(LN.d.mine||[],m.id).pass?' · ✓ passed':'')+'</button>':'')+'</div></div>'}).join('')+'</div></div>'});
   return h}
-var ORK=function(T){var k=[];(T.pw||[]).forEach(function(_,i){k.push('pw'+i)});(T.docs||[]).forEach(function(d){k.push('doc:'+d.id)});k.push('gk');return k};
+var ORK=function(T){if(T.orient&&T.orient.gko)return['gk'];var k=[];(T.pw||[]).forEach(function(_,i){k.push('pw'+i)});(T.docs||[]).forEach(function(d){k.push('doc:'+d.id)});k.push('gk');return k};
 function orCard(){var T=LN.tp;if(!T||T.err)return'';var o=T.orient,seen=(o&&o.seen)||{},K=ORK(T),n=K.filter(function(k){return seen[k]}).length;
-  return'<button type="button" class="lnmod" id="ln_or"><span class="lnic">'+IC('star')+'</span><span class="lnmt"><b>Orientation and store documents</b><small>Our history, culture and service · employee handbook · attendance policy · get to know you</small></span>'+
+  return'<button type="button" class="lnmod" id="ln_or"><span class="lnic">'+IC('star')+'</span><span class="lnmt"><b>Orientation and store documents</b><small>'+(o&&o.gko?'Get to know you and your profile picture · handbook and policy to read any time':'Our history, culture and service · employee handbook · attendance policy · get to know you')+'</small></span>'+
     (o?(n>=K.length?'<span class="lnst ok">✓ Done</span>':'<span class="lnst no">'+IC('pin')+' Assigned · '+n+'/'+K.length+'</span>'):'<span class="lnst">Open ›</span>')+'</button>'}
 function seenIt(k){var T=LN.tp;if(!T)return;T.orient=T.orient||{seen:{}};T.orient.seen=T.orient.seen||{};if(T.orient.seen[k])return;T.orient.seen[k]=Date.now();tpCall({op:'seen',k:k}).then(function(r){if(LN.tp.orient)LN.tp.orient.seen=r.seen},function(){})}
 function renderOr(box){var T=LN.tp,seen=(T.orient&&T.orient.seen)||{},h='<button class="back" type="button" id="ln_back">‹ All modules</button>';
   if(LN.doc){var d=LN.doc;box.innerHTML='<button class="back" type="button" id="ln_back">‹ Orientation</button><div class="card lndoc"><h3>'+H(d.t)+'</h3><div class="lndocb">'+d.html+'</div></div>';$('ln_back').onclick=function(){LN.doc=null;render();scrollTo(0,0)};return}
-  h+='<div class="card"><h3>Welcome to Chick-fil-A TigerTown</h3><p class="small" style="margin:0">Start here. Watch the Pathway videos, read the handbook and the attendance policy, then tell us about you. You can come back to the documents at any time.</p></div>';
-  var G={};(T.pw||[]).forEach(function(x,i){(G[x.g]=G[x.g]||[]).push({x:x,i:i})});
-  Object.keys(G).forEach(function(g){h+='<div class="card"><h3>'+H(g)+'</h3><div class="lnlinks">'+G[g].map(function(o){return'<a class="lnlink'+(seen['pw'+o.i]?' seen':'')+'" href="'+H(o.x.u)+'" target="_blank" rel="noopener" data-sk="pw'+o.i+'">'+(seen['pw'+o.i]?'✓ ':IC('play')+' ')+H(o.x.t)+'</a>'}).join('')+'</div></div>'});
-  h+='<div class="card"><h3>Store documents</h3><div class="lnlinks">'+(T.docs||[]).map(function(d){return'<button type="button" class="lnlink'+(seen['doc:'+d.id]?' seen':'')+'" data-doc="'+H(d.id)+'">'+(seen['doc:'+d.id]?'✓ ':IC('doc')+' ')+H(d.t)+'</button>'}).join('')+'</div><p class="small" id="ln_dmsg"></p></div>';
+  var gko=!!(T.orient&&T.orient.gko);
+  h+='<div class="card"><h3>Welcome to Chick-fil-A TigerTown</h3><p class="small" style="margin:0">'+(gko?'Tell us about you and add a profile picture. The handbook and attendance policy are below to read any time.':'Start here. Watch the Pathway videos, read the handbook and the attendance policy, then tell us about you. You can come back to the documents at any time.')+'</p></div>';
+  h+=picCard();
+  var G={};if(gko)G={};else(T.pw||[]).forEach(function(x,i){(G[x.g]=G[x.g]||[]).push({x:x,i:i})});
+  (T.pw||[]).forEach(function(){});Object.keys(G).forEach(function(g){h+='<div class="card"><h3>'+H(g)+'</h3><div class="lnlinks">'+G[g].map(function(o){return'<a class="lnlink'+(seen['pw'+o.i]?' seen':'')+'" href="'+H(o.x.u)+'" target="_blank" rel="noopener" data-sk="pw'+o.i+'">'+(seen['pw'+o.i]?'✓ ':IC('play')+' ')+H(o.x.t)+'</a>'}).join('')+'</div></div>'});
+  h+='<div class="card"><h3>Store documents'+(gko?' <span class="small">(read any time)</span>':'')+'</h3><div class="lnlinks">'+(T.docs||[]).map(function(d){return'<button type="button" class="lnlink'+(seen['doc:'+d.id]?' seen':'')+'" data-doc="'+H(d.id)+'">'+(seen['doc:'+d.id]?'✓ ':IC('doc')+' ')+H(d.t)+'</button>'}).join('')+'</div><p class="small" id="ln_dmsg"></p></div>';
   var g=T.gk&&T.gk.ans||{};h+='<div class="card"><h3>Get to know you</h3><p class="small" style="margin:0 0 8px">Your leaders will see this on your profile. You can change it later.</p>'+
     (T.gkq||[]).map(function(q){return'<label class="wide" style="margin-top:8px">'+H(q[1])+'<input data-gk="'+H(q[0])+'" value="'+H(g[q[0]]||'')+'" maxlength="400"></label>'}).join('')+
     '<div class="actions" style="margin-top:10px"><button class="primary" type="button" id="ln_gks">'+(T.gk?'Save changes':'Send to my leaders')+'</button></div>'+(T.gk?'<p class="small">Last saved '+H(fdt(T.gk.at))+'</p>':'')+'</div>';
-  box.innerHTML=h;$('ln_back').onclick=function(){LN.or=false;render();scrollTo(0,0)};
+  box.innerHTML=h;wirePic(box,function(){var y=scrollY;renderOr(box);scrollTo(0,y)});$('ln_back').onclick=function(){LN.or=false;render();scrollTo(0,0)};
   box.querySelectorAll('[data-sk]').forEach(function(a){a.addEventListener('click',function(){seenIt(a.dataset.sk);setTimeout(function(){var y=scrollY;renderOr(box);scrollTo(0,y)},300)})});
   box.querySelectorAll('[data-doc]').forEach(function(b){b.onclick=function(){b.disabled=true;$('ln_dmsg').textContent='Opening…';tpCall({op:'doc',id:b.dataset.doc}).then(function(r){LN.doc=r.doc;seenIt('doc:'+r.doc.id);render();scrollTo(0,0)},function(e){b.disabled=false;$('ln_dmsg').textContent=e.message})}});
   $('ln_gks').onclick=function(){var a={},btn=this;box.querySelectorAll('[data-gk]').forEach(function(i){a[i.dataset.gk]=i.value.trim()});btn.disabled=true;btn.textContent='Saving…';
@@ -205,4 +207,30 @@ var st=document.createElement('style');st.textContent=
 document.head.appendChild(st);
 /* the app may open straight on Learn (#learn) before this file loaded */
 if($('v_ln')&&!$('v_ln').hidden)window.lnShow();
+
+/* ===== Profile pictures (Dec 30 2026): send one; it shows after the admin approves it. window.picOf(name) -> image or '' ===== */
+var PIC={pics:null,mine:null,busy:false,at:0,byName:{}};
+function picNK(n){return String(n||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim()}
+function picLoad(force){if(PIC.busy||(!force&&PIC.pics&&Date.now()-PIC.at<300000))return Promise.resolve();if(!(window.L&&L.me))return Promise.resolve();PIC.busy=true;
+  return tpCall({op:'pics'}).then(function(r){PIC.busy=false;PIC.pics=r.pics||{};PIC.mine=r.mine;PIC.nq=r.nq||0;PIC.at=Date.now();PIC.byName={};Object.keys(PIC.pics).forEach(function(u){var e=PIC.pics[u];PIC.byName[picNK(e.n)]=e.img;var w=picNK(e.n).split(' ');if(w.length>2)PIC.byName[w[0]+' '+w[w.length-1]]=e.img});
+    try{document.dispatchEvent(new CustomEvent('tt-pics'))}catch(e){}},function(){PIC.busy=false})}
+window.picLoad=picLoad;
+window.picOf=function(n){if(!PIC.pics){picLoad();return''}var k=picNK(n);if(PIC.byName[k])return PIC.byName[k];var w=k.split(' ');return w.length>1?(PIC.byName[w[0]+' '+w[w.length-1]]||''):''};
+window.picNq=function(){return PIC.nq||0};
+function myPic(){var me=window.L&&L.me;if(!me||!PIC.pics)return'';return PIC.pics[me.id]?PIC.pics[me.id].img:''}
+function picCard(){if(!PIC.pics){picLoad().then(function(){if(LN.or)render()});return''}var cur=myPic(),pend=PIC.mine;
+  return'<div class="card lnpic"><h3>Profile picture</h3><div class="lnpicrow"><span class="lnpicav">'+(pend?'<img src="'+pend.img+'" alt="Your new picture, waiting for approval">':cur?'<img src="'+cur+'" alt="Your profile picture">':'<span>'+H(String((L.me&&L.me.name)||'?').split(/\s+/).map(function(w){return w[0]||''}).slice(0,2).join(''))+'</span>')+'</span>'+
+    '<div><p class="small" style="margin:0 0 8px">'+(pend?'Waiting for approval. It shows once the admin approves it.':cur?'This is on your profile, schedule and setups.':'Add a clear photo of your face. It shows after the admin approves it.')+'</p>'+
+    '<label class="lnpicbtn">'+(cur||pend?'Choose a new picture':'Add a picture')+'<input type="file" accept="image/*" id="ln_pic" hidden></label>'+(cur||pend?' <button type="button" class="lnpicx" id="ln_picx">Remove</button>':'')+'</div></div></div>'}
+function picShrink(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onerror=rej;fr.onload=function(){var im=new Image();im.onerror=function(){rej(new Error('That file is not a picture.'))};im.onload=function(){var S=192,c=document.createElement('canvas');c.width=S;c.height=S;var x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);res(c.toDataURL('image/jpeg',0.82))};im.src=fr.result};fr.readAsDataURL(file)})}
+function wirePic(box,redraw){var f=box.querySelector('#ln_pic');if(f)f.onchange=function(){var file=f.files&&f.files[0];if(!file)return;toast('Sending your picture…');
+    picShrink(file).then(function(img){return tpCall({op:'picset',img:img}).then(function(){PIC.mine={pend:true,img:img,at:Date.now()};toast('Sent. It shows after the admin approves it.');redraw()})}).catch(function(e){toast(e.message||'That picture did not work.')})};
+  var x=box.querySelector('#ln_picx');if(x)x.onclick=function(){if(!confirm('Remove your profile picture?'))return;tpCall({op:'picdel'}).then(function(){var me=L.me&&L.me.id;if(PIC.pics&&me)delete PIC.pics[me];PIC.mine=null;picLoad(true);toast('Removed.');redraw()},function(e){toast(e.message)})}}
+window.ttPicCard=picCard;window.ttWirePic=wirePic;
+/* admin: approve or reject pictures (level 4 only) */
+window.picReview=function(el){if(!el)return;if(!(window.LV&&LV()===4)){el.innerHTML='';return}el.innerHTML='<p class="small">Loading…</p>';
+  tpCall({op:'picq'}).then(function(r){var q=r.q||[];if(!q.length){el.innerHTML='<p class="small">No pictures waiting.</p>';return}
+    el.innerHTML='<div class="lnpicq">'+q.map(function(e){return'<div class="lnpicqi"><img src="'+e.img+'" alt="Picture from '+H(e.n)+'"><b>'+H(e.n)+'</b><small>'+(e.had?'Replaces their current picture':'New')+'</small><div class="row"><button type="button" class="primary" data-pok="'+H(e.id)+'">Approve</button><button type="button" data-pno="'+H(e.id)+'">Reject</button></div></div>'}).join('')+'</div>';
+    el.querySelectorAll('[data-pok],[data-pno]').forEach(function(b){b.onclick=function(){var ok=!!b.dataset.pok,id=b.dataset.pok||b.dataset.pno;b.disabled=true;tpCall({op:'picok',id:id,ok:ok}).then(function(r2){PIC.nq=r2.n;toast(ok?'Approved.':'Rejected.');picLoad(true);window.picReview(el)},function(e2){b.disabled=false;toast(e2.message)})}})},function(e){el.innerHTML='<p class="small">'+H(e.message)+'</p>'})};
+document.addEventListener('tt-signin',function(){picLoad(true)});setTimeout(function(){picLoad()},1500);
 })();

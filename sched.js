@@ -32,6 +32,7 @@ function box(){return $('v_sc')}
 function loadMe(){return lbCall({op:'me'}).then(function(r){SC.me=r;SC.err='';render()},function(e){SC.err=e.message;render()})}
 function loadWk(w){SC.busy=true;render();return lbCall({op:'wk',wk:w||SC.ws||mon(today())}).then(function(r){takeWk(r)},function(e){SC.busy=false;T(e.message);render()})}
 function takeWk(r){SC.undo=[];SC._snap=null;SC.busy=false;if(!SC.wk&&cs()&&!SC.taskSeen){SC.taskSeen=1;var off=false;try{off=localStorage.getItem('ttTasksOff')==='1'||sessionStorage.getItem('ttTasks')==='1'}catch(e){}if(!off)SC.tasks=true}SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
+document.addEventListener('tt-pics',function(){try{render()}catch(e){}});
 window.scShow=function(){if(!SC.me)loadMe();if(cs()&&!SC.wk&&!SC.busy)loadWk();render()};
 if(typeof view!=='undefined'&&view==='sched')setTimeout(function(){window.scShow()},0);
 window.scBack=function(){if(SC.rEd){SC.rEd=null;render();return true}if(SC.prof&&!SC.ed){SC.prof=null;render();return true}if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
@@ -636,7 +637,7 @@ function rosHtml(){var d=SC.rd||today(),r=SC.ros&&SC.ros.d===d?SC.ros:null,td=to
   var gs={};rows.forEach(function(x){(gs[x.g]=gs[x.g]||[]).push(x)});
   GRPS.concat(Object.keys(gs).filter(function(g){return GRPS.indexOf(g)<0})).forEach(function(g){var L2=gs[g];if(!L2)return;
     h+='<section class="srgrp" style="--gc:'+gcol(g)+'"><h4>'+H(g)+'<small>'+L2.length+'</small></h4>'+L2.map(function(x){var live=d===td&&x.s<=nm&&nm<x.e;
-      return'<'+(r.can?'button':'div')+' class="srrow'+(live?' live':'')+'"'+(r.can?' data-rsh="'+H(x.id)+'"':'')+'><span class="srav" aria-hidden="true">'+H(x.n.split(' ').map(function(w){return w[0]||''}).slice(0,2).join(''))+'</span><span class="srmain"><b>'+H(x.n)+'</b><span class="srtime">'+H(hmL(x.s)+' – '+hmL(x.e))+'</span><small>'+H(x.pos||(x.sd==='boh'?'BOH':'FOH'))+'</small></span><span class="srright"><b>'+(Math.round((x.e-x.s)/6)/10)+'h</b>'+(x.wh!=null?'<small>'+(Math.round(x.wh*10)/10)+'h week</small>':'')+(live?'<em>On now</em>':'')+'</span></'+(r.can?'button':'div')+'>'}).join('')+'</section>'});
+      return'<'+(r.can?'button':'div')+' class="srrow'+(live?' live':'')+'"'+(r.can?' data-rsh="'+H(x.id)+'"':'')+'><span class="srav" aria-hidden="true">'+(window.picOf&&picOf(x.n)?'<img src="'+picOf(x.n)+'" alt="">':H(x.n.split(' ').map(function(w){return w[0]||''}).slice(0,2).join('')))+'</span><span class="srmain"><b>'+H(x.n)+'</b><span class="srtime">'+H(hmL(x.s)+' – '+hmL(x.e))+'</span><small>'+H(x.pos||(x.sd==='boh'?'BOH':'FOH'))+'</small></span><span class="srright"><b>'+(Math.round((x.e-x.s)/6)/10)+'h</b>'+(x.wh!=null?'<small>'+(Math.round(x.wh*10)/10)+'h week</small>':'')+(live?'<em>On now</em>':'')+'</span></'+(r.can?'button':'div')+'>'}).join('')+'</section>'});
   if(!rows.length)h+='<p class="small">No one matches “'+H(SC.rq)+'”.</p>';
   return h+'</div>'}
 function rEdHtml(){var r=SC.ros,x=r&&r.rows.filter(function(y){return y.id===SC.rEd})[0];if(!x)return'';var e=SC.rEdV||(SC.rEdV={s:x.s,e:x.e,sd:x.sd,pos:x.pos});
