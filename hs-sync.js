@@ -174,7 +174,8 @@ function sigSync(){
   var post=function(u,b){return fetch('/forecasting/api/forecast/'+u,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
   show('Reading the 15-minute forecast from CFA Signal…<br><small>Keep this tab open.</small>');
   Promise.all([post('forecasts',{locationId:loc,startDate:Y(d0)+'T00:00:00',endDate:Y(end)+'T00:15:01',granularity:'QUARTERHOUR',forecastType:'sales'}),
-    post('actuals',{locationId:loc,startDateTime:Y(d0)+'T00:00:00',endDateTime:Y(now)+'T00:15:01',granularity:'QUARTERHOUR',forecastType:'sales'}).catch(function(){return null})]).then(function(r){
+    (function(){var ps=[],t=new Date(d0);while(t<now){var a=Y(t),b2=new Date(t);b2.setDate(b2.getDate()+1);ps.push(post('actuals',{locationId:loc,startDateTime:a+'T00:00:00',endDateTime:Y(b2)+'T00:00:01',granularity:'QUARTERHOUR',forecastType:'sales'}).catch(function(){return null}));t=b2}
+      return Promise.all(ps).then(function(rs){var ds={};rs.forEach(function(x){if(x&&x.dollarSales)Object.keys(x.dollarSales).forEach(function(k){ds[k]=x.dollarSales[k]})});return{dollarSales:ds}})})()]).then(function(r){
     var all={},slot=function(t){var m=String(t).match(/T(\d\d):(\d\d)/);return m?(+m[1]*4+Math.floor(+m[2]/15)):-1};
     var day=function(d){return all[d]=all[d]||{f:0,e:0,a:null,q:new Array(96).fill(0),qa:null}};
     ((r[0]&&r[0].forecast&&r[0].forecast.forecasts)||[]).forEach(function(x){var d=String(x.dateTime).slice(0,10),i=slot(x.dateTime);if(i<0)return;var v=day(d);v.f+=x.totalUsageForecastRaw||0;v.e+=x.totalUsageForecast||0;v.q[i]+=x.totalUsageForecast||0});
