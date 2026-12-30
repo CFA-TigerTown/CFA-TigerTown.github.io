@@ -33,7 +33,7 @@ function loadWk(w){SC.busy=true;render();return lbCall({op:'wk',wk:w||SC.ws||mon
 function takeWk(r){SC.busy=false;SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
 window.scShow=function(){if(!SC.me)loadMe();if(lv()>=2&&SC.tab==='build'&&!SC.wk)loadWk();render()};
 if(typeof view!=='undefined'&&view==='sched')setTimeout(function(){window.scShow()},0);
-window.scBack=function(){if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
+window.scBack=function(){if(SC.prof&&!SC.ed){SC.prof=null;render();return true}if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
 
 /* ---------- jobs (like HotSchedules job codes), colored ---------- */
 var JC=['#004f71','#3a7d44','#b35c00','#6b3fa0','#a3133a','#00838f','#5d6d1e','#8a5a00'];
@@ -72,11 +72,12 @@ function warns(x){var w=[],p=pBy(x.u);if(!p)return['This person is not on the te
 
 /* ---------- render ---------- */
 function render(){var b=box();if(!b||b.hidden)return;var y=window.scrollY,h='';
-  if(lv()>=2)h+='<div class="sctabs" role="tablist">'+[['mine','My schedule'],['build','Build'],['req','Requests'+(reqCount()?' ('+reqCount()+')':'')],['set','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
+  if(lv()>=2)h+='<div class="sctabs" role="tablist">'+[['mine','My schedule'],['build','Build'],['req','Requests'+(reqCount()?' ('+reqCount()+')':'')],['rep','Reports'],['set','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
   if(SC.fcPend)h+=fcPendHtml();
-  if(SC.tab==='mine'||lv()<2)h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else h+=setHtml();
-  if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();
-  b.innerHTML=h;wire(b);if(!SC.ed&&!SC.goalEd)window.scrollTo(0,y)}
+  if(SC.tab==='mine'||lv()<2)h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else h+=setHtml();
+  if(SC.prof)h+=profHtml();if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();
+  var ps=document.querySelector('.scprof .scsp'),py=ps?ps.scrollTop:0;
+  b.innerHTML=h;wire(b);wireProf(b);wireDrag(b);wireRep(b);if(SC.prof){var ps2=document.querySelector('.scprof .scsp');if(ps2)ps2.scrollTop=py}if(!SC.ed&&!SC.goalEd)window.scrollTo(0,y)}
 function reqCount(){if(!SC.wk)return 0;return SC.wk.to.filter(function(x){return x.st==='pending'}).length+SC.wk.sw.filter(function(x){return x.st==='pending'}).length}
 
 /* ----- My schedule ----- */
@@ -97,12 +98,25 @@ function stTxt(s){return{pending:'Waiting',ok:'Approved',no:'Denied',open:'Open'
 function offerHtml(){var r=SC.me,x=r.shifts.filter(function(s){return s.id===SC.offer})[0];if(!x)return'';
   return'<div class="card scoffer"><h3>Release or trade this shift</h3><p class="small">'+H(dl(x.d)+' '+rng(x.s,x.e))+'</p><label class="small">Who should get it?<select id="sc_oto"><option value="">Anyone (put it in the shift pool)</option>'+r.team.map(function(p){return'<option value="'+H(p.id)+'">'+H(p.n)+'</option>'}).join('')+'</select></label>'+
     '<p class="small">You keep the shift until a manager approves the pickup.</p><div class="scbtns"><button class="primary" id="sc_osend">Send</button><button id="sc_ocx">Cancel</button></div></div>'}
-function avHtml(r){var a=r.av||{d:[null,null,null,null,null,null,null]},h='<div class="card"><h3>My availability</h3><p class="small" style="margin:0 0 8px">When you can work each week. Managers see this when they build the schedule.</p><div class="scav">';
-  for(var i=0;i<6;i++){var v=a.d?a.d[i]:null,mode=v==null?'any':!v.length?'no':'set',r0=v&&v[0]?v[0]:[360,1320];
-    h+='<div class="scavr"><b>'+DOW[i]+'</b><select data-avm="'+i+'"><option value="any"'+(mode==='any'?' selected':'')+'>Any time</option><option value="set"'+(mode==='set'?' selected':'')+'>Only…</option><option value="no"'+(mode==='no'?' selected':'')+'>Not available</option></select>'+
-      '<span class="scavt"'+(mode==='set'?'':' hidden')+' id="sc_avt'+i+'"><select data-avf="'+i+'">'+tOpts(r0[0],300,1380)+'</select> to <select data-avt="'+i+'">'+tOpts(r0[1],360,1440)+'</select></span></div>'}
-  h+='</div><label class="small">Most hours a week (blank = no limit)<input id="sc_avmax" type="number" min="0" max="60" inputmode="numeric" value="'+(a.max||'')+'"></label><label class="small">Note for managers<input id="sc_avnote" maxlength="300" value="'+H(a.note||'')+'" placeholder="Example: school until 3p on weekdays"></label>'+
-    '<button class="primary" id="sc_avsave">Save availability</button>'+(a.upd?'<span class="small" style="margin-left:8px">Saved '+H(new Date(a.upd).toLocaleDateString())+'</span>':'')+'</div>';return h}
+/* availability editor (same one for "My availability" and a manager editing someone's profile): up to 3 time ranges a day */
+function avBlank(){return{d:[null,null,null,null,null,null,null],max:0,note:''}}
+function avCopy(a){a=a||avBlank();return{d:(a.d||[]).slice(0,7).map(function(v){return v==null?null:v.map(function(r){return[r[0],r[1]]})}).concat([null,null,null,null,null,null,null]).slice(0,7),max:a.max||0,note:a.note||''}}
+function avRows(st){var h='';for(var i=0;i<6;i++){var v=st.d[i],mode=v==null?'any':!v.length?'no':'set';
+    h+='<div class="scavr'+(mode==='no'?' na':'')+'"><b>'+DOW[i]+'</b><select data-avm="'+i+'" aria-label="'+DOW[i]+'"><option value="any"'+(mode==='any'?' selected':'')+'>Any time</option><option value="set"'+(mode==='set'?' selected':'')+'>Only these times</option><option value="no"'+(mode==='no'?' selected':'')+'>Not available</option></select>';
+    if(mode==='set')h+='<span class="scavts">'+v.map(function(r,k){return'<span class="scavt"><select data-avf="'+i+'|'+k+'" aria-label="From">'+tOpts(r[0],240,1425)+'</select><span>to</span><select data-avt="'+i+'|'+k+'" aria-label="To">'+tOpts(r[1],255,1440)+'</select>'+(v.length>1?'<button type="button" class="scavx" data-avx="'+i+'|'+k+'" aria-label="Remove this time">✕</button>':'')+'</span>'}).join('')+(v.length<3?'<button type="button" class="scavadd" data-ava="'+i+'">+ Add a time</button>':'')+'</span>';
+    h+='</div>'}return h}
+function avMount(el,st){if(!el)return;el.innerHTML=avRows(st);var g=function(x){var a=x.split('|');return[+a[0],+a[1]]};
+  el.querySelectorAll('[data-avm]').forEach(function(x){x.onchange=function(){var i=+x.dataset.avm;st.d[i]=x.value==='any'?null:x.value==='no'?[]:[[360,840]];avMount(el,st)}});
+  el.querySelectorAll('[data-avf]').forEach(function(x){x.onchange=function(){var a=g(x.dataset.avf);st.d[a[0]][a[1]][0]=+x.value}});
+  el.querySelectorAll('[data-avt]').forEach(function(x){x.onchange=function(){var a=g(x.dataset.avt);st.d[a[0]][a[1]][1]=+x.value}});
+  el.querySelectorAll('[data-avx]').forEach(function(x){x.onclick=function(){var a=g(x.dataset.avx);st.d[a[0]].splice(a[1],1);avMount(el,st)}});
+  el.querySelectorAll('[data-ava]').forEach(function(x){x.onclick=function(){var i=+x.dataset.ava,v=st.d[i],l=v[v.length-1],s0=Math.min(1380,(l?l[1]:600)+120);v.push([s0,Math.min(1440,s0+300)]);avMount(el,st)}})}
+function avCheck(st){for(var i=0;i<7;i++){var v=st.d[i];if(!v)continue;for(var k=0;k<v.length;k++)if(v[k][1]<=v[k][0])return DOW[i]+': the end time is before the start.'}return''}
+function avSum(a){if(!a||!a.d)return'Any time';var o=[];for(var i=0;i<6;i++){var v=a.d[i];if(v==null)continue;o.push(DOW[i]+' '+(v.length?v.map(function(r){return rng(r[0],r[1])}).join(', '):'off'))}return o.length?o.join(' · '):'Any time'}
+function avHtml(r){if(!SC.avMe)SC.avMe=avCopy(r.av);var a=SC.avMe;
+  return'<div class="card"><h3>My availability</h3><p class="small" style="margin:0 0 8px">When you can work each week. Managers see this when they build the schedule.</p><div class="scav" id="sc_avbox"></div>'+
+    '<label class="small">Most hours a week (blank = no limit)<input id="sc_avmax" type="number" min="0" max="60" inputmode="numeric" value="'+(a.max||'')+'"></label><label class="small">Note for managers<input id="sc_avnote" maxlength="300" value="'+H(a.note||'')+'" placeholder="Example: school until 3p on weekdays"></label>'+
+    '<button class="primary" id="sc_avsave">Save availability</button>'+(r.av&&r.av.upd?'<span class="small" style="margin-left:8px">Saved '+H(new Date(r.av.upd).toLocaleDateString())+'</span>':'')+'</div>'}
 function toHtml(r){var h='<div class="card"><h3>Time off</h3><div class="scto"><label class="small">First day<input type="date" id="sc_tof" min="'+today()+'"></label><label class="small">Last day<input type="date" id="sc_tot" min="'+today()+'"></label></div>'+
   '<label class="small scchk"><input type="checkbox" id="sc_topart"> Only part of the day</label><div class="scto" id="sc_toparts" hidden><label class="small">From<select id="sc_tos">'+tOpts(360,300,1380)+'</select></label><label class="small">To<select id="sc_toe">'+tOpts(840,360,1440)+'</select></label></div>'+
   '<label class="small">Reason (optional)<input id="sc_towhy" maxlength="200"></label><button class="primary" id="sc_tosend">Request time off</button>';
@@ -119,29 +133,41 @@ function notifHtml(r){var can='serviceWorker' in navigator&&'PushManager' in win
 function buildHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">Loading the week…</p></div>';
   var days=w.days.slice(0,6).concat(SC.sh.some(function(x){return x.d===w.days[6]})?[w.days[6]]:[]);
   var st=w.week.pub?(SC.dirty||w.week.dirty?'<span class="scchip warn">Changed since posted</span>':'<span class="scchip ok">Posted</span>'):'<span class="scchip">Draft</span>';
-  var h='<div class="card scwkbar"><div class="scwknav"><button id="sc_prev" aria-label="Previous week">‹</button><div><b>Week of '+H(dlong(w.wk))+'</b> '+st+'</div><button id="sc_next" aria-label="Next week">›</button></div>'+
+  var h='<div class="schs"><div class="card scwkbar"><div class="scwknav"><button id="sc_prev" aria-label="Previous week">‹</button><div><b>Week of '+H(dlong(w.wk))+'</b> '+st+'</div><button id="sc_next" aria-label="Next week">›</button></div>'+
     '<div class="scseg" role="group" aria-label="Side">'+['foh','boh','all'].map(function(s){return'<button class="'+(SC.side===s?'on':'')+'" data-scs="'+s+'">'+(s==='all'?'All':s.toUpperCase())+'</button>'}).join('')+'</div>'+
     '<label class="small scchk"><input type="checkbox" id="sc_school"'+(schoolWeek()?'':' checked')+'> No school this week (minor hour limits relax)</label></div>';
   var S=0,Hh=0,B=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d);B+=budget(d)});var lab=0;days.forEach(function(d){lab+=dayCost(d)});var lp=S?lab/S*100:0,pr=Hh?S/Hh:0,gw=w.goalWk||{},gl=gw.lp||w.set.lp,gp=gw.prod||w.set.prod;
   h+='<div class="scsum"><div><span>Proj. sales</span><b>'+(S?money(S):'—')+'</b></div><div><span>Hours</span><b>'+f1(Hh)+'</b>'+(S?'<small>budget '+f1(B)+'</small>':'')+'</div><div class="'+(S?(lp<=gl?'ok':'lo'):'')+'"><span>Labor %</span><b>'+(S?f1(lp)+'%':'—')+'</b><small>goal &lt; '+gl+'%</small></div><div class="'+(S?(pr>=gp?'ok':'lo'):'')+'"><span>SPLH</span><b>'+(S?'$'+f1(pr):'—')+'</b><small>goal $'+gp+'+</small></div><button class="scmini" id="sc_goal">Goals</button></div>';
   if(!S)h+='<p class="small" style="margin:0 0 8px">No forecast for this week yet. '+(lv()>=3?'Sync it from CFA Signal (Settings › Forecast).':'Ask the admin to sync the forecast.')+'</p>';
-  h+='<div class="sctools"><div class="scseg" role="group" aria-label="View"><button class="'+(SC.view==='week'?'on':'')+'" data-scv="week">Week</button><button class="'+(SC.view==='day'?'on':'')+'" data-scv="day">Day</button></div><button id="sc_auto">Auto-fill</button><button id="sc_copy"'+(w.prev.length?'':' disabled')+'>Copy last week</button><button id="sc_hs"'+(Object.keys(w.hs).length?'':' disabled')+'>Import HotSchedules</button><button id="sc_clear">Clear</button></div>';
+  h+='<div class="sctools"><div class="scseg" role="group" aria-label="View"><button class="'+(SC.view==='week'?'on':'')+'" data-scv="week">Week</button><button class="'+(SC.view==='day'?'on':'')+'" data-scv="day">Day</button></div><details class="scmenu" id="sc_tools"><summary>Tools ▾</summary><div class="scmenul" role="menu">'+
+    '<button role="menuitem" id="sc_auto">Auto-fill this week</button><button role="menuitem" id="sc_copy"'+(w.prev.length?'':' disabled')+'>Copy last week</button>'+
+    '<div class="scmenur"><span>Copy from</span><select id="sc_cpwk">'+[2,3,4,5,6].map(function(n){var k=addD(w.wk,-7*n);return'<option value="'+k+'">'+H(dlong(k))+'</option>'}).join('')+'</select><button id="sc_cpgo" class="scmini">Copy</button></div>'+
+    '<button role="menuitem" id="sc_hs"'+(Object.keys(w.hs).length?'':' disabled')+'>Import from HotSchedules</button><hr>'+
+    '<button role="menuitem" id="sc_print">Print this week</button><button role="menuitem" id="sc_csv">Export this week (CSV)</button><button role="menuitem" id="sc_torep">Reports…</button><hr>'+
+    '<button role="menuitem" id="sc_clear" class="lo">Clear '+(SC.side==='all'?'all shifts':SC.side.toUpperCase()+' shifts')+'</button></div></details><button id="sc_print2" class="scdesk">Print</button></div>';
   var has={};SC.sh.forEach(function(x){has[x.u]=1});
   var ppl=P().filter(function(p){return(SC.side==='all'||p.sd===SC.side||SC.sh.some(function(x){return x.u===p.id&&x.sd===SC.side}))&&(SC.who!=='sch'||has[p.id])}).sort(function(a,b){return(has[b.id]?1:0)-(has[a.id]?1:0)||a.n.localeCompare(b.n)});
   h+='<div class="sctools"><div class="scseg" role="group" aria-label="Who"><button class="'+(SC.who!=='sch'?'on':'')+'" data-scw="all">Everyone</button><button class="'+(SC.who==='sch'?'on':'')+'" data-scw="sch">Scheduled only</button></div><input id="sc_find" class="scfind" placeholder="Find a name" value="'+H(SC.find||'')+'"></div>';
   if(SC.find){var fq=SC.find.toLowerCase();ppl=ppl.filter(function(p){return p.n.toLowerCase().indexOf(fq)>=0})}
   if(SC.view==='day')h+=dayHtml(days,ppl);else h+=weekHtml(days,ppl);
   if(!ppl.length)h+='<p class="small">No one on this side yet. People come from the portal sign-in list.</p>';
-  h+='<div class="scfoot"><button id="sc_save"'+(SC.dirty?'':' disabled')+'>'+(SC.dirty?'Save draft':'Saved')+'</button><button class="primary" id="sc_pub">'+(w.week.pub?'Post changes':'Post schedule')+'</button>'+(w.week.pub?'<button id="sc_unpub" class="scmini">Unpost</button>':'')+'</div>';
+  h+='<div class="scfoot"><button id="sc_save"'+(SC.dirty?'':' disabled')+'>'+(SC.dirty?'Save draft':'Saved')+'</button><button class="primary" id="sc_pub">'+(w.week.pub?'Post changes':'Post schedule')+'</button>'+(w.week.pub?'<button id="sc_unpub" class="scmini">Unpost</button>':'')+'</div></div>';
   return h}
-/* week grid with HotSchedules-style totals rows under it */
-function weekHtml(days,ppl){var w=SC.wk,side=SC.side==='all'?null:SC.side,h='<div class="scgridw"><table class="scgrid"><thead><tr><th class="scname">Employee</th>'+days.map(function(d){return'<th><button class="scdayl" data-scd="'+d+'">'+H(dl(d))+'</button></th>'}).join('')+'<th>Week</th></tr></thead><tbody>';
-  ppl.forEach(function(p){var t=wkHrs(p.id),ot=Number(w.set.ot)||40,bad=SC.sh.some(function(x){return x.u===p.id&&warns(x).length});
-    h+='<tr><th class="scname"><b>'+H(p.n)+'</b><small>'+(p.mn?(p.mn==='14'?'14–15':'16–17')+' · ':'')+(p.sd==='boh'?'BOH':'FOH')+(bad?' · ⚠':'')+'</small></th>';
-    days.forEach(function(d){var mine=SC.sh.filter(function(x){return x.u===p.id&&x.d===d&&(!side||x.sd===side)}).sort(function(a,b){return a.s-b.s}),to=toOf(p.id,d),a=avOf(p.id,d),na=a&&!a.length;
-      h+='<td class="'+(to?(to.st==='ok'?'scoff':'scoffp'):na?'scna':'')+'" data-scc="'+H(p.id)+'|'+d+'">'+mine.map(function(x){return'<button class="scchipx'+(warns(x).length?' bad':'')+'" style="--jc:'+jcol(x.pos)+'" data-sce="'+x.id+'">'+H(rng(x.s,x.e))+(x.pos?'<i>'+H(x.pos)+'</i>':'')+'</button>'}).join('')+
-        (!mine.length?'<span class="sccellhint">'+(to?(to.st==='ok'?'Time off':'Off?'):na?'Unavailable':'+')+'</span>':'')+'</td>'});
-    h+='<td class="scwt'+(t>ot?' lo':'')+'">'+f1(t)+'</td></tr>'});
+/* week grid, laid out like the HotSchedules week view: people grouped by side, hours by each name, daily hours and labor in the day headers,
+   unavailable and time off shaded in the cells. Click a name for the profile. On a computer, drag a shift to move it (hold Ctrl to copy). */
+function weekHtml(days,ppl){var w=SC.wk,side=SC.side==='all'?null:SC.side,ot=Number(w.set.ot)||40;
+  var dh=function(d){var s=sales(d),hh=dayHrs(d,side),lp=s&&hh?dayCost(d)/s*100:0;return'<th class="scdh'+(d===today()?' now':'')+'"><button class="scdayl" data-scd="'+d+'" title="Open the day view"><b>'+DOW[dow(d)]+'</b> '+H(dl(d).split(' ')[1])+'</button><small>'+f1(hh)+' h'+(s?' · <span class="'+(lp&&lp<=goal(d).lp?'ok':lp?'lo':'')+'">'+(lp?f1(lp)+'%':'—')+'</span>':'')+'</small></th>'};
+  var h='<div class="scgridw"><table class="scgrid"><thead><tr><th class="scname">Employee <small>'+ppl.length+'</small></th>'+days.map(dh).join('')+'<th class="scwt">Hours</th></tr></thead><tbody>';
+  var groups=SC.side==='all'?[['foh','Front of house'],['boh','Back of house']]:[[SC.side,SC.side==='boh'?'Back of house':'Front of house']];
+  groups.forEach(function(g){var gp=ppl.filter(function(p){return SC.side!=='all'||p.sd===g[0]});if(!gp.length)return;var gh=0;gp.forEach(function(p){SC.sh.forEach(function(x){if(x.u===p.id&&(!side||x.sd===side))gh+=hrs(x.s,x.e)})});
+    h+='<tr class="scgrp"><th class="scname" colspan="1">'+H(g[1])+'</th><td colspan="'+(days.length+1)+'">'+gp.length+' people · '+f1(gh)+' hours</td></tr>';
+    gp.forEach(function(p){var t=wkHrs(p.id),avw=w.av[p.id],mx=avw&&avw.max,bad=SC.sh.some(function(x){return x.u===p.id&&warns(x).length});
+      h+='<tr><th class="scname"><button class="scpn" data-scp="'+H(p.id)+'" title="Open profile: availability, time off, info">'+H(p.n)+'</button><small>'+(p.mn?(p.mn==='14'?'14–15':'16–17')+' · ':'')+(p.sd==='boh'?'BOH':'FOH')+(mx?' · max '+mx:'')+(bad?' · <span class="lo">⚠</span>':'')+'</small></th>';
+      days.forEach(function(d){var mine=SC.sh.filter(function(x){return x.u===p.id&&x.d===d&&(!side||x.sd===side)}).sort(function(a,b){return a.s-b.s}),to=toOf(p.id,d),a=avOf(p.id,d),na=a&&!a.length;
+        h+='<td class="'+(to?(to.st==='ok'?'scoff':'scoffp'):na?'scna':'')+'" data-scc="'+H(p.id)+'|'+d+'">'+mine.map(function(x){return'<button class="scchipx'+(warns(x).length?' bad':'')+'" draggable="true" style="--jc:'+jcol(x.pos)+'" data-sce="'+x.id+'" title="'+H(rng(x.s,x.e)+' · '+f1(hrs(x.s,x.e))+' h'+(x.pos?' · '+x.pos:'')+(x.note?' · '+x.note:''))+'">'+H(rng(x.s,x.e))+(x.pos?'<i>'+H(x.pos)+'</i>':'')+'</button>'}).join('')+
+          (to?'<span class="sccellnote">'+(to.st==='ok'?'Time off':'Requested off')+(to.s!=null?' '+H(rng(to.s,to.e)):'')+'</span>':na?'<span class="sccellnote">Unavailable</span>':a&&a.length?'<span class="sccellnote av">Avail. '+H(a.map(function(r){return rng(r[0],r[1])}).join(', '))+'</span>':'')+
+          '<span class="scadd" aria-hidden="true">+</span></td>'});
+      h+='<td class="scwt'+(t>ot||(mx&&t>mx)?' lo':'')+'">'+f1(t)+'</td></tr>'})});
   var row=function(lbl,fn,tot,cls){return'<tr class="sctot'+(cls?' '+cls:'')+'"><th class="scname">'+lbl+'</th>'+days.map(function(d){return'<td>'+fn(d)+'</td>'}).join('')+'<td>'+tot+'</td></tr>'};
   var S=0,Hh=0,lab=0;days.forEach(function(d){S+=sales(d);Hh+=dayHrs(d);lab+=dayCost(d)});
   var lpC=function(d){var s=sales(d),hh=dayHrs(d);if(!s||!hh)return'—';var v=dayCost(d)/s*100;return'<span class="'+(v<=goal(d).lp?'ok':'lo')+'">'+f1(v)+'%</span>'},prC=function(d){var s=sales(d),hh=dayHrs(d);if(!s||!hh)return'—';var v=s/hh;return'<span class="'+(v>=goal(d).prod?'ok':'lo')+'">$'+f1(v)+'</span>'};
@@ -149,6 +175,13 @@ function weekHtml(days,ppl){var w=SC.wk,side=SC.side==='all'?null:SC.side,h='<di
     row('Labor $',function(d){return dayHrs(d)?money(dayCost(d)):'—'},Hh?money(lab):'—')+row('Labor %',lpC,S&&Hh?f1(lab/S*100)+'%':'—')+row('SPLH',prC,S&&Hh?'$'+f1(S/Hh):'—')+
     row('Goal',function(d){var g=goal(d);return'<small>&lt;'+g.lp+'% · $'+g.prod+(w.goalDay[d]?' ★':'')+'</small>'},'','scg')+'</tfoot></table></div>';
   return h}
+/* drag a shift to another cell: move it (Ctrl / Alt / Cmd = copy) */
+function wireDrag(b){var drag=null;
+  b.querySelectorAll('.scgrid [data-sce]').forEach(function(x){x.ondragstart=function(ev){drag=x.dataset.sce;try{ev.dataTransfer.setData('text/plain',drag);ev.dataTransfer.effectAllowed='copyMove'}catch(e){}x.classList.add('drag')};x.ondragend=function(){x.classList.remove('drag');b.querySelectorAll('.dropok').forEach(function(t){t.classList.remove('dropok')})}});
+  b.querySelectorAll('.scgrid td[data-scc]').forEach(function(td){td.ondragover=function(ev){if(!drag)return;ev.preventDefault();td.classList.add('dropok')};td.ondragleave=function(){td.classList.remove('dropok')};
+    td.ondrop=function(ev){ev.preventDefault();td.classList.remove('dropok');var id=drag;drag=null;var x=SC.sh.filter(function(y){return y.id===id})[0];if(!x)return;var a=td.dataset.scc.split('|'),cp=ev.ctrlKey||ev.altKey||ev.metaKey;
+      if(!cp&&x.u===a[0]&&x.d===a[1])return;var p=pBy(a[0]),o={id:cp?uid():x.id,u:a[0],d:a[1],s:x.s,e:x.e,sd:x.sd,pos:x.pos||'',note:x.note||''};
+      if(cp)SC.sh.push(o);else Object.assign(x,o);SC.dirty=true;render();var ws=warns(cp?o:x);T((cp?'Copied to ':'Moved to ')+(p?p.n.split(' ')[0]:'')+' '+dl(a[1])+'.'+(ws.length?' ⚠ '+ws[0]:''))}})}
 /* day view: one bar per shift on a 5a–11p line, and how many people are on each hour (like HotSchedules' day chart) */
 function dayHtml(days,ppl){var w=SC.wk,d=SC.day&&days.indexOf(SC.day)>=0?SC.day:(days.indexOf(today())>=0?today():days[0]),side=SC.side==='all'?null:SC.side,A=300,Z=1380,span=Z-A;SC.day=d;
   var h='<div class="scdaynav">'+days.map(function(x){return'<button class="'+(x===d?'on':'')+'" data-scd="'+x+'">'+H(dl(x))+'</button>'}).join('')+'</div>';
@@ -156,7 +189,7 @@ function dayHtml(days,ppl){var w=SC.wk,d=SC.day&&days.indexOf(SC.day)>=0?SC.day:
   var cnt=function(m){var n=0;SC.sh.forEach(function(x){if(x.d===d&&(!side||x.sd===side)&&x.s<m+60&&x.e>m)n++});return n};
   h+='<div class="scgantt"><div class="scgrow2 scghd"><span></span><div class="scgline">'+hours.map(function(m){return'<i style="left:'+((m-A)/span*100)+'%">'+H(hm(m))+'</i>'}).join('')+'</div></div>';
   ppl.forEach(function(p){var mine=SC.sh.filter(function(x){return x.u===p.id&&x.d===d&&(!side||x.sd===side)});var to=toOf(p.id,d);if(!mine.length&&!SC.dayAll)return;
-    h+='<div class="scgrow2"><b class="scgn">'+H(p.n.split(' ')[0]+' '+(p.n.split(' ')[1]||'').charAt(0))+'</b><div class="scgline" data-scc="'+H(p.id)+'|'+d+'">'+mine.map(function(x){var l=Math.max(0,(x.s-A)/span*100),wd=Math.max(4,(Math.min(Z,x.e)-Math.max(A,x.s))/span*100);
+    h+='<div class="scgrow2"><button class="scgn scpn" data-scp="'+H(p.id)+'">'+H(p.n.split(' ')[0]+' '+(p.n.split(' ')[1]||'').charAt(0))+'</button><div class="scgline" data-scc="'+H(p.id)+'|'+d+'">'+mine.map(function(x){var l=Math.max(0,(x.s-A)/span*100),wd=Math.max(4,(Math.min(Z,x.e)-Math.max(A,x.s))/span*100);
       return'<button class="scbar'+(warns(x).length?' bad':'')+'" style="left:'+l+'%;width:'+wd+'%;--jc:'+jcol(x.pos)+'" data-sce="'+x.id+'">'+H(rng(x.s,x.e))+(x.pos?' · '+H(x.pos):'')+'</button>'}).join('')+(to?'<span class="scgoff">'+(to.st==='ok'?'Time off':'Off?')+'</span>':'')+'</div></div>'});
   h+='<div class="scgrow2 scgcnt"><b class="scgn">On</b><div class="scgline">'+hours.map(function(m){var n=cnt(m);return'<i style="left:'+((m-A)/span*100)+'%;width:'+(60/span*100)+'%" class="'+(n?'':'z')+'">'+n+'</i>'}).join('')+'</div></div></div>';
   h+='<label class="small scchk"><input type="checkbox" id="sc_dayall"'+(SC.dayAll?' checked':'')+'> Show everyone (tap a row to add a shift)</label>';
@@ -182,7 +215,7 @@ function goalHtml(){var w=SC.wk,g=w.goalWk||{};
 function reqHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">Loading…</p></div>';var nm=function(id){var p=pBy(id);return p?p.n:'?'};
   var to=w.to.filter(function(x){return x.st==='pending'}),sw=w.sw.filter(function(x){return x.st==='pending'}),op=w.sw.filter(function(x){return x.st==='open'});
   var h='<div class="card"><h3>Time off to approve</h3>'+(to.length?to.map(function(x){var clash=SC.sh.filter(function(y){return y.u===x.u&&y.d>=x.from&&y.d<=x.to}).length;
-    return'<div class="scrow"><div><b>'+H(x.n||nm(x.u))+'</b> '+H(dlong(x.from)+(x.to!==x.from?' – '+dlong(x.to):''))+(x.s!=null?' '+H(rng(x.s,x.e)):'')+(x.why?'<div class="small">'+H(x.why)+'</div>':'')+(clash?'<div class="small lo">Has '+clash+' shift'+(clash>1?'s':'')+' then in this week</div>':'')+'</div><span class="scbtn2"><button class="scmini scgo" data-tos="'+x.id+'|ok">Approve</button><button class="scmini" data-tos="'+x.id+'|no">Deny</button></span></div>'}).join(''):'<p class="small">Nothing waiting.</p>')+'</div>';
+    return'<div class="scrow"><div><button class="scpn" data-scp="'+H(x.u)+'">'+H(x.n||nm(x.u))+'</button> '+H(dlong(x.from)+(x.to!==x.from?' – '+dlong(x.to):''))+(x.s!=null?' '+H(rng(x.s,x.e)):'')+(x.why?'<div class="small">'+H(x.why)+'</div>':'')+(clash?'<div class="small lo">Has '+clash+' shift'+(clash>1?'s':'')+' then in this week</div>':'')+'</div><span class="scbtn2"><button class="scmini scgo" data-tos="'+x.id+'|ok">Approve</button><button class="scmini" data-tos="'+x.id+'|no">Deny</button></span></div>'}).join(''):'<p class="small">Nothing waiting.</p>')+'</div>';
   h+='<div class="card"><h3>Shift pickups to approve</h3>'+(sw.length?sw.map(function(x){return'<div class="scrow"><div><b>'+H(x.tn)+'</b> takes <b>'+H(x.fn)+'</b>’s shift<div class="small">'+H(dl(x.d)+' '+rng(x.s,x.e))+'</div></div><span class="scbtn2"><button class="scmini scgo" data-sws="'+x.id+'|ok">Approve</button><button class="scmini" data-sws="'+x.id+'|no">Deny</button></span></div>'}).join(''):'<p class="small">Nothing waiting.</p>')+'</div>';
   if(op.length)h+='<div class="card"><h3>Posted for pickup</h3>'+op.map(function(x){return'<div class="scrow"><div><b>'+H(x.fn)+'</b> '+H(dl(x.d)+' '+rng(x.s,x.e))+(x.to?'<div class="small">offered to '+H(nm(x.to))+'</div>':'')+'</div><button class="scmini" data-swx="'+x.id+'">Cancel</button></div>'}).join('')+'</div>';
   return h}
@@ -193,7 +226,7 @@ function setHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">L
     '<label class="small scchk"><input type="checkbox" id="sc_sfeed"'+(s.feed?' checked':'')+'> Setups use the posted schedule (instead of the HotSchedules sync)</label><button class="primary" id="sc_ssave">Save</button>'+
     '<p class="small" style="margin:8px 0 0">'+w.em+' team member'+(w.em===1?' has':'s have')+' an email on file. '+w.nps+' get phone notifications.</p></div>';
   h+='<div class="card"><h3>Minors</h3><p class="small" style="margin:0 0 8px">Mark minors so the schedule warns about hour limits: 14–15 (federal and Alabama limits) and 16–17 in school (no 10p–5a before a school day). Check the rules with HR.</p><div class="scminors">'+
-    P().map(function(p){return'<label class="scmr"><span>'+H(p.n)+'</span><select data-mn="'+H(p.id)+'"><option value="">Adult</option><option value="14"'+(p.mn==='14'?' selected':'')+'>14–15</option><option value="16"'+(p.mn==='16'?' selected':'')+'>16–17 in school</option></select><select data-sdp="'+H(p.id)+'"><option value="foh"'+(p.sd==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(p.sd==='boh'?' selected':'')+'>BOH</option></select></label>'}).join('')+'</div><button class="primary" id="sc_msave">Save minors and sides</button></div>';
+    P().map(function(p){return'<label class="scmr"><button type="button" class="scpn" data-scp="'+H(p.id)+'">'+H(p.n)+'</button><select data-mn="'+H(p.id)+'"><option value="">Adult</option><option value="14"'+(p.mn==='14'?' selected':'')+'>14–15</option><option value="16"'+(p.mn==='16'?' selected':'')+'>16–17 in school</option></select><select data-sdp="'+H(p.id)+'"><option value="foh"'+(p.sd==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(p.sd==='boh'?' selected':'')+'>BOH</option></select></label>'}).join('')+'</div><button class="primary" id="sc_msave">Save minors and sides</button></div>';
   if(lv()>=3)h+='<div class="card"><h3>Team data from HotSchedules</h3><p class="small">'+(w.hsAt?'Last synced '+H(new Date(w.hsAt).toLocaleString())+'. '+Object.keys(w.wg||{}).length+' pay rates on file.':'Not synced yet.')+' Brings in availability, max hours, pay rates, emails and time off. Pay rates are seen only by the admin and directors. Others see labor cost from the average wage.</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://app.hotschedules.com/" target="_blank" rel="noopener">HotSchedules</a>, signed in.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Team data</b>, then <b>Send to Portal</b>.</li></ol></div>';
   if(lv()>=3)h+='<div class="card"><h3>Forecast</h3><p class="small">'+(Object.keys(w.fc).length?'This week has a forecast for '+Object.keys(w.fc).length+' days.':'No forecast for this week yet.')+'</p><ol class="small" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>Open <a href="https://signal-core.signalui.cfahome.com/forecasting?product-items=breader&type=sales&granularity=week&view=table" target="_blank" rel="noopener">Forecasting in CFA Signal</a>, signed in, and wait for the numbers.</li><li>Tap your <b>Sync to Portal</b> bookmark, then <b>Send to Portal</b>. It reads this week and the next 2.</li></ol></div>';
   return h}
@@ -209,10 +242,9 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
   on('sc_osend',function(){var to=$('sc_oto').value,id=SC.offer;SC.offer=null;lbCall({op:'sw',offer:id,toU:to}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message);render()})});
   q('[data-swc]').forEach(function(x){x.onclick=function(){lbCall({op:'sw',cancel:x.dataset.swc}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message)})}});
   q('[data-swt]').forEach(function(x){x.onclick=function(){x.disabled=true;lbCall({op:'sw',take:x.dataset.swt}).then(function(r){SC.me=r;T(r.msg);render()},function(e){x.disabled=false;T(e.message)})}});
-  q('[data-avm]').forEach(function(x){x.onchange=function(){var t=$('sc_avt'+x.dataset.avm);if(t)t.hidden=x.value!=='set'}});
-  on('sc_avsave',function(){var d=[];for(var i=0;i<7;i++){var m=b.querySelector('[data-avm="'+i+'"]');if(!m){d.push(null);continue}
-      if(m.value==='any')d.push(null);else if(m.value==='no')d.push([]);else{var f=+b.querySelector('[data-avf="'+i+'"]').value,t=+b.querySelector('[data-avt="'+i+'"]').value;if(t<=f){T(DOW[i]+': the end time is before the start.');return}d.push([[f,t]])}}
-    lbCall({op:'av',av:{d:d,max:$('sc_avmax').value,note:$('sc_avnote').value}}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message)})});
+  avMount($('sc_avbox'),SC.avMe||avBlank());
+  on('sc_avsave',function(){var st=SC.avMe,e=avCheck(st);if(e){T(e);return}st.max=$('sc_avmax').value;st.note=$('sc_avnote').value;
+    lbCall({op:'av',av:{d:st.d,max:st.max,note:st.note}}).then(function(r){SC.me=r;SC.avMe=null;T(r.msg);render()},function(e){T(e.message)})});
   var tp=$('sc_topart');if(tp)tp.onchange=function(){$('sc_toparts').hidden=!tp.checked};
   on('sc_tosend',function(){var f=$('sc_tof').value,t=$('sc_tot').value||f,part=$('sc_topart').checked;if(!f){T('Pick the first day off.');return}
     var o={from:f,to:t,why:$('sc_towhy').value};if(part){o.s=+$('sc_tos').value;o.e=+$('sc_toe').value;if(o.e<=o.s){T('The end time is before the start.');return}}
@@ -248,6 +280,12 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
     var ids={};P().forEach(function(p){ids[p.id]=1});var n=0,skip=0;src.forEach(function(x){var d=addD(x.d,7);if(!ids[x.u]||toOf(x.u,d)){skip++;return}if(SC.sh.some(function(y){return y.u===x.u&&y.d===d&&y.s<x.e&&x.s<y.e}))return;SC.sh.push({id:uid(),u:x.u,d:d,s:x.s,e:x.e,sd:x.sd,pos:x.pos||'',note:''});n++});
     SC.dirty=true;render();T(n+' shifts copied from last week.'+(skip?' '+skip+' skipped (time off or not on the team now).':''))});
   on('sc_hs',importHs);on('sc_auto',autoFill);
+  var tl=$('sc_tools');if(tl)tl.querySelectorAll('button[role=menuitem]').forEach(function(x){x.addEventListener('click',function(){tl.open=false})});
+  on('sc_cpgo',function(){var src=$('sc_cpwk').value,dl7=Math.round((Date.parse(SC.ws)-Date.parse(src))/864e5);lbCall({op:'wk',wk:src}).then(function(r){
+    var ids={};P().forEach(function(p){ids[p.id]=1});var n=0,skip=0;(r.week.shifts||[]).filter(function(x){return SC.side==='all'||x.sd===SC.side}).forEach(function(x){var d=addD(x.d,dl7);if(!ids[x.u]||toOf(x.u,d)){skip++;return}if(SC.sh.some(function(y){return y.u===x.u&&y.d===d&&y.s<x.e&&x.s<y.e}))return;SC.sh.push({id:uid(),u:x.u,d:d,s:x.s,e:x.e,sd:x.sd,pos:x.pos||'',note:''});n++});
+    if(tl)tl.open=false;SC.dirty=SC.dirty||n>0;render();T(n+' shifts copied from the week of '+dlong(src)+'.'+(skip?' '+skip+' skipped (time off or not on the team now).':''))},function(e){T(e.message)})});
+  on('sc_print',printWeek);on('sc_print2',printWeek);on('sc_csv',function(){var w=SC.wk,rows=[['Name','Side','Day','Date','Start','End','Hours','Job','Note']];SC.sh.slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.s-b.s}).forEach(function(x){var p=pBy(x.u);rows.push([p?p.n:'',x.sd.toUpperCase(),DOW[dow(x.d)],x.d,hmL(x.s),hmL(x.e),f1(hrs(x.s,x.e)),x.pos||'',x.note||''])});csvDl('schedule-week-'+w.wk+'.csv',rows)});
+  on('sc_torep',function(){SC.tab='rep';render()});
   on('sc_goal',function(){SC.goalEd=true;render()});on('sc_gx',function(){SC.goalEd=false;render()});on('sc_gx2',function(){SC.goalEd=false;render()});
   on('sc_gws',function(){goalSave({wkg:SC.ws,lp:$('sc_gwl').value,prod:$('sc_gwp').value})});
   q('[data-gds]').forEach(function(x){x.onclick=function(){var d=x.dataset.gds;goalSave({day:d,lp:b.querySelector('[data-gdl="'+d+'"]').value,prod:b.querySelector('[data-gdp="'+d+'"]').value})}});
@@ -297,6 +335,106 @@ function pickFor(d,s,e,sd){var ot=Number(SC.wk.set.ot)||40,best=null;
     var sc=-t*2+(rn?rs/rn:0)+Math.random();if(!best||sc>best.sc)best={id:p.id,sc:sc}});
   return best&&best.id}
 
+
+
+/* ---------- print + CSV helpers ---------- */
+function csvDl(name,rows){var t=rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\r\n'),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+function printHtml(title,body){var w=window.open('','_blank');if(!w){T('Pop-up blocked. Allow pop-ups for this site to print.');return}
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+H(title)+'</title><style>body{font:12px/1.35 -apple-system,Segoe UI,Arial,sans-serif;margin:18px;color:#111}h1{font-size:18px;margin:0 0 2px}p{margin:0 0 10px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee}tr.g th,tr.g td{background:#ddd;font-weight:700}.off{background:#f6dede}.na{background:#eee;color:#777}small{color:#555}@page{size:landscape;margin:10mm}</style></head><body><h1>'+H(title)+'</h1><p>Chick-fil-A TigerTown · printed '+H(new Date().toLocaleString())+'</p>'+body+'<script>setTimeout(function(){print()},300)<\/script></body></html>');w.document.close()}
+function printWeek(){var w=SC.wk,days=w.days.slice(0,6).concat(SC.sh.some(function(x){return x.d===w.days[6]})?[w.days[6]]:[]),side=SC.side==='all'?null:SC.side,has={};SC.sh.forEach(function(x){if(!side||x.sd===side)has[x.u]=1});
+  var ppl=P().filter(function(p){return has[p.id]}),b='<table><tr><th>Name</th>'+days.map(function(d){return'<th>'+H(dl(d))+'</th>'}).join('')+'<th>Hours</th></tr>';
+  ['foh','boh'].forEach(function(sd){var gp=ppl.filter(function(p){return SC.sh.some(function(x){return x.u===p.id&&x.sd===sd})});if(!gp.length||(side&&side!==sd))return;b+='<tr class="g"><td colspan="'+(days.length+2)+'">'+(sd==='boh'?'Back of house':'Front of house')+'</td></tr>';
+    gp.forEach(function(p){b+='<tr><td><b>'+H(p.n)+'</b></td>'+days.map(function(d){var m=SC.sh.filter(function(x){return x.u===p.id&&x.d===d&&x.sd===sd}),to=toOf(p.id,d);return'<td class="'+(to&&to.st==='ok'?'off':'')+'">'+m.map(function(x){return H(rng(x.s,x.e))+(x.pos?'<br><small>'+H(x.pos)+'</small>':'')}).join('<br>')+(to&&to.st==='ok'&&!m.length?'<small>Time off</small>':'')+'</td>'}).join('')+'<td>'+f1(wkHrs(p.id))+'</td></tr>'})});
+  b+='<tr class="g"><td>Hours</td>'+days.map(function(d){return'<td>'+f1(dayHrs(d,side))+'</td>'}).join('')+'<td></td></tr></table>';
+  printHtml('Schedule – week of '+dlong(w.wk)+(side?' ('+side.toUpperCase()+')':''),b)}
+
+/* ---------- Reports (like the HotSchedules report list) ---------- */
+var REPS=[['avail','Availability Report','Who can work when, for each day of the week.'],['timeoff','Time Off & Request Report','Time off by date, with status.'],['sched','Schedule Report','Every shift by day, in start-time order.'],
+  ['roster','Weekly Roster','Names down the side, days across. Good to print.'],['hours','Employee Hours Report','Hours each person is scheduled, overtime and max-hour flags.'],['labor','Labor Report','Sales forecast vs hours, labor % and productivity by day.'],
+  ['offered','Offered Shifts Report','Shifts given away, traded and picked up.'],['skills','Skill Levels Report','Position ratings for each person.'],['team','Team List','Name, side, minor status, email and max hours.']];
+function repHtml(){var R=SC.rep||(SC.rep={id:null,from:SC.ws||mon(today()),to:addD(SC.ws||mon(today()),6),side:'all',q:'',st:'all',data:null});
+  var h='<div class="screp"><div class="card screpnav"><h3>Reports</h3>'+REPS.map(function(r){return'<button class="'+(R.id===r[0]?'on':'')+'" data-rep="'+r[0]+'"><b>'+r[1]+'</b><small>'+r[2]+'</small></button>'}).join('')+'</div><div class="screpbody">';
+  if(!R.id)return h+'<div class="card"><p class="small">Pick a report.</p></div></div></div>';
+  var meta=REPS.filter(function(r){return r[0]===R.id})[0],needRange=['timeoff','sched','hours','labor','offered','roster'].indexOf(R.id)>=0;
+  h+='<div class="card"><div class="screph"><h3>'+meta[1]+'</h3><span><button id="sc_rprint">Print</button><button id="sc_rcsv">CSV</button></span></div><div class="screpf">'+
+    (needRange?'<label class="small">From<input type="date" id="sc_rf" value="'+R.from+'"></label><label class="small">To<input type="date" id="sc_rt" value="'+R.to+'"></label>':'')+
+    '<label class="small">Side<select id="sc_rs"><option value="all">All</option><option value="foh"'+(R.side==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(R.side==='boh'?' selected':'')+'>BOH</option></select></label>'+
+    (R.id==='timeoff'||R.id==='offered'?'<label class="small">Status<select id="sc_rst"><option value="all">All</option><option value="pending"'+(R.st==='pending'?' selected':'')+'>Waiting</option><option value="ok"'+(R.st==='ok'?' selected':'')+'>Approved</option><option value="no"'+(R.st==='no'?' selected':'')+'>Denied</option>'+(R.id==='offered'?'<option value="open"'+(R.st==='open'?' selected':'')+'>Open</option>':'')+'</select></label>':'')+
+    '<label class="small">Name<input id="sc_rq" value="'+H(R.q)+'" placeholder="All"></label><button class="primary" id="sc_rgo">Run</button></div>';
+  if(SC.dirty&&['sched','roster','hours','labor'].indexOf(R.id)>=0)h+='<p class="small lo">The week you are building has unsaved changes. Reports use saved shifts.</p>';
+  if(!R.data)return h+'<p class="small">'+(R.busy?'Loading…':'Set the filters, then Run.')+'</p></div></div></div>';
+  var t=repTable();R.last=t;
+  h+='<p class="small">'+t.note+'</p><div class="scgridw screpw"><table class="screpT"><thead><tr>'+t.head.map(function(c){return'<th>'+H(c)+'</th>'}).join('')+'</tr></thead><tbody>'+(t.rows.length?t.rows.map(function(r){return'<tr'+(r.cls?' class="'+r.cls+'"':'')+'>'+r.c.map(function(c,i){return'<td'+(r.tc&&r.tc[i]?' class="'+r.tc[i]+'"':'')+'>'+H(c)+'</td>'}).join('')+'</tr>'}).join(''):'<tr><td colspan="'+t.head.length+'">Nothing to show.</td></tr>')+'</tbody></table></div></div></div></div>';
+  return h}
+function repTable(){var R=SC.rep,D=R.data,ppl=D.people.filter(function(p){return(R.side==='all'||p.sd===R.side)&&(!R.q||p.n.toLowerCase().indexOf(R.q.toLowerCase())>=0)}),byId={};D.people.forEach(function(p){byId[p.id]=p});
+  var ok=function(u){var p=byId[u];return p&&(R.side==='all'||p.sd===R.side)&&(!R.q||p.n.toLowerCase().indexOf(R.q.toLowerCase())>=0)},nm=function(u){return byId[u]?byId[u].n:'?'},range=dlong(D.from)+' – '+dlong(D.to);
+  var days=[];for(var d=D.from;d<=D.to;d=addD(d,1))days.push(d);
+  var sh=D.shifts.filter(function(x){return ok(x.u)&&(R.side==='all'||x.sd===R.side)});
+  var wage=function(u){return(D.wg&&D.wg[u])||Number(D.set.wage)||13};
+  if(R.id==='avail'){var rows=ppl.map(function(p){var a=D.av[p.id];return{c:[p.n,p.sd.toUpperCase()].concat([0,1,2,3,4,5].map(function(i){var v=a&&a.d?a.d[i]:null;return v==null?'Available all day':!v.length?'Unavailable all day':'Partially: '+v.map(function(r){return rng(r[0],r[1])}).join(', ')})).concat([a&&a.max?a.max:'',a?(a.src==='hs'?'HotSchedules':'Portal'):'Not set']),
+      tc:[0,0].concat([0,1,2,3,4,5].map(function(i){var v=a&&a.d?a.d[i]:null;return v==null?'':!v.length?'na':'part'}))}});
+    var full=[0,1,2,3,4,5].map(function(i){return ppl.filter(function(p){var a=D.av[p.id];return!a||!a.d||a.d[i]==null}).length});
+    return{head:['Name','Side','Mon','Tue','Wed','Thu','Fri','Sat','Max hrs','Source'],rows:rows,note:ppl.length+' people. Available all day: '+full.map(function(n,i){return DOW[i]+' '+n}).join(', ')+'.'}}
+  if(R.id==='timeoff'){var tos=D.tos.filter(function(x){return ok(x.u)&&(R.st==='all'||x.st===R.st)}).sort(function(a,b){return a.from<b.from?-1:a.from>b.from?1:0});
+    return{head:['Dates','Time','Name','Side','Reason','Status','Approved by','Source'],rows:tos.map(function(x){return{c:[dlong(x.from)+(x.to!==x.from?' – '+dlong(x.to):''),x.s!=null?rng(x.s,x.e):'All day',nm(x.u),(byId[x.u]||{}).sd==='boh'?'BOH':'FOH',x.why||'',stTxt(x.st),x.by||'',x.src==='hs'?'HotSchedules':'Portal'],tc:[0,0,0,0,0,x.st]}}),note:range+': '+tos.length+' requests ('+tos.filter(function(x){return x.st==='pending'}).length+' waiting).'}}
+  if(R.id==='sched'){var rows=[];days.forEach(function(d){var m=sh.filter(function(x){return x.d===d}).sort(function(a,b){return a.s-b.s||a.e-b.e});if(!m.length)return;var hh=0;m.forEach(function(x){hh+=hrs(x.s,x.e)});rows.push({cls:'g',c:[dl(d),m.length+' shifts',f1(hh)+' hours','','','']});
+      m.forEach(function(x){rows.push({c:['',hmL(x.s)+' – '+hmL(x.e),nm(x.u),x.sd.toUpperCase(),x.pos||'',f1(hrs(x.s,x.e))+(x.pub?'':' (draft)')]})})});
+    return{head:['Day','Time','Name','Side','Job','Hours'],rows:rows,note:range+': '+sh.length+' shifts.'}}
+  if(R.id==='roster'){var rd=days.slice(0,14),rows=ppl.filter(function(p){return sh.some(function(x){return x.u===p.id})}).map(function(p){var t=0;return{c:[p.n].concat(rd.map(function(d){var m=sh.filter(function(x){return x.u===p.id&&x.d===d}).sort(function(a,b){return a.s-b.s});m.forEach(function(x){t+=hrs(x.s,x.e)});var to=D.tos.filter(function(x){return x.u===p.id&&x.st==='ok'&&d>=x.from&&d<=x.to})[0];return m.length?m.map(function(x){return rng(x.s,x.e)}).join(', '):to?'Off':''})).concat([f1(t)])}});
+    return{head:['Name'].concat(rd.map(dl)).concat(['Hours']),rows:rows,note:range+(days.length>14?' (first 14 days)':'')+': '+rows.length+' people scheduled.'}}
+  if(R.id==='hours'){var ot=Number(D.set.ot)||40,rows=ppl.map(function(p){var t=0,c=0,n=0,dd={};sh.forEach(function(x){if(x.u===p.id){var hh=hrs(x.s,x.e);t+=hh;c+=hh*wage(p.id);n++;dd[x.d]=1}});var mx=D.av[p.id]&&D.av[p.id].max;
+      return{t:t,c:[p.n,p.sd.toUpperCase(),n,Object.keys(dd).length,f1(t),mx||'',D.wg?'$'+Math.round(c):'',(days.length<=7&&t>ot?'Over '+ot+' ':'')+(mx&&days.length<=7&&t>mx?'Over max':'')],tc:[0,0,0,0,0,0,0,'lo']}}).filter(function(r){return r.t>0}).sort(function(a,b){return b.t-a.t});
+    var tot=0;rows.forEach(function(r){tot+=r.t});return{head:['Name','Side','Shifts','Days','Hours','Max hrs',D.wg?'Labor $':'','Flags'],rows:rows,note:range+': '+rows.length+' people, '+f1(tot)+' hours.'+(days.length>7?' Overtime flags show only for a 7-day range.':'')}}
+  if(R.id==='labor'){var TS=0,TH=0,TC=0,rows=days.map(function(d){var f=D.fc[d],sv=f?(f.e!=null&&f.e>0?f.e:f.f):0,hh=0,c=0;sh.forEach(function(x){if(x.d===d){hh+=hrs(x.s,x.e);c+=hrs(x.s,x.e)*wage(x.u)}});TS+=sv;TH+=hh;TC+=c;var g=D.goals[d]||{lp:20,prod:85},lp=sv&&hh?c/sv*100:0,pr=hh?sv/hh:0;
+      return{c:[dl(d),sv?money(sv):'—',f&&f.a?money(f.a):'',f1(hh),money(c),lp?f1(lp)+'%':'—',pr?'$'+f1(pr):'—','< '+g.lp+'% · $'+g.prod],tc:[0,0,0,0,0,lp?(lp<=g.lp?'ok':'lo'):'',pr?(pr>=g.prod?'ok':'lo'):'']}}).filter(function(r,i){return dow(days[i])<6||r.c[3]!=='0'});
+    rows.push({cls:'g',c:['Total',TS?money(TS):'—','',f1(TH),money(TC),TS&&TH?f1(TC/TS*100)+'%':'—',TH?'$'+f1(TS/TH):'—','']});
+    return{head:['Day','Proj. sales','Actual sales','Hours','Labor $','Labor %','SPLH','Goal'],rows:rows,note:range+'. Labor $ uses '+(D.wg?'each person’s pay rate':'the average wage $'+D.set.wage)+'.'}}
+  if(R.id==='offered'){var sw=D.sws.filter(function(x){return ok(x.from)&&(R.st==='all'||x.st===R.st)}).sort(function(a,b){return a.d<b.d?-1:1});
+    return{head:['Shift','Time','Given by','Taken by','Offered to','Status'],rows:sw.map(function(x){return{c:[dl(x.d),rng(x.s,x.e),x.fn||nm(x.from),x.tn||'',x.to&&!x.tn?nm(x.to):'',stTxt(x.st)],tc:[0,0,0,0,0,x.st]}}),note:range+': '+sw.length+' shifts.'}}
+  if(R.id==='skills'){var pos={};ppl.forEach(function(p){Object.keys(p.s||{}).forEach(function(k){pos[k]=1})});var cols=Object.keys(pos).sort();
+    return{head:['Name','Side'].concat(cols),rows:ppl.map(function(p){return{c:[p.n,p.sd.toUpperCase()].concat(cols.map(function(k){var v=(p.s||{})[k];return v==null||v===''?'':v}))}}),note:ppl.length+' people, '+cols.length+' positions. Ratings 0–10 from Training.'}}
+  return{head:['Name','Side','Minor','Email','Max hrs','Level'],rows:ppl.map(function(p){var a=D.av[p.id];return{c:[p.n,p.sd.toUpperCase(),p.mn?(p.mn==='14'?'14–15':'16–17'):'',(D.em||{})[p.id]||'',a&&a.max?a.max:'',['','Team member','Manager','Director','Admin'][p.lvl]||p.lvl]}}),note:ppl.length+' people.'}}
+function wireRep(b){var R=SC.rep;if(!R)return;b.querySelectorAll('[data-rep]').forEach(function(x){x.onclick=function(){R.id=x.dataset.rep;if(R.data)render();else runRep()}});
+  var on=function(id,f){var e=$(id);if(e)e.onclick=f};
+  on('sc_rgo',function(){var f=$('sc_rf'),t=$('sc_rt');if(f){R.from=f.value||R.from;R.to=(t&&t.value)||R.to}R.side=$('sc_rs').value;R.q=$('sc_rq').value.trim();var st=$('sc_rst');if(st)R.st=st.value;runRep()});
+  on('sc_rcsv',function(){var t=R.last;if(!t)return;csvDl(R.id+'-'+R.from+'.csv',[t.head].concat(t.rows.map(function(r){return r.c})))});
+  on('sc_rprint',function(){var t=R.last;if(!t)return;var m=REPS.filter(function(r){return r[0]===R.id})[0];printHtml(m[1],'<p>'+H(t.note)+'</p><table><tr>'+t.head.map(function(c){return'<th>'+H(c)+'</th>'}).join('')+'</tr>'+t.rows.map(function(r){return'<tr class="'+(r.cls||'')+'">'+r.c.map(function(c,i){return'<td class="'+(r.tc&&r.tc[i]==='na'?'na':'')+'">'+H(c)+'</td>'}).join('')+'</tr>'}).join('')+'</table>')})}
+function runRep(){var R=SC.rep;R.busy=true;R.data=null;render();lbCall({op:'rep',from:R.from,to:R.to}).then(function(r){R.busy=false;R.data=r;R.from=r.from;R.to=r.to;render()},function(e){R.busy=false;T(e.message);render()})}
+/* ---------- person profile (click a name): availability, time off, info, shifts ---------- */
+function openProf(u,tab){SC.prof={u:u,tab:tab||'av',data:null,av:null};render();
+  lbCall({op:'pget',u:u}).then(function(r){if(!SC.prof||SC.prof.u!==u)return;SC.prof.data=r;SC.prof.av=avCopy(r.av);render()},function(e){T(e.message);SC.prof=null;render()})}
+function profTake(r,msg){var pr=SC.prof;if(r.person&&pr){pr.data=r.person;pr.av=avCopy(r.person.av)}
+  if(r.week){var keep=SC.dirty?SC.sh:null;SC.wk=r;SC.ws=r.wk;SC.sh=keep||JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=!!keep}
+  T(msg||r.msg||'Saved.');render()}
+function profHtml(){var pr=SC.prof,d=pr.data,p=pBy(pr.u)||(d&&d.p)||{n:''},t=SC.sh?wkHrs(pr.u):0;
+  var h='<div class="scsheet scprof" role="dialog" aria-modal="true" aria-label="'+H(p.n)+'"><div class="scsbg" id="sc_px2"></div><div class="scsp wide">';
+  h+='<div class="scsh"><div class="scph"><span class="scav0">'+H((p.n||'?').split(' ').map(function(x){return x.charAt(0)}).slice(0,2).join(''))+'</span><div><b>'+H(p.n)+'</b><div class="small">'+(p.sd==='boh'?'BOH':'FOH')+(p.mn?' · minor '+(p.mn==='14'?'14–15':'16–17'):'')+(SC.sh?' · '+f1(t)+' hours this week':'')+(d&&d.av&&d.av.max?' · max '+d.av.max:'')+'</div></div></div><button class="scx" id="sc_px" aria-label="Close">✕</button></div>';
+  h+='<div class="scptabs" role="tablist">'+[['av','Availability'],['to','Time off'+(d?' ('+d.to.filter(function(x){return x.st==='pending'}).length+' pending)':'')],['info','Info'],['sh','Shifts']].map(function(x){return'<button role="tab" class="'+(pr.tab===x[0]?'on':'')+'" data-spt="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  if(!d)return h+'<p class="small">Loading…</p></div></div>';
+  if(pr.tab==='av'){var a=pr.av,src=d.av?(d.av.src==='hs'?'From HotSchedules':'Set'+(d.av.by?' by '+H(d.av.by):' by '+H(p.n.split(' ')[0])))+(d.av.upd?' on '+H(new Date(d.av.upd).toLocaleDateString()):''):'Not set yet (any time).';
+    h+='<p class="small" style="margin:0 0 8px">'+src+'</p><div class="scav" id="sc_pavbox"></div><div class="scto"><label class="small">Most hours a week (blank = no limit)<input id="sc_pmax" type="number" min="0" max="60" value="'+(a.max||'')+'"></label><label class="small">Note<input id="sc_pnote" maxlength="300" value="'+H(a.note||'')+'"></label></div><div class="scbtns"><button class="primary" id="sc_pavs">Save availability</button></div>'}
+  else if(pr.tab==='to'){h+='<div class="scpbox"><b class="small">Add time off (approved)</b><div class="scto"><label class="small">First day<input type="date" id="sc_ptf"></label><label class="small">Last day<input type="date" id="sc_ptt"></label></div>'+
+      '<label class="small scchk"><input type="checkbox" id="sc_ptp"> Only part of the day</label><div class="scto" id="sc_ptps" hidden><label class="small">From<select id="sc_pts">'+tOpts(360,240,1425)+'</select></label><label class="small">To<select id="sc_pte">'+tOpts(840,255,1440)+'</select></label></div>'+
+      '<label class="small">Reason (optional)<input id="sc_ptw" maxlength="200"></label><button class="primary" id="sc_pta">Add time off</button></div>';
+    h+=d.to.length?'<div class="sclist">'+d.to.slice().sort(function(a,b){return a.from<b.from?1:-1}).map(function(x){return'<div class="scrow"><div><b>'+H(dlong(x.from)+(x.to!==x.from?' – '+dlong(x.to):''))+'</b>'+(x.s!=null?' <span class="small">'+H(rng(x.s,x.e))+'</span>':'')+(x.why?'<div class="small">'+H(x.why)+'</div>':'')+(x.src==='hs'?'<div class="small">From HotSchedules</div>':'')+'</div><span class="scst '+x.st+'">'+stTxt(x.st)+'</span>'+(x.st==='pending'?'<span class="scbtn2"><button class="scmini scgo" data-pts="'+x.id+'|ok">Approve</button><button class="scmini" data-pts="'+x.id+'|no">Deny</button></span>':'')+'</div>'}).join('')+'</div>':'<p class="small">No time off on file.</p>'}
+  else if(pr.tab==='info'){h+='<div class="scto"><label class="small">Email (schedule emails)<input id="sc_pem" type="email" value="'+H(d.em)+'"></label><label class="small">Side<select id="sc_psd"><option value="foh"'+(d.p.sd==='foh'?' selected':'')+'>FOH</option><option value="boh"'+(d.p.sd==='boh'?' selected':'')+'>BOH</option></select></label>'+
+      '<label class="small">Minor<select id="sc_pmn"><option value="">Adult</option><option value="14"'+(d.p.mn==='14'?' selected':'')+'>14–15</option><option value="16"'+(d.p.mn==='16'?' selected':'')+'>16–17 in school</option></select></label>'+
+      (d.wg!==undefined?'<label class="small">Pay rate $/hour (admin and directors only)<input id="sc_pwg" type="number" step="0.01" value="'+(d.wg||'')+'"></label>':'')+'</div>'+
+      '<p class="small">Phone notifications: '+(d.push?'on ('+d.push+' device'+(d.push>1?'s':'')+')':'off')+'.</p><div class="scbtns"><button class="primary" id="sc_pis">Save info</button></div>'}
+  else{h+=d.shifts.length?'<div class="sclist">'+d.shifts.map(function(x){return'<div class="scrow"><div><b>'+H(dl(x.d))+'</b> <span class="sctime">'+H(rng(x.s,x.e))+'</span>'+(x.pos?' <span class="small">'+H(x.pos)+'</span>':'')+'</div><span class="scst'+(x.pub?' ok':'')+'">'+(x.pub?'Posted':'Draft')+'</span></div>'}).join('')+'</div><p class="small">Saved shifts for the next 4 weeks. Unsaved changes on the grid are not here yet.</p>':'<p class="small">No saved shifts in the next 4 weeks.</p>'}
+  return h+'</div></div>'}
+function wireProf(b){var pr=SC.prof;b.querySelectorAll('[data-scp]').forEach(function(x){x.onclick=function(ev){ev.stopPropagation();openProf(x.dataset.scp)}});if(!pr)return;
+  var on=function(id,f){var e=$(id);if(e)e.onclick=f},close=function(){SC.prof=null;render()};
+  on('sc_px',close);on('sc_px2',close);
+  b.querySelectorAll('[data-spt]').forEach(function(x){x.onclick=function(){pr.tab=x.dataset.spt;render()}});
+  if(pr.av)avMount($('sc_pavbox'),pr.av);
+  var call=function(q,btn){if(btn)btn.disabled=true;q.u=pr.u;q.wk=SC.ws;lbCall(q).then(function(r){profTake(r)},function(e){if(btn)btn.disabled=false;T(e.message)})};
+  on('sc_pavs',function(){var st=pr.av,e=avCheck(st);if(e){T(e);return}call({op:'pset',av:{d:st.d,max:$('sc_pmax').value,note:$('sc_pnote').value}},$('sc_pavs'))});
+  var pp=$('sc_ptp');if(pp)pp.onchange=function(){$('sc_ptps').hidden=!pp.checked};
+  on('sc_pta',function(){var f=$('sc_ptf').value,t=$('sc_ptt').value||f;if(!f){T('Pick the first day off.');return}var o={from:f,to:t,why:$('sc_ptw').value};if($('sc_ptp').checked){o.s=+$('sc_pts').value;o.e=+$('sc_pte').value;if(o.e<=o.s){T('The end time is before the start.');return}}call({op:'toadd',to:o},$('sc_pta'))});
+  b.querySelectorAll('[data-pts]').forEach(function(x){x.onclick=function(){var a=x.dataset.pts.split('|');x.disabled=true;lbCall({op:'toset',id:a[0],st:a[1],wk:SC.ws}).then(function(r){var keep=SC.dirty?SC.sh:null;SC.wk=r;SC.sh=keep||JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=!!keep;return lbCall({op:'pget',u:pr.u}).then(function(p2){pr.data=p2;T(r.msg);render()})},function(e){x.disabled=false;T(e.message)})}});
+  on('sc_pis',function(){var q={op:'pset',em:$('sc_pem').value.trim(),sd:$('sc_psd').value,mn:$('sc_pmn').value};var w=$('sc_pwg');if(w)q.wg=w.value;call(q,$('sc_pis'))})}
 /* ---------- phone notifications ---------- */
 function b64u(s){var p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function pushOn(){if(!('serviceWorker' in navigator)){T('This browser can not show notifications.');return}
