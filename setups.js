@@ -800,7 +800,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){var on=S.tuse===t.id;return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-tuse="'+H(t.id)+'" aria-expanded="'+on+'"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></button>'+
-      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+(shOk(t)&&shUser()?'<label class="small shtry"><input type="checkbox" id="tu_sh"'+((S.shTry!=null?S.shTry:shPref())?' checked':'')+'> Use the sheet layout (import your Google Sheet or Doc)</label>':'')+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
+      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
       (t.built?'':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div>')+'</div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
@@ -809,7 +809,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   var tsh=$('tu_sh');if(tsh)tsh.onchange=function(){S.shTry=tsh.checked;try{localStorage.setItem('tt_shlay:'+shMe().toLowerCase(),tsh.checked?'1':'0')}catch(e){}};
   on('tu_go',function(){var d=$('tu_date').value,tp=tpls().filter(function(t){return t.id===S.tuse})[0];if(!tp)return;if(!d){toast('Pick the day.');return}
     if(!tp.from||!tp.to){toast('This template has no time frame. Use + New setup and pick the times.');return}
-    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';if(shOk(tp)&&shUser()&&(S.shTry!=null?S.shTry:shPref())){S.shErr='';S.shUm=null;S.cur.sheet=shBlank();S.view='sheet';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0);return}diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
+    S.date=d;S.tuse=null;S.cur=fromTpl(tp,d,tp.from,tp.to);if(tp.side==='boh'&&!S.cur.part)S.cur.part='Breakfast';if(shOk(tp)&&shUser()){var cur=S.cur;S.cur=null;return shAsk(cur)}diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)});
   $('su_date').onchange=function(){S.date=this.value||today();S.msg='';render()};
   on('su_prev',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);S.date=ymd(d);S.msg='';render()});
   on('su_next',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]+1);S.date=ymd(d);S.msg='';render()});
@@ -999,6 +999,21 @@ function shImportDoc(su,html,alias){var doc;try{doc=new DOMParser().parseFromStr
   brc[0].concat(brc[1]).forEach(function(nm){var pp=shMatch(su,nm,alias),bk=pp?pp.k:keyOf(nm);if(!pp){um[nm]=1;sh.ipn=sh.ipn||{};sh.ipn[bk]=nm}sh.br.All=sh.br.All||[];if(sh.br.All.indexOf(bk)<0)sh.br.All.push(bk)});
   if(!Object.keys(sh.rows).length)return{err:'No positions found in that doc. Check that it uses “Bag:”, “Stuff:”, “Expo:” and so on.'};
   return{sheet:sh,um:Object.keys(um),extra:extra}}
+
+/* Create setup on the 2p–11p template (Levi, Dec 30 2026): ask first — import my Google Sheet or Doc, or build it here. */
+function shAsk(cur){var old=document.getElementById('shask');if(old)old.remove();
+  var url=S.shUrl!=null?S.shUrl:(S.shMine||''),d=document.createElement('div');d.className='sush';d.id='shask';
+  d.innerHTML='<div class="sushbg" data-x></div><div class="sushc" role="dialog" aria-label="Create setup"><div class="sushh"><h3>Create the '+H(dlabel(cur.date))+' setup</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div>'+
+    '<div class="card" style="margin:8px 0"><b>Import my Google Sheet or Doc</b><p class="small" style="margin:4px 0 8px">Paste the link to the sheet or doc you made the setup in. Both layouts work: Elena’s Google Sheet and Danielle’s Google Doc. The portal fills the setup from it. Then check it and publish.</p>'+
+    '<input id="ska_url" type="url" placeholder="Paste the sheet or doc link" value="'+H(url)+'" style="width:100%"><p class="small" style="margin:6px 0 0">Share it once with <b>lwaters94@gmail.com</b> as a Viewer.</p>'+
+    '<p class="sherr" id="ska_err" role="alert" hidden></p><div class="actions" style="margin-top:10px"><button class="primary" id="ska_imp">Import</button></div></div>'+
+    '<div class="card" style="margin:8px 0"><b>Build it here</b><p class="small" style="margin:4px 0 8px">Start with the empty setup and place people yourself, or use Auto-fill.</p><div class="actions"><button id="ska_new">Build it here</button></div></div></div>';
+  document.body.appendChild(d);var close=function(){d.remove()};d.querySelectorAll('[data-x]').forEach(function(b){b.onclick=close});
+  var ui=d.querySelector('#ska_url');
+  if(!url){var fill=function(){if(S.shMine&&!ui.value)ui.value=S.shMine};if(S.shMine!=null)fill();else api('POST',{tp:{op:'shurl'}}).then(function(r){S.shMine=(r&&r.ok&&r.url)||'';fill()},function(){S.shMine=''})}
+  d.querySelector('#ska_new').onclick=function(){close();S.cur=cur;diningSlot(S.cur);S.view='edit';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0)};
+  d.querySelector('#ska_imp').onclick=function(){var u=(ui.value||'').trim(),er=d.querySelector('#ska_err');if(!/docs\.google\.com\/(spreadsheets|document)\/d\//.test(u)){er.hidden=false;er.textContent='Paste a Google Sheets or Google Docs link.';return}
+    close();S.cur=cur;S.shErr='';S.shUm=null;S.shUrl=u;S.cur.sheet=shBlank();S.view='sheet';S.mode='edit';S.sel=null;S.dirty=true;render();window.scrollTo(0,0);var b=$('sh_imp');if(b)b.click()}}
 
 function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sheet,P=pool(su),used=shUsed(su),hrs=shHours(su),r=shSpan(su);
   var cell=function(key,i,txt,extra){return'<button type="button" class="shc'+(txt?' on':'')+(extra||'')+'" data-shc="'+H(key)+'|'+i+'">'+(txt?H(txt):'<span>+</span>')+'</button>'};
