@@ -1228,6 +1228,10 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   su.pos.forEach(function(p,i){var sw=spotWin(p);p.people.forEach(function(e){if(e.bz)return;var ws=isRot(p)&&!e.from&&!e.to?ipRanges(su,p):[norm(t2m(e.from)!=null?t2m(e.from):(sw||[s0])[0],t2m(e.to)!=null?t2m(e.to):(sw||[0,s1])[1])];
     hrs.forEach(function(h,hi){if(!ws.some(function(w){return ov(w,h)}))return;if(e.k&&byK[e.k]&&!onAt(e.k,h[0],h[1]))return;(busy[e.k]=busy[e.k]||{})[hi]=1;(cover[i]=cover[i]||{})[hi]=1})})});
   var reqAtH=function(p,h){if(!isReq(p))return false;if(!p.reqAt)return true;return p.reqAt.split(',').some(function(rr){var t=rr.split('-'),w=norm(t2m(t[0]),t2m(t[1]));return ov(w,h)})};
+  /* DT Bagger always needs a 6+; FC Bagger needs a 6+ from 5p to 7p (Levi, Dec 30 2026) */
+  var minR=function(p,h){var n=String(p.name||'').toLowerCase().replace(/\s+/g,' ').trim();if(n==='dt bagger')return 6;if(n==='fc bagger'&&h[0]<19*60&&h[1]>17*60)return 6;return 0};
+  var okR=function(k,i,h){var m=minR(su.pos[i],h);return!m||(rating(k,su.pos[i].name)||0)>=m};
+  var noR={};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
@@ -1239,23 +1243,23 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
-    spots.slice().forEach(function(i){var k=free.filter(function(k){return home[k]===i})[0];if(!k||!allowed(su,i,k,aces))return;take(i,k)});
+    spots.slice().forEach(function(i){var k=free.filter(function(k){return home[k]===i})[0];if(!k||!allowed(su,i,k,aces)||!okR(k,i,h))return;take(i,k)});
     function take(i,k){(plan[i]=plan[i]||{})[hi]=k;free.splice(free.indexOf(k),1);spots.splice(spots.indexOf(i),1);if(!isIpos(su.pos[i].name)&&home[k]==null)home[k]=i}
-    spots.slice().forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&home[k]==null});if(!c.length&&tier(i)<2)c=free.filter(function(k){return allowed(su,i,k,aces)});
+    spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okR(k,i,h)});
       if(!c.length)return;c.sort(function(a,b){return score(b,i,hi)-score(a,i,hi)});var k=c[0];if(knows(su,k,su.pos[i].name)>0)nK++;else nR++;take(i,k)});
     /* still open and required: move someone off a normal (not required) spot for this hour */
     var T={};su.pos.forEach(function(p,i){T[i]=tier(i)});
-    spots.slice().forEach(function(i){if(T[i]>=2)return;var src=Object.keys(plan).filter(function(j){return T[j]>=2&&plan[j][hi]&&allowed(su,i,plan[j][hi],aces)})[0];if(src==null)return;
+    spots.slice().forEach(function(i){var mr=minR(su.pos[i],h);if(T[i]>=2&&!mr)return;var src=Object.keys(plan).filter(function(j){return(T[j]>=2||mr&&!minR(su.pos[j],h)&&!isIpos(su.pos[j].name))&&plan[j][hi]&&allowed(su,i,plan[j][hi],aces)&&okR(plan[j][hi],i,h)})[0];if(src==null){if(mr)noR[su.pos[i].name]=1;return}
       var k=plan[src][hi];delete plan[src][hi];(plan[i]=plan[i]||{})[hi]=k;spots.splice(spots.indexOf(i),1)});
-    spots.forEach(function(i){if(T[i]<2){nOpen++;openH[su.pos[i].name]=1}})});
+    spots.forEach(function(i){if(T[i]<2||minR(su.pos[i],h)){nOpen++;openH[su.pos[i].name]=1}})});
   /* write: one nameplate per run of hours */
   Object.keys(plan).forEach(function(i){var p=su.pos[i],sw=spotWin(p),run=null,out=[];
     hrs.forEach(function(h,hi){var k=plan[i][hi];if(run&&run.k===k&&run.b===h[0]){run.b=h[1];return}if(run)out.push(run);run=k?{k:k,a:h[0],b:h[1]}:null});if(run)out.push(run);
     out.forEach(function(r){var whole=sw&&r.a<=sw[0]&&r.b>=sw[1];p.people.push({k:r.k,n:byK[r.k].n,from:whole?'':m2t(r.a),to:whole?'':m2t(r.b)})})});
-  return{nK:nK,nR:nR,open:nOpen,openNames:Object.keys(openH)}}
+  return{nK:nK,nR:nR,open:nOpen,openNames:Object.keys(openH),noR:Object.keys(noR)}}
 
 function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
-    var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.');
+    var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
   var open=[];su.pos.forEach(function(p,i){if(!p.people.length&&!isOpt(p))open.push(i)});
