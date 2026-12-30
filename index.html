@@ -474,6 +474,7 @@ body[data-view]{--accent:var(--st);--accentdk:var(--stdk);--accentfg:var(--stfg)
 body[data-view="setups"]{--st:#004f71;--stdk:#00324a}
 body[data-view="training"]{--st:#7a0f27;--stdk:#520918}
 body[data-view="learn"]{--st:#2f6b3a;--stdk:#1e4a26}
+body[data-view="org"]{--st:#2b3a67;--stdk:#1a2445}
 body[data-view="resources"]{--st:#a8420a;--stdk:#742c04}
 body[data-view="moo"]{--st:#e8a317;--stdk:#b87a00;--stfg:#2a1d00;--lat:rgba(60,40,0,.07)}
 body[data-view="admin"],body[data-view="manager"]{--st:#26303f;--stdk:#151b25}
@@ -1037,6 +1038,7 @@ button.srrow{cursor:pointer}button.srrow:active{background:var(--barbg)}
   <button id="t_ln" role="tab" hidden>Learn</button>
   <button id="t_mb" role="tab" hidden>Moo Bucks</button>
   <button id="t_rs" role="tab" hidden>Employee Resources</button>
+  <button id="t_org" role="tab" hidden>Org Chart</button>
   <button id="t_mgr" role="tab">Reports</button>
   <button id="t_ad" role="tab" hidden>Admin</button>
 </div>
@@ -1144,6 +1146,7 @@ button.srrow{cursor:pointer}button.srrow:active{background:var(--barbg)}
 <section id="v_ln" hidden></section>
 <section id="v_mb" hidden></section>
 <section id="v_rs" hidden></section>
+<section id="v_org" hidden></section>
 <section id="v_ad" hidden></section>
 
 <section id="v_mgr" hidden>
@@ -1226,6 +1229,7 @@ button.srrow{cursor:pointer}button.srrow:active{background:var(--barbg)}
 <script src="learn.js"></script>
 <script src="rewards.js"></script>
 <script src="resources.js"></script>
+<script src="org.js"></script>
 <script src="setups.js"></script>
 <script src="sched.js"></script>
 <script src="admin.js"></script>
