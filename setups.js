@@ -793,7 +793,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
       '<div class="suacts"><button data-copy="'+H(x.id)+'">Copy</button><button data-del="'+H(x.id)+'" class="'+(S.arm==='del'+x.id?'danger':'')+'">'+(S.arm==='del'+x.id?'Tap to delete':'Delete')+'</button></div></div>'}).join('')+'</div>':'<p class="small">None yet.</p>')+'</div>';}
   if(db){var TL=tpls();h+='<div class="card"><h3 style="margin:0 0 8px">Templates</h3>'+
     (TL.length?'<div class="trlist">'+TL.map(function(t){var on=S.tuse===t.id;return'<div class="surow"><button type="button" class="trrow'+(on?' on':'')+'" data-tuse="'+H(t.id)+'" aria-expanded="'+on+'"><span class="trav">'+(t.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(t.name)+'</b><span>'+t.pos.length+' positions'+(t.from&&t.to?' · '+H(rng(t.from,t.to)):'')+(t.part?' · '+H(t.part):'')+'</span></span></button>'+
-      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+(shOk(t)&&shUser()?'<label class="small shtry"><input type="checkbox" id="tu_sh"'+((S.shTry!=null?S.shTry:shPref())?' checked':'')+'> Use the sheet layout (import your Google Sheet)</label>':'')+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
+      (on?'<div class="sutuse"><label>Day<input type="date" id="tu_date" value="'+H(S.date)+'"></label>'+(shOk(t)&&shUser()?'<label class="small shtry"><input type="checkbox" id="tu_sh"'+((S.shTry!=null?S.shTry:shPref())?' checked':'')+'> Use the sheet layout (import your Google Sheet or Doc)</label>':'')+'<button class="primary" id="tu_go">Create setup</button></div>':'')+
       (t.built?'':'<div class="suacts"><button data-tdel="'+H(t.id)+'" class="'+(S.arm==='tdel'+t.id?'danger':'')+'">'+(S.arm==='tdel'+t.id?'Tap to delete':'Delete')+'</button></div>')+'</div>'}).join('')+'</div>':'<p class="small">No templates yet.</p>')+'</div>'}
   box.innerHTML=h;
   var on=function(id,f){var e=$(id);if(e)e.onclick=f};
@@ -949,6 +949,50 @@ function shImport(su,rows,bold,alias){var dow=SH_DOW[new Date(su.date+'T12:00:00
   var extra=[];for(i=st.i;i<end;i++)for(j=0;j<nc;j++){var vx=g(i,j);if(vx&&/^(extra|kitchen|note)/i.test(vx)&&!/:$/.test(vx))extra.push(vx)}
   return{sheet:sh,um:Object.keys(um),extra:extra}}
 
+/* Danielle's Google Doc (Dec 30 2026): two columns (Drive-thru | Front Counter) of "Label: Name 2-5  Name -7" lines,
+   an hour table (2-3 ... 9-10) for Stock / Desserts / FC Stuff / Dining Room, Preclose, and a Breaks list.
+   The first setup in the doc is read (the export has every tab, one after another). */
+var SHD_DT={'bag':'DT bag','stuff':'DT stuff','drinks':'DT drinks','desserts':'Desserts','expo':'Expo','match':'Matcher','matcher':'Matcher'};
+var SHD_FC={'bag':'FC bag','stuff':'FC stuff','run':'FC run','dining room':'DR','dr':'DR','m.drinks':'M-Drinks','m. drinks':'M-Drinks','m drinks':'M-Drinks','m-drinks':'M-Drinks','mobile drinks':'M-Drinks','register':'Register','desserts':'Desserts'};
+var SHD_ANY={'preclose':'Preclose','pre-close':'Preclose','pre close':'Preclose','lem/stock':'Lemonade','lem':'Lemonade','lemonade':'Lemonade','stock':'Stock','float':'Float','fc stuff':'FC stuff','fc bag':'FC bag','fc run':'FC run','dt bag':'DT bag','dt stuff':'DT stuff','dining room':'DR','section leader':'#','breaks':'!','break':'!'};
+function shDocLbl(l,side){l=l.toLowerCase().replace(/\s+/g,' ').trim();return(side==='dt'?SHD_DT[l]:side==='fc'?SHD_FC[l]:null)||SHD_ANY[l]||null}
+function shDocNames(txt){return String(txt||'').replace(/(\d|\b[Cc]lose|\b[Cc])\s+(?=[A-Za-z])/g,'$1|').split(/\||\s{2,}|,/).map(shClean).filter(String)}
+function shImportDoc(su,html,alias){var doc;try{doc=new DOMParser().parseFromString(String(html||''),'text/html')}catch(e){return{err:'Could not read that doc.'}}
+  var els=[].slice.call(doc.body.querySelectorAll('p,table')).filter(function(e){return e.tagName==='TABLE'||!e.closest('table')});
+  var tx=function(e){return String(e.textContent||'').replace(/\u00a0/g,' ').replace(/\t/g,'    ').replace(/\s+$/,'')};
+  var hi=-1;for(var i=0;i<els.length;i++)if(els[i].tagName==='P'&&/drive[\s-]*thru/i.test(tx(els[i]))&&/front\s*counter/i.test(tx(els[i]))){hi=i;break}
+  if(hi<0)return{err:'This doc has no “Drive-thru / Front Counter” heading. Use the setup doc layout, then try again.'};
+  var end=els.length;for(i=hi+1;i<els.length;i++)if(els[i].tagName==='P'&&/drive[\s-]*thru/i.test(tx(els[i]))&&/front\s*counter/i.test(tx(els[i]))){end=i;break}
+  var ht=tx(els[hi]),dtAt=ht.search(/drive[\s-]*thru/i),fcAt=ht.search(/front\s*counter/i),leftIs=dtAt<fcAt?'dt':'fc',rightIs=leftIs==='dt'?'fc':'dt',mid=Math.max(dtAt,fcAt)*0.62;
+  var sh=shBlank(),um={},extra=[],r=shSpan(su),cur={},inBr=false,brc=[[],[]];
+  var put=function(row,c){var p=shMatch(su,c.name,alias),w=p?shShift(su,p.k):r,f=c.f==null?w[0]:c.f,t=c.t==null?w[1]:c.t;if(t<=f)t=r[1];
+    var cell={k:p?p.k:keyOf(c.name),n:p?p.n:c.name,f:m2t(f),t:m2t(t)};if(!p){cell.um=1;um[c.name]=1}
+    var L0=sh.rows[row]=sh.rows[row]||[],last=L0[L0.length-1];if(last&&last.k===cell.k&&last.t===cell.f){last.t=cell.t;return}L0.push(cell)};
+  var one=function(piece,row,lbl){var m=piece.match(/^(.*?)\s*(?:(\d{1,2}(?::\d\d)?)?\s*-\s*(\d{1,2}(?::\d\d)?|c|close))?\s*$/i);if(!m)return;var nm=shClean(m[1].replace(/[?*:]+$/,''));
+    if(!nm)return;if(!/[a-z]/.test(nm)){extra.push((lbl||row)+': '+piece);return}put(row,{name:nm,f:m[2]?shHr(m[2],su):null,t:m[3]?shHr(m[3],su):null})};
+  for(i=hi+1;i<end;i++){var e=els[i];
+    if(e.tagName==='TABLE'){inBr=false;var trs=[].slice.call(e.querySelectorAll('tr')).map(function(tr){return[].slice.call(tr.querySelectorAll('td,th')).map(function(td){return shClean(tx(td))})});if(!trs.length)continue;
+      var hd=trs[0].map(function(v){return shDocLbl(v.replace(/:$/,''),'fc')});
+      trs.slice(1).forEach(function(row){var hm=(row[0]||'').match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);if(!hm)return;var a=shHr(hm[1],su),b=shHr(hm[2],su);if(a==null||b==null)return;if(b<=a)b+=60;
+        row.forEach(function(v,j){if(!j||!v||!hd[j]||/^[#!]$/.test(hd[j]))return;shDocNames(v).forEach(function(nm){var mm=nm.match(/^(.*?)\s*(?:(\d{1,2})?\s*-\s*(\d{1,2}|c))?$/i);if(mm&&/[a-z]/.test(mm[1]))put(hd[j],{name:shClean(mm[1]),f:a,t:b})})})});continue}
+    var t=tx(e);if(!t.trim())continue;
+    var chunks=[],re=/\S(?:.*?\S)?(?=\s{3,}|$)/g,mt;while((mt=re.exec(t))){chunks.push({at:mt.index,s:mt[0]})}
+    if(inBr){chunks.forEach(function(c,ci){shDocNames(c.s).forEach(function(nm){brc[Math.min(ci,1)].push(nm)})});continue}
+    chunks.forEach(function(c){var side=c.at>=mid?rightIs:leftIs;
+      /* a chunk can hold more than one "Label:" */
+      var parts=[],lre=/(?:^|\s)((?:fc |dt )?(?:bag|stuff|run|drinks|desserts|expo|matcher|match|dining room|dr|m\.? ?drinks|m-drinks|mobile drinks|register|preclose|pre-close|pre close|lem\/stock|lemonade|lem|stock|float|section leader|breaks?))\s*:/gi,lx,cuts=[];while((lx=lre.exec(c.s)))cuts.push(lx.index+(/^\s/.test(lx[0])?1:0));
+      if(!cuts.length||cuts[0]>0)cuts.unshift(0);cuts.forEach(function(ct,ci){var ps=shClean(c.s.slice(ct,cuts[ci+1]));if(ps)parts.push(ps)});
+      parts.forEach(function(pt){var lm=pt.match(/^((?:fc |dt )?(?:bag|stuff|run|drinks|desserts|expo|matcher|match|dining room|dr|m\.? ?drinks|m-drinks|mobile drinks|register|preclose|pre-close|pre close|lem\/stock|lemonade|lem|stock|float|section leader|breaks?))\s*:\s*(.*)$/i),row=null,rest=pt;
+        if(lm){row=shDocLbl(lm[1],side);rest=lm[2];if(row==='!'){inBr=true;shDocNames(rest).forEach(function(nm){brc[0].push(nm)});return}
+          if(row==='#'){if(rest.trim())extra.push(lm[1]+': '+rest.trim());cur[side]=null;return}
+          if(!row){if(rest.trim())extra.push(pt);cur[side]=null;return}cur[side]=row}
+        else row=cur[side];
+        if(!row){extra.push(pt);return}shDocNames(rest).forEach(function(nm){one(nm,row,lm&&lm[1])})})})}
+  /* breaks: down the first column, then the second */
+  brc[0].concat(brc[1]).forEach(function(nm){var pp=shMatch(su,nm,alias),bk=pp?pp.k:keyOf(nm);if(!pp){um[nm]=1;sh.ipn=sh.ipn||{};sh.ipn[bk]=nm}sh.br.All=sh.br.All||[];if(sh.br.All.indexOf(bk)<0)sh.br.All.push(bk)});
+  if(!Object.keys(sh.rows).length)return{err:'No positions found in that doc. Check that it uses “Bag:”, “Stuff:”, “Expo:” and so on.'};
+  return{sheet:sh,um:Object.keys(um),extra:extra}}
+
 function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sheet,P=pool(su),used=shUsed(su),hrs=shHours(su),r=shSpan(su);
   var cell=function(key,i,txt,extra){return'<button type="button" class="shc'+(txt?' on':'')+(extra||'')+'" data-shc="'+H(key)+'|'+i+'">'+(txt?H(txt):'<span>+</span>')+'</button>'};
   var umc=function(c){return c&&c.um?' um':''};
@@ -957,7 +1001,7 @@ function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sh
   var h='<div class="trsecthead"><h2 style="margin:4px">FOH setup · '+H(dlabel(su.date))+'</h2><button class="back" id="sh_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   h+='<div class="card shtop"><span>'+H(hm(r[0])+'–'+hm(r[1]))+' · sheet layout</span><button id="sh_std" class="shlink">Use the standard editor</button></div>';
   if(S.shMine==null&&!S.shMineAsk){S.shMineAsk=1;api('POST',{tp:{op:'shurl'}}).then(function(r){S.shMine=(r&&r.ok&&r.url)||'';if(S.shMine&&S.shUrl==null&&S.view==='sheet'){var u=$('sh_url');if(u&&!u.value)u.value=S.shMine}},function(){S.shMine=''})}
-  var shu=S.shUrl!=null?S.shUrl:(S.shMine||'');h+='<div class="card shimp"><b>Import from your Google Sheet</b><div class="row"><input id="sh_url" type="url" placeholder="Paste the sheet link" value="'+H(shu)+'"><button id="sh_imp" class="primary">Import '+H(SH_DOW[new Date(su.date+'T12:00:00').getDay()].replace(/^./,function(c){return c.toUpperCase()}))+'</button></div><p class="small" style="margin:4px 0 0">Reads the '+H(dlabel(su.date).split(' ')[0])+' block and fills this page. Check it, then publish. Share the sheet with the portal’s Google account once.</p>'+
+  var shu=S.shUrl!=null?S.shUrl:(S.shMine||'');h+='<div class="card shimp"><b>Import from your Google Sheet or Doc</b><div class="row"><input id="sh_url" type="url" placeholder="Paste the sheet or doc link" value="'+H(shu)+'"><button id="sh_imp" class="primary">Import '+H(SH_DOW[new Date(su.date+'T12:00:00').getDay()].replace(/^./,function(c){return c.toUpperCase()}))+'</button></div><p class="small" style="margin:4px 0 0">Reads the '+H(dlabel(su.date).split(' ')[0])+' block and fills this page. Check it, then publish. Share the sheet with the portal’s Google account once.</p>'+
     (S.shErr?'<p class="sherr" role="alert">'+H(S.shErr)+'</p>':'')+(S.shUm&&S.shUm.length?'<p class="small shumw">Not matched to the schedule: <b>'+S.shUm.map(H).join(', ')+'</b>. Tap a red name to pick the right person. The portal remembers it next time.</p>':'')+'</div>';
   h+='<div class="shwrap"><aside class="shroster card">';
   var grp={tm:[],ld:[],tr:[]};P.forEach(function(p){(isLeader(su,p.k)?grp.ld:shTrainee(su,p.k)?grp.tr:grp.tm).push(p)});
@@ -1005,7 +1049,7 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
   q('[data-shpx]').forEach(function(b){b.onclick=function(){S.shPick=null;render()}});
   var ui=$('sh_url');if(ui)ui.oninput=function(){S.shUrl=ui.value};
   on('sh_imp',function(){var url=($('sh_url').value||'').trim();if(!url){S.shErr='Paste the sheet link first.';render();return}S.shErr='';var b=this;b.disabled=true;b.textContent='Importing…';
-    api('POST',{tp:{op:'shimp',url:url}}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Import failed.');return r}).then(function(r){S.shMine=url;S.shUrl=url;if(S.db){S.db.shalias=r.alias||{}}var res=shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){S.shErr=res.err;render();return}
+    api('POST',{tp:{op:'shimp',url:url}}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Import failed.');return r}).then(function(r){S.shMine=url;S.shUrl=url;if(S.db){S.db.shalias=r.alias||{}}var res=r.html?shImportDoc(su,r.html,r.alias||{}):shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){S.shErr=res.err;render();return}
       var keep=su.sheet&&Object.keys(su.sheet.rows||{}).length;su.sheet=res.sheet;S.shUm=res.um;if(res.extra.length&&!(su.notes||'').trim())su.notes=res.extra.join('\n');S.dirty=true;saveDraft();render();
       toast('Imported from “'+(r.name||'sheet')+'”.'+(res.um.length?' '+res.um.length+' name'+(res.um.length>1?'s':'')+' to match.':' Every name matched.'))},function(e){S.shErr=e.message||'Import failed.';render()})});
   var nt=$('sh_notes');if(nt)nt.oninput=function(){su.notes=nt.value;S.dirty=true;saveDraft()};
