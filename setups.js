@@ -202,7 +202,7 @@ var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:0
 function builtins(side){return BUILTIN.filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).map(function(t){return{id:t.id,side:t.side,name:t.name,from:t.from,to:t.to,part:t.part||'',notes:'',pos:stdPos(t.rows),built:true}})}
 function tpls(side){return builtins(side).concat(saved(side))}
 function saved(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
-function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
+function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.filter(function(x){var a=t2m(x.from);return!(tp.side==='foh'&&isIpos(x.name)&&a!=null&&a>=CLOSE_M&&a<CLOSE_M+120)}).map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:tp.side==='foh'&&/^expo$/i.test(x.name)&&!x.opt?true:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
 /* ---- areas: positions grouped into swipe columns (Outside, Drive Thru, Front Counter...). Columns are editable and saved for the store. ---- */
 var AREA_DEF={foh:['Outside','Drive Thru','Front Counter','Other'],boh:['Primary','Secondary','Breading','Prep/Utility','Other']};
 function areaCols(side){var a=S.db&&S.db.suareas&&S.db.suareas[side];return (a&&a.length)?a:AREA_DEF[side==='boh'?'boh':'foh'].map(function(n){return{n:n,p:[]}})}
@@ -504,10 +504,11 @@ function grpView(su,g){var I=grpInfo(su,g),p=I.P[0],rows='',ch=[];g.forEach(func
   ch.sort(function(u,v){return u.t-v.t||u.n-v.n});rows=ch.map(function(o){return o.h}).join('');
   return'<div class="card sucard sugrp'+(I.filled?'':' sunone')+(I.reqOpen?' sureqopen':'')+'"><div class="suhead"><b>'+H(p.name)+(I.anyReq?' <span class="sureq">Required</span>':'')+' <span class="sucnt'+(I.empty.length?' lo':'')+'">'+I.filled+'/'+g.length+'</span></b>'+(p.from&&p.to?'<span class="small">'+H(rng(p.from,p.to))+'</span>':'')+'</div>'+rows+
     (I.empty.length?'<p class="small" style="margin:6px 0 0'+(I.reqOpen?';color:#d0021b;font-weight:700':'')+'">'+I.empty.length+' open'+(I.reqOpen?' · required':'')+'</p>':'')+'</div>'}
-/* ---- list or grid view for a position with more than 4 names (Dec 26 2026) ---- */
+/* ---- list or grid view for a position with 2 or more names (Dec 26 2026; Dec 30: grid by default at 4+ on FOH) ---- */
 function gvKey(su,p){return su.side+'|'+p.name}
-function gvMode(k){S.gv=S.gv||(function(){try{return JSON.parse(localStorage.getItem('tt_su_gv')||'{}')}catch(e){return{}}})();return S.gv[k]||'list'}
-function posGrid(su,idxs){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)return'';if(z<=a)z+=1440;var HS=[];for(var m=a;m<z;m=Math.floor(m/60)*60+60)HS.push([m,Math.min(z,Math.floor(m/60)*60+60)]);
+function gvMode(k){S.gv=S.gv||(function(){try{return JSON.parse(localStorage.getItem('tt_su_gv')||'{}')}catch(e){return{}}})();return S.gv[k]||arguments[1]||'list'}
+function posGrid(su,idxs){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)return'';if(z<=a)z+=1440;
+  /* only the hours this position runs (an IPOS 4-5 spot shows one hour) */(function(){var lo=null,hi=null;idxs.forEach(function(i){var p=su.pos[i],f=t2m(p.from||su.from),t=t2m(p.to||su.to);if(f==null||t==null)return;if(f<a-360)f+=1440;if(t<=f)t+=1440;lo=lo==null?f:Math.min(lo,f);hi=hi==null?t:Math.max(hi,t)});if(lo!=null&&hi>lo){a=Math.max(a,lo);z=Math.min(z,hi)}})();var HS=[];for(var m=a;m<z;m=Math.floor(m/60)*60+60)HS.push([m,Math.min(z,Math.floor(m/60)*60+60)]);
   var M={},order=[];idxs.forEach(function(i){var p=su.pos[i];p.people.forEach(function(x){if(x.bz)return;if(!M[x.k]){M[x.k]={k:x.k,n:x.n,w:[]};order.push(x.k)}var w=spanOf(su,p,x);if(!w)return;
     var sh=dayShifts(su,x.k),ws=sh.length?sh.map(function(s2){return[Math.max(w[0],s2.s),Math.min(w[1],s2.e)]}).filter(function(v){return v[1]>v[0]}):[w];M[x.k].w=M[x.k].w.concat(ws)})});
   var on=function(pe,h){var c=0;pe.w.forEach(function(v){c+=Math.max(0,Math.min(v[1],h[1])-Math.max(v[0],h[0]))});return c>=(h[1]-h[0])/2};
@@ -517,8 +518,9 @@ function posGrid(su,idxs){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)re
     h+='<div class="suipr" role="row"><div class="suipnw" role="rowheader"><button class="suipn" data-per="'+H(pe.k)+'" title="'+H(pe.n)+'"><b>'+H(sh)+'</b>'+bPill(su,pe.k)+'</button>'+budBtn(su,{k:pe.k,n:pe.n})+'</div>'+HS.map(function(x){var o=on(pe,x);return'<span role="cell" class="suipq'+(o?' on':'')+'" aria-label="'+H(hShort(x[0]))+(o?' working':' off')+'"></span>'}).join('')+'</div>'});
   h+='<div class="suipr suipft" role="row"><span role="rowheader">Here</span>'+HS.map(function(x){var n=P.filter(function(pe){return on(pe,x)}).length;return'<span role="cell" class="suipt'+(n?' ok':' lo')+'">'+n+'</span>'}).join('')+'</div></div>';
   return h}
-function withGV(su,html,idxs){var p=su.pos[idxs[0]],n=0;idxs.forEach(function(i){n+=su.pos[i].people.filter(function(x){return!x.bz}).length});if(n<=4)return html;
-  var k=gvKey(su,p),md=gvMode(k),tg='<span class="sugv" role="group" aria-label="View"><button type="button" class="'+(md==='list'?'on':'')+'" aria-pressed="'+(md==='list')+'" data-gv="'+H(k)+'|list">List</button><button type="button" class="'+(md==='grid'?'on':'')+'" aria-pressed="'+(md==='grid')+'" data-gv="'+H(k)+'|grid">Grid</button></span>';
+function withGV(su,html,idxs){var p=su.pos[idxs[0]],n=0;idxs.forEach(function(i){n+=su.pos[i].people.filter(function(x){return!x.bz}).length});if(n<2)return html;
+  /* FOH positions with 4 or more names open in the grid; others with 2+ names can switch (Levi, Dec 30 2026) */
+  var k=gvKey(su,p),md=gvMode(k,su.side==='foh'&&n>=4?'grid':'list'),tg='<span class="sugv" role="group" aria-label="View"><button type="button" class="'+(md==='list'?'on':'')+'" aria-pressed="'+(md==='list')+'" data-gv="'+H(k)+'|list">List</button><button type="button" class="'+(md==='grid'?'on':'')+'" aria-pressed="'+(md==='grid')+'" data-gv="'+H(k)+'|grid">Grid</button></span>';
   var t=html.indexOf('<span class="sutools">');if(t>=0)html=html.slice(0,t)+tg+html.slice(t);
   if(md==='grid'){var a=html.indexOf('<!--P-->'),b=html.lastIndexOf('<!--/P-->');if(a>=0&&b>a)html=html.slice(0,a)+posGrid(su,idxs)+html.slice(b+9)}
   return html}
@@ -1153,7 +1155,53 @@ function isDining(n){var w=NK(n).split(' '),f=w[0],l=w[w.length-1];return w.leng
 /* FOH: the dining room team always goes to Dining room */
 function diningSlot(su){if(!su||su.side!=='foh')return 0;var n=0,P=pool(su);P.forEach(function(p){if(!isDining(p.n)||total(su,p.k)-placed(su,p.k)<=0)return;
     var dr=su.pos.filter(function(q){return/dining/i.test(q.name)})[0];if(!dr){dr={id:uid(),name:'Dining room',from:'',to:'',req:false,people:[]};su.pos.push(dr)}dr.people.push({k:p.k,n:p.n,from:'',to:''});n++});return n}
-function autoFill(su,aces){var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
+/* ---- Auto-fill by the hour (Dec 30 2026, Levi): a person can be on the setup more than once, in different hours.
+   Each hour: Expo gets 2 first, then the required spots one round at a time (so Front counter, IPOS and the rest all get people),
+   then normal spots. People stay on their own spot hour to hour; after an IPOS hour they go back to it.
+   Spots already filled by hand stay as they are. Times that cover a whole spot are left blank. ---- */
+var CLOSE_M=22*60;
+function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;
+  var norm=function(a,b){if(a==null)a=s0;if(b==null)b=s1;if(a<s0-360)a+=1440;if(b<=a)b+=1440;return[a,b]};
+  var P=pool(su),byK={};P.forEach(function(pe){byK[pe.k]=pe});
+  var shOf=function(pe){return pe&&pe.sh&&pe.sh.length?pe.sh.map(function(x){var a=x.s,b=x.e;if(a<s0-360)a+=1440,b+=1440;return[a,b]}):[[s0,s1]]};
+  var onAt=function(k,a,b){var o=0;shOf(byK[k]).forEach(function(x){o+=Math.max(0,Math.min(b,x[1])-Math.max(a,x[0]))});return o>=(b-a)*0.75};
+  var spotWin=function(p){if(isRot(p))return null;return norm(t2m(p.from||su.from),t2m(p.to||su.to))};
+  var hrs=[];for(var m=s0;m<s1;m+=60)hrs.push([m,Math.min(m+60,s1)]);
+  /* busy[k][hourIndex] and cover[spot][hourIndex] from what is already placed */
+  var busy={},cover={},ov=function(w,h){return Math.min(w[1],h[1])>Math.max(w[0],h[0])};
+  su.pos.forEach(function(p,i){var sw=spotWin(p);p.people.forEach(function(e){if(e.bz)return;var ws=isRot(p)&&!e.from&&!e.to?ipRanges(su,p):[norm(t2m(e.from)!=null?t2m(e.from):(sw||[s0])[0],t2m(e.to)!=null?t2m(e.to):(sw||[0,s1])[1])];
+    hrs.forEach(function(h,hi){if(!ws.some(function(w){return ov(w,h)}))return;if(e.k&&byK[e.k]&&!onAt(e.k,h[0],h[1]))return;(busy[e.k]=busy[e.k]||{})[hi]=1;(cover[i]=cover[i]||{})[hi]=1})})});
+  var reqAtH=function(p,h){if(!isReq(p))return false;if(!p.reqAt)return true;return p.reqAt.split(',').some(function(rr){var t=rr.split('-'),w=norm(t2m(t[0]),t2m(t[1]));return ov(w,h)})};
+  var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
+  var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;
+    if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
+  hrs.forEach(function(h,hi){
+    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(cover[i]&&cover[i][hi])return;spots.push(i)});
+    /* order: Expo, then required spots one round at a time by position, then normal */
+    var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
+    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;return reqAtH(p,h)?1:2};
+    spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
+    var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
+    /* people go back to their own spot first */
+    spots.slice().forEach(function(i){var k=free.filter(function(k){return home[k]===i})[0];if(!k||!allowed(su,i,k,aces))return;take(i,k)});
+    function take(i,k){(plan[i]=plan[i]||{})[hi]=k;free.splice(free.indexOf(k),1);spots.splice(spots.indexOf(i),1);if(!isIpos(su.pos[i].name)&&home[k]==null)home[k]=i}
+    spots.slice().forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&home[k]==null});if(!c.length&&tier(i)<2)c=free.filter(function(k){return allowed(su,i,k,aces)});
+      if(!c.length)return;c.sort(function(a,b){return score(b,i,hi)-score(a,i,hi)});var k=c[0];if(knows(su,k,su.pos[i].name)>0)nK++;else nR++;take(i,k)});
+    /* still open and required: move someone off a normal (not required) spot for this hour */
+    var T={};su.pos.forEach(function(p,i){T[i]=tier(i)});
+    spots.slice().forEach(function(i){if(T[i]>=2)return;var src=Object.keys(plan).filter(function(j){return T[j]>=2&&plan[j][hi]&&allowed(su,i,plan[j][hi],aces)})[0];if(src==null)return;
+      var k=plan[src][hi];delete plan[src][hi];(plan[i]=plan[i]||{})[hi]=k;spots.splice(spots.indexOf(i),1)});
+    spots.forEach(function(i){if(T[i]<2){nOpen++;openH[su.pos[i].name]=1}})});
+  /* write: one nameplate per run of hours */
+  Object.keys(plan).forEach(function(i){var p=su.pos[i],sw=spotWin(p),run=null,out=[];
+    hrs.forEach(function(h,hi){var k=plan[i][hi];if(run&&run.k===k&&run.b===h[0]){run.b=h[1];return}if(run)out.push(run);run=k?{k:k,a:h[0],b:h[1]}:null});if(run)out.push(run);
+    out.forEach(function(r){var whole=sw&&r.a<=sw[0]&&r.b>=sw[1];p.people.push({k:r.k,n:byK[r.k].n,from:whole?'':m2t(r.a),to:whole?'':m2t(r.b)})})});
+  return{nK:nK,nR:nR,open:nOpen,openNames:Object.keys(openH)}}
+
+function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
+    var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.');
+    toast(m0+' Check it, then Save.');return}}
+  var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
   var open=[];su.pos.forEach(function(p,i){if(!p.people.length&&!isOpt(p))open.push(i)});
   var prx=function(){applyIpos(su);return''};
   if(!open.length){var m1=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone.'+m1+' Use Clear to start over.');return}
