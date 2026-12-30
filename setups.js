@@ -202,7 +202,12 @@ var BUILTIN=[{id:'b:foh-am',side:'foh',name:'FOH 5a–10a',from:'05:00',to:'10:0
 function builtins(side){return BUILTIN.filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).map(function(t){return{id:t.id,side:t.side,name:t.name,from:t.from,to:t.to,part:t.part||'',notes:'',pos:stdPos(t.rows),built:true}})}
 function tpls(side){return builtins(side).concat(saved(side))}
 function saved(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!side||t.side===side)&&(!KSD()||t.side===KSD())}).sort(function(a,b){return a.name.localeCompare(b.name)})}
-function fromTpl(tp,date,from,to){return{id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.filter(function(x){var a=t2m(x.from);return!(tp.side==='foh'&&isIpos(x.name)&&a!=null&&a>=CLOSE_M&&a<CLOSE_M+120)}).map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:tp.side==='foh'&&/^expo$/i.test(x.name)&&!x.opt?true:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}}
+/* Front counter (Levi, Dec 30 2026): 1 to 4 people. Required: 1 at all times, 2 from 8a to 8p. Spots 3 and 4 are extra. */
+function fcReq(su){if(!su||su.side!=='foh')return su;var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return su;if(s1<=s0)s1+=1440;var n=0;
+  su.pos.forEach(function(p){if(p.name!==FC||p.opt)return;n++;delete p.reqAt;if(n===1){p.req=true;return}
+    if(n===2){var a=Math.max(s0,480),b=Math.min(s1,1200);if(b>a&&(a>s0||b<s1)){p.req=true;p.reqAt=m2t(a)+'-'+m2t(b)}else p.req=b>a;return}p.req=false});return su}
+
+function fromTpl(tp,date,from,to){return fcReq({id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.filter(function(x){var a=t2m(x.from);return!(tp.side==='foh'&&isIpos(x.name)&&a!=null&&a>=CLOSE_M&&a<CLOSE_M+120)}).map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:tp.side==='foh'&&/^expo$/i.test(x.name)&&!x.opt?true:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''})}
 /* ---- areas: positions grouped into swipe columns (Outside, Drive Thru, Front Counter...). Columns are editable and saved for the store. ---- */
 var AREA_DEF={foh:['Outside','Drive Thru','Front Counter','Other'],boh:['Primary','Secondary','Breading','Prep/Utility','Other']};
 function areaCols(side){var a=S.db&&S.db.suareas&&S.db.suareas[side];return (a&&a.length)?a:AREA_DEF[side==='boh'?'boh':'foh'].map(function(n){return{n:n,p:[]}})}
@@ -1198,7 +1203,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     out.forEach(function(r){var whole=sw&&r.a<=sw[0]&&r.b>=sw[1];p.people.push({k:r.k,n:byK[r.k].n,from:whole?'':m2t(r.a),to:whole?'':m2t(r.b)})})});
   return{nK:nK,nR:nR,open:nOpen,openNames:Object.keys(openH)}}
 
-function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
+function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.');
     toast(m0+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
