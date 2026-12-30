@@ -72,7 +72,13 @@ function teamSync(){
   show('Reading team data from HotSchedules…<br><small>Keep this tab open.</small>');
   Promise.all([get('/hs/spring/client/employee/?active=true'),get('/hs/spring/client/jobs/'),get('/hs/spring/client/employee-jobs'),
     get('/hs/rest-session/availability-calendar/?start='+today+'&end='+today+'&byWeek=false&reportContext=true'),
-    get('/hs/rest-session/timeoff/range/?start='+Y(a)+'&end='+Y(b)),get('/hs/rest-session/timeoff/range/status?start='+Y(a)+'&end='+Y(b))]).then(function(r){
+    get('/hs/rest-session/timeoff/range/?start='+Y(a)+'&end='+Y(b)),get('/hs/rest-session/timeoff/range/status?start='+Y(a)+'&end='+Y(b)),
+    get('/hs/spring/scheduling/bootstrap').catch(function(){return{}}),
+    (function(){var s0=new Date(t0);s0.setDate(s0.getDate()-28);var s1=new Date(t0);s1.setDate(s1.getDate()+14);return get('/hs/spring/scheduling/shift/?start='+encodeURIComponent(Y(s0)+'T00:00')+'&end='+encodeURIComponent(Y(s1)+'T00:00')).catch(function(){return[]})})()]).then(function(r){
+    var SN={},JG={},JN={};((r[6]&&r[6].schedules)||[]).forEach(function(x){if(!x.disabled)SN[x.id]=x.name});
+    (r[1]||[]).forEach(function(x){JN[x.id]=x.jobName||'';var g=SN[x.defaultScheduleId];if(!x.disabled&&g&&!/^xx/i.test(g)&&x.jobName)JG[x.jobName]=g});
+    var GC={},JC={};(r[7]||[]).forEach(function(x){if(x.scheduled===false)return;var jn=JN[x.jobId],g=JG[jn];if(!g)return;var c=GC[x.ownerId]=GC[x.ownerId]||{};c[g]=(c[g]||0)+(+x.duration||0);var cj=JC[x.ownerId]=JC[x.ownerId]||{};cj[jn]=(cj[jn]||0)+(+x.duration||0)});
+    var top=function(o){var b=null;Object.keys(o||{}).forEach(function(k){if(!b||o[k]>o[b])b=k});return b};
     var J={},EJ={},AV={},people=[],to=[],nRate=0,nAv=0;(r[1]||[]).forEach(function(x){J[x.id]=x.jobName||''});
     (r[2]||[]).forEach(function(x){(EJ[x.employeeId]=EJ[x.employeeId]||[]).push(x)});
     (r[3]||[]).forEach(function(c){if(c.approvalStatus!==1||String(c.effectiveDate)>today)return;var o=AV[c.employeeId];if(!o||(c.current&&!o.current)||(!!c.current===!!o.current&&String(c.effectiveDate)>String(o.effectiveDate)))AV[c.employeeId]=c});
@@ -85,7 +91,9 @@ function teamSync(){
       if(!rate)jobs.forEach(function(x){if(x.payRate>rate)rate=x.payRate});if(rate)nRate++;
       var jn=J[e.primaryJobId]||(pj?J[pj.jobId]:'')||'',sd=/\bBOH\b|back of house/i.test(jn)?'boh':/\bFOH\b|front of house/i.test(jn)?'foh':'';
       var c=AV[e.id],av=c?avOf(c):null;if(av)nAv++;
-      people.push({id:e.id,fn:e.firstname||'',ln:e.lastname||'',nk:e.nickname||'',full:e.displayFullName||'',em:e.email||'',wg:rate,sd:sd,av:av})});
+      var mj=(EJ[e.id]||[]).map(function(x){return JN[x.jobId]}).filter(function(n){return n&&JG[n]}),grp=top(GC[e.id])||(mj.length?JG[mj[0]]:''),tj=top(JC[e.id])||mj.filter(function(n){return JG[n]===grp})[0]||'';
+      var sd2=grp==='Back of House'||/\bBOH\b|back of house/i.test(tj)?'boh':grp?'foh':sd;
+      people.push({id:e.id,fn:e.firstname||'',ln:e.lastname||'',nk:e.nickname||'',full:e.displayFullName||'',em:e.email||'',wg:rate,sd:sd2,grp:grp,jobs:mj.slice(0,12),av:av})});
     var ST={};(r[5]||[]).forEach(function(x){var o=ST[x.timeoffRangeId];if(!o||String(x.statusDate)>String(o.statusDate))ST[x.timeoffRangeId]=x});
     (r[4]||[]).forEach(function(t){if(!ids[t.employeeId])return;var st=ST[t.id]?ST[t.id].status:'Pending';if(/cancel/i.test(st))return;
       var s0=String(t.startDateTime||''),e0=String(t.endDateTime||''),fd=s0.slice(0,10),ed=e0.slice(0,10),sm=mm(s0.slice(11)),em=mm(e0.slice(11)),part=null;
@@ -93,10 +101,11 @@ function teamSync(){
       if(!ed||ed<fd)ed=fd;if(ed<today&&!/approv/i.test(st))return;to.push({id:t.id,e:t.employeeId,from:fd,to:ed,s:part?part[0]:null,e2:part?part[1]:null,st:/approv/i.test(st)?'ok':/den|reject/i.test(st)?'no':'pending',why:t.note||'',at:Date.parse(t.createDate||'')||0})});
     var tos=to;
     var pend=tos.filter(function(t){return t.st==='pending'}).length,ok=tos.filter(function(t){return t.st==='ok'}).length;
-    show('<b>'+people.length+' people</b><br>'+nAv+' with availability · '+nRate+' pay rates<br>Time off: '+ok+' approved, '+pend+' pending'+btn('tthsgo','Send to Portal'));
+    var gc={};people.forEach(function(p){var g=p.grp||'No group';gc[g]=(gc[g]||0)+1});
+    show('<b>'+people.length+' people</b><br>'+nAv+' with availability · '+nRate+' pay rates<br>Time off: '+ok+' approved, '+pend+' pending<br><small>'+Object.keys(gc).sort().map(function(g){return g+' '+gc[g]}).join(' · ')+'</small>'+btn('tthsgo','Send to Portal'));
     document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#sched','_blank');
       if(!w){show('Pop-up blocked. Allow pop-ups for HotSchedules, then tap the bookmark again.');return}
-      var data={tt:'hsteam',d:{people:people,to:tos}},sent=false;
+      var data={tt:'hsteam',d:{people:people,to:tos,jg:JG}},sent=false;
       var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
         show('Sent team data to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
       window.addEventListener('message',lis);show('Opening the portal…');
@@ -159,6 +168,27 @@ function cemSync(){show('Reading the CEM dashboard…<br><small>Keep this tab op
 
 /* ---- CFA Signal sales forecast (Dec 29 2026). Reads the Week table (Forecasted, Edited, Actual) for this week and the next 2. ---- */
 function sigSync(){
+  if(window.__ttSigTable){window.__ttSigTable=0;return sigTable()}
+  var loc=(document.body.innerText.match(/\b0\d{4}\b/)||[])[0]||'01445',d0=new Date();d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-((d0.getDay()+6)%7)-7);
+  var Y=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},end=new Date(d0);end.setDate(end.getDate()+63);var now=new Date();now.setDate(now.getDate()+1);
+  var post=function(u,b){return fetch('/forecasting/api/forecast/'+u,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
+  show('Reading the 15-minute forecast from CFA Signal…<br><small>Keep this tab open.</small>');
+  Promise.all([post('forecasts',{locationId:loc,startDate:Y(d0)+'T00:00:00',endDate:Y(end)+'T00:15:01',granularity:'QUARTERHOUR',forecastType:'sales'}),
+    post('actuals',{locationId:loc,startDateTime:Y(d0)+'T00:00:00',endDateTime:Y(now)+'T00:15:01',granularity:'QUARTERHOUR',forecastType:'sales'}).catch(function(){return null})]).then(function(r){
+    var all={},slot=function(t){var m=String(t).match(/T(\d\d):(\d\d)/);return m?(+m[1]*4+Math.floor(+m[2]/15)):-1};
+    var day=function(d){return all[d]=all[d]||{f:0,e:0,a:null,q:new Array(96).fill(0),qa:null}};
+    ((r[0]&&r[0].forecast&&r[0].forecast.forecasts)||[]).forEach(function(x){var d=String(x.dateTime).slice(0,10),i=slot(x.dateTime);if(i<0)return;var v=day(d);v.f+=x.totalUsageForecastRaw||0;v.e+=x.totalUsageForecast||0;v.q[i]+=x.totalUsageForecast||0});
+    var ds=(r[1]&&r[1].dollarSales)||{};Object.keys(ds).forEach(function(k){var a=(ds[k]||[]).filter(function(y){return y.lookBackYears===0})[0];if(!a||a.total==null)return;var d=k.slice(0,10),i=slot(k);if(i<0)return;var v=day(d);if(!v.qa)v.qa=new Array(96).fill(0);v.qa[i]+=a.total;v.a=(v.a||0)+a.total});
+    var ks=Object.keys(all).filter(function(d){return all[d].f>0||all[d].a}).sort();if(!ks.length)throw new Error('empty');
+    var out={};ks.forEach(function(d){var v=all[d],ed=Math.abs(v.e-v.f)>1;out[d]={f:Math.round(v.f*100)/100,e:ed?Math.round(v.e*100)/100:null,a:v.a==null?null:Math.round(v.a*100)/100,q:v.q.map(function(n){return Math.round(n)}),qa:v.qa?v.qa.map(function(n){return Math.round(n)}):null}});
+    show('<b>15-minute forecast for '+ks.length+' days</b><div style="font-size:13px;margin-top:6px;max-height:35vh;overflow:auto">'+ks.map(function(d){var v=out[d];return d+': <b>$'+Math.round(v.e!=null?v.e:v.f).toLocaleString()+'</b>'+(v.e!=null?' (edited)':'')+(v.a!=null?' · actual $'+Math.round(v.a).toLocaleString():'')}).join('<br>')+'</div>'+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#sched','_blank');if(!w){show('Pop-up blocked. Allow pop-ups for CFA Signal, then tap the bookmark again.');return}
+      var data={tt:'fc',days:out},sent=false;
+      var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);show('Sent the forecast to the portal ✓<br><small>Tap <b>Save forecast</b> in the portal tab. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}
+  }).catch(function(){sigTable()})}
+function sigTable(){
   if(!/\/forecasting/.test(location.pathname)){show('Open Forecasting › Sales in CFA Signal, then tap the bookmark again.');return}
   var MO={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
   function btns(){return[].slice.call(document.querySelectorAll('button'))}
