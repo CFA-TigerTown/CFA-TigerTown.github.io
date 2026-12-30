@@ -883,14 +883,75 @@ function shPoolTxt(su,p){if(!p.sh.length)return shFirst(p.n);var a=p.sh[0].s,b=p
 function shTrainee(su,k){return shifts(su.date).some(function(x){return keyOf(x.n)===k&&/in training/i.test(String(x.j||''))})}
 function shUsed(su){var u={},sh=su.sheet;Object.keys(sh.rows).forEach(function(r){(sh.rows[r]||[]).forEach(function(c){if(c&&c.k)u[c.k]=1})});Object.keys(sh.ip).forEach(function(h){(sh.ip[h]||[]).forEach(function(k){if(k)u[k]=1})});
   Object.keys(sh.nine).forEach(function(r){(sh.nine[r]||[]).forEach(function(c){if(c&&c.k)u[c.k]=1})});return u}
-function shNm(su,k){var p=pool(su).filter(function(x){return x.k===k})[0];return p?p.n:k.replace(/^n:/,'')}
+function shNm(su,k){var p=pool(su).filter(function(x){return x.k===k})[0];if(p)return p.n;var sn=su.sheet&&su.sheet.ipn&&su.sheet.ipn[k];return sn||String(k).replace(/^n:/,'').replace(/\b\w/g,function(c){return c.toUpperCase()})}
+
+/* ---- import Elena's Google Sheet (Dec 30 2026): find the day's block, read positions, IPOS grid, last-hour list and breaks ---- */
+var SH_LBL={'fc bag':'FC bag','fc stuff':'FC stuff','fc run':'FC run','m-drinks':'M-Drinks','m drinks':'M-Drinks','mobile drinks':'M-Drinks','register':'Register','float':'Float','stock':'Stock','dr':'DR','dining room':'DR','preclose':'Preclose','pre-close':'Preclose','lemonade':'Lemonade','lem/break':'Lemonade','lem':'Lemonade',
+  'dt bag':'DT bag','dt stuff':'DT stuff','expo':'Expo','matcher':'Matcher','dt drinks':'DT drinks','desserts':'Desserts'};
+var SH_9={'drinks':'Drinks','desserts':'Desserts','expo':'Expo','bagging':'Bagging','register':'Register','preclose':'Preclose','pre-close':'Preclose','ipos':'IPOS'};
+var SH_DOW=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+function shClean(v){return String(v==null?'':v).replace(/\s+/g,' ').trim()}
+/* "5" -> minutes in the setup's part of the day; "C" -> close */
+function shHr(x,su){var r=shSpan(su);if(/^c(lose)?$/i.test(x))return r[1];var m=String(x).match(/^(\d{1,2})(?::(\d\d))?$/);if(!m)return null;var h=+m[1],mm=+(m[2]||0);
+  var c=[h*60+mm,(h%12+12)*60+mm,(h%12+24)*60+mm,(h%12)*60+mm];var best=null;c.forEach(function(v){if(v>=r[0]-60&&v<=r[1]+60&&(best==null||Math.abs(v-(r[0]+r[1])/2)<Math.abs(best-(r[0]+r[1])/2)))best=v});return best}
+/* "Elena - 5", "Owen 5-8", "Landon 5-C", "IPOS 2", "Clayson" */
+function shParseCell(v,su){v=shClean(v);if(!v||/^-+$/.test(v))return null;var ip=v.match(/^ipos\s*([1-4])$/i);if(ip)return{ip:+ip[1]};
+  var r=shSpan(su),m=v.match(/^(.*?)\s*-\s*(\d{1,2}(?::\d\d)?|c)\s*$/i),m2=v.match(/^(.*?)\s+(\d{1,2}(?::\d\d)?)\s*-\s*(\d{1,2}(?::\d\d)?|c)\s*$/i),nm=v,f=null,t=null;
+  if(m2){nm=m2[1];f=shHr(m2[2],su);t=shHr(m2[3],su)}else if(m){nm=m[1];f=r[0];t=shHr(m[2],su)}
+  nm=shClean(nm.replace(/[?*]+$/,''));if(!nm)return null;return{name:nm,f:f,t:t}}
+/* match a sheet name ("Ava K", "Zy") to someone on the schedule */
+function shMatch(su,name,alias){var P=pool(su),low=name.toLowerCase(),a=alias&&alias[low];if(a){var x=P.filter(function(p){return p.k===a})[0];if(x)return x}
+  var w=low.split(/\s+/),first=w[0],ini=(w[1]||'').replace(/\./g,'');
+  var full=P.filter(function(p){return p.n.toLowerCase()===low});if(full.length===1)return full[0];
+  var c=P.filter(function(p){var pw=p.n.toLowerCase().split(/\s+/);return pw[0]===first||(p.n.toLowerCase().indexOf('('+first+')')>=0)});
+  if(ini)c=c.filter(function(p){var pw=p.n.toLowerCase().split(/\s+/);return(pw[pw.length-1]||'').indexOf(ini)===0});
+  if(c.length===1)return c[0];
+  if(!c.length&&first.length>=3){var c2=P.filter(function(p){return p.n.toLowerCase().split(/\s+/)[0].indexOf(first)===0});if(c2.length===1)return c2[0]}
+  return null}
+function shImport(su,rows,bold,alias){var dow=SH_DOW[new Date(su.date+'T12:00:00').getDay()],R=rows.map(function(r){return r.map(shClean)}),nr=R.length,nc=nr?Math.max.apply(null,R.map(function(r){return r.length})):0;
+  var dayRows=[];R.forEach(function(r,i){r.forEach(function(v){if(SH_DOW.indexOf(v.toLowerCase())>=0)dayRows.push({i:i,d:v.toLowerCase()})})});
+  var st=dayRows.filter(function(x){return x.d===dow})[0];if(!st)return{err:'Your sheet has no “'+dow.charAt(0).toUpperCase()+dow.slice(1)+'” block.'};
+  var nx=dayRows.filter(function(x){return x.i>st.i})[0],end=nx?nx.i:nr,g=function(i,j){return(R[i]&&R[i][j])||''};
+  var sh=shBlank(),um={},put=function(grp,row,c){if(!c)return;if(c.name){var p=shMatch(su,c.name,alias),w=p?shShift(su,p.k):shSpan(su),f=c.f==null?w[0]:c.f,t=c.t==null?w[1]:c.t;if(t<=f)t=shSpan(su)[1];
+      var cell={k:p?p.k:keyOf(c.name),n:p?p.n:c.name,f:m2t(f),t:m2t(t)};if(!p){cell.um=1;um[c.name]=1}c=cell}
+    sh[grp][row]=sh[grp][row]||[];sh[grp][row].push(c)};
+  /* IPOS grid */
+  var ipH=-1,ipC=-1;for(var i=st.i;i<end&&ipH<0;i++)for(var j=0;j<nc;j++)if(/^ipos$/i.test(g(i,j))&&g(i,j+1)==='1'){ipH=i;ipC=j;break}
+  var hrs=shHours(su),ipRows={};
+  if(ipH>=0)for(i=ipH+1;i<end;i++){var hm0=g(i,ipC).match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);if(!hm0)break;var m0=shHr(hm0[1],su);if(m0==null)continue;ipRows[i]=1;
+    for(var l=0;l<4;l++){var v=g(i,ipC+1+l);if(!v||/^-+$/.test(v))continue;var p=shMatch(su,v,alias);if(!p)um[v]=1;sh.ip[m0]=sh.ip[m0]||[];sh.ip[m0][l]=p?p.k:keyOf(v);if(!p){sh.ipn=sh.ipn||{};sh.ipn[keyOf(v)]=v}}}
+  /* breaks */
+  var bR=-1,bC=-1;for(i=st.i;i<end&&bR<0;i++)for(j=0;j<nc;j++)if(/^breaks?$/i.test(g(i,j))){bR=i;bC=j;break}
+  var brCells={};if(bR>=0){for(j=bC+1;j<nc;j++){var hd=g(bR-1,j);if(!hd)continue;var key=SHB.filter(function(b){return b.toLowerCase()===hd.toLowerCase()})[0]||(/stuff/i.test(hd)?'Stuff':/run/i.test(hd)?'Run':/dessert/i.test(hd)?'Desserts':/drink/i.test(hd)?'Mobile Drinks':null);if(!key)continue;brCells[(bR-1)+':'+j]=1;
+      for(i=bR;i<end;i++){var nmv=g(i,j);brCells[i+':'+j]=1;if(!nmv)continue;var pp=shMatch(su,nmv,alias);if(!pp)um[nmv]=1;sh.br[key]=sh.br[key]||[];sh.br[key].push(pp?pp.k:keyOf(nmv));if(bold&&bold[i]&&bold[i][j]){sh.bb=sh.bb||{};sh.bb[pp?pp.k:keyOf(nmv)]=1}}}}
+  /* positions and the last-hour list: label cells, values to the right until the next label */
+  var isLbl=function(v){return!!SH_LBL[v.toLowerCase().replace(/:$/,'')]},nine=false,cur={};
+  for(i=st.i+1;i<end;i++){var labs=[];for(j=0;j<nc;j++){var v2=g(i,j);if(!v2||ipRows[i]&&j>=ipC||brCells[i+':'+j])continue;var lv=v2.toLowerCase();
+      if(/^\d{1,2}\s*-\s*\d{1,2}\s*:$/.test(v2)){nine=j;var nh=v2.match(/(\d{1,2})\s*-\s*(\d{1,2})/),na=shHr(nh[1],su),nb=shHr(nh[2],su);if(na!=null&&nb>na)sh.nh=[na,nb];continue}
+      if(nine!==false&&j===nine&&/:$/.test(v2)&&SH_9[lv.replace(/:$/,'')]){labs.push({j:j,nine:SH_9[lv.replace(/:$/,'')]});continue}
+      if(isLbl(v2)&&!/:$/.test(v2))labs.push({j:j,row:SH_LBL[lv]})}
+    var colsWithLbl={};labs.forEach(function(x){colsWithLbl[x.j]=1});
+    /* rows with no label in a label column continue the label above (more Register or Expo people) */
+    Object.keys(cur).forEach(function(cj){cj=+cj;if(!colsWithLbl[cj]&&!g(i,cj)&&!(ipRows[i]&&cj>=ipC))labs.push({j:cj,cont:cur[cj]})});
+    labs.sort(function(a,b){return a.j-b.j});
+    labs.forEach(function(x,ix){var stop=labs[ix+1]?labs[ix+1].j:nc;if(ipRows[i]||ipH>=0&&i>=ipH&&!x.nine&&!x.row&&!x.cont){}
+      if(x.row||x.nine)cur[x.j]=x.row?{row:x.row}:{nine:x.nine};var tg=x.row?{row:x.row}:x.nine?{nine:x.nine}:x.cont;if(!tg)return;
+      for(var jj=x.j+1;jj<stop;jj++){if(ipH>=0&&jj>=ipC&&i>=ipH)break;if(brCells[i+':'+jj])break;var vv=g(i,jj);if(!vv)continue;if(isLbl(vv))break;if(/^(extra|kitchen|note)/i.test(vv))continue;
+        if(tg.nine){vv.split('/').forEach(function(nm){var c=shParseCell(nm,su);if(c&&c.name){var w9=sh.nh||[shSpan(su)[1]-60,shSpan(su)[1]];c.f=w9[0];c.t=w9[1]}put('nine',tg.nine,c)})}
+        else{if(tg.row&&SHL.concat(SHR).filter(function(d){return d[0]===tg.row})[0]){var c3=shParseCell(vv,su);if(c3&&c3.ip&&!SHL.concat(SHR).filter(function(d){return d[0]===tg.row&&d[3]})[0])continue;put('rows',tg.row,c3)}}}})}
+  /* text outside the block columns (e.g. "extra: abigayle 5-8") goes to notes */
+  var extra=[];for(i=st.i;i<end;i++)for(j=0;j<nc;j++){var vx=g(i,j);if(vx&&/^(extra|kitchen|note)/i.test(vx)&&!/:$/.test(vx))extra.push(vx)}
+  return{sheet:sh,um:Object.keys(um),extra:extra}}
 
 function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sheet,P=pool(su),used=shUsed(su),hrs=shHours(su),r=shSpan(su);
   var cell=function(key,i,txt,extra){return'<button type="button" class="shc'+(txt?' on':'')+(extra||'')+'" data-shc="'+H(key)+'|'+i+'">'+(txt?H(txt):'<span>+</span>')+'</button>'};
+  var umc=function(c){return c&&c.um?' um':''};
   var row=function(def,grp){var L0=sh[grp][def[0]]||[],n=Math.max(def[2],grp==='rows'?L0.length+1:def[2]),c='';n=Math.min(n,grp==='rows'?8:def[2]);
-    for(var i=0;i<n;i++)c+=cell(grp+':'+def[0],i,shCellTxt(su,L0[i]));return'<div class="shr"><b>'+H(def[0])+'</b><div class="shcs">'+c+'</div></div>'};
+    for(var i=0;i<n;i++)c+=cell(grp+':'+def[0],i,shCellTxt(su,L0[i]),umc(L0[i]));return'<div class="shr"><b>'+H(def[0])+'</b><div class="shcs">'+c+'</div></div>'};
   var h='<div class="trsecthead"><h2 style="margin:4px">FOH setup · '+H(dlabel(su.date))+'</h2><button class="back" id="sh_back">'+(su.id?'Cancel edits':'‹ Setups')+'</button></div>';
   h+='<div class="card shtop"><span>'+H(hm(r[0])+'–'+hm(r[1]))+' · sheet layout</span><button id="sh_std" class="shlink">Use the standard editor</button></div>';
+  var shu=S.shUrl!=null?S.shUrl:((S.db&&S.db.shurl)||'');h+='<div class="card shimp"><b>Import from your Google Sheet</b><div class="row"><input id="sh_url" type="url" placeholder="Paste the sheet link" value="'+H(shu)+'"><button id="sh_imp" class="primary">Import '+H(SH_DOW[new Date(su.date+'T12:00:00').getDay()].replace(/^./,function(c){return c.toUpperCase()}))+'</button></div><p class="small" style="margin:4px 0 0">Reads the '+H(dlabel(su.date).split(' ')[0])+' block and fills this page. Check it, then publish. Share the sheet with the portal’s Google account once.</p>'+
+    (S.shUm&&S.shUm.length?'<p class="small shumw">Not matched to the schedule: <b>'+S.shUm.map(H).join(', ')+'</b>. Tap a red name to pick the right person. The portal remembers it next time.</p>':'')+'</div>';
   h+='<div class="shwrap"><aside class="shroster card">';
   var grp={tm:[],ld:[],tr:[]};P.forEach(function(p){(isLeader(su,p.k)?grp.ld:shTrainee(su,p.k)?grp.tr:grp.tm).push(p)});
   [['tm','Team Members'],['ld','Leaders'],['tr','Training']].forEach(function(g){if(!grp[g[0]].length)return;h+='<h4>'+g[1]+'</h4>'+grp[g[0]].map(function(p){return'<div class="shp'+(used[p.k]?' used':'')+'">'+H(shPoolTxt(su,p))+(used[p.k]?' ✓':'')+'</div>'}).join('')});
@@ -898,13 +959,13 @@ function renderSheet(box){var su=S.cur;su.sheet=su.sheet||shBlank();var sh=su.sh
   h+='</aside><div class="shmain"><div class="card shgrid"><div class="shcol">'+SHL.map(function(d){return row(d,'rows')}).join('')+'</div><div class="shcol">'+SHR.map(function(d){return row(d,'rows')}).join('')+'</div></div>';
   /* IPOS grid */
   h+='<div class="card"><h3 style="margin:0 0 6px">IPOS</h3><div class="shipg"><div class="shiph"><b>Hour</b>'+[1,2,3,4].map(function(n){return'<b>'+n+'</b>'}).join('')+'</div>'+
-    hrs.map(function(m,ix){var L0=sh.ip[m]||[];return'<div class="shipr'+(ix%2?'':' alt')+'"><b>'+shH(m)+'-'+shH(m+60)+'</b>'+[0,1,2,3].map(function(j){return cell('ip:'+m,j,L0[j]?shFirst(shNm(su,L0[j])):'')}).join('')+'</div>'}).join('')+'</div>'+
+    hrs.map(function(m,ix){var L0=sh.ip[m]||[];return'<div class="shipr'+(ix%2?'':' alt')+'"><b>'+shH(m)+'-'+shH(m+60)+'</b>'+[0,1,2,3].map(function(j){return cell('ip:'+m,j,L0[j]?shFirst(shNm(su,L0[j])):'',L0[j]&&!pool(su).some(function(p){return p.k===L0[j]})?' um':'')}).join('')+'</div>'}).join('')+'</div>'+
     '<p class="small" style="margin:6px 0 0">FC stuff, FC run and Desserts can be set to “IPOS 1/2/3”: the person off IPOS in that lane works there that hour.</p></div>';
   /* 9-10 */
-  var last=hrs[hrs.length-1];h+='<div class="card"><h3 style="margin:0 0 6px">'+shH(r[1]-60)+'-'+shH(r[1])+' positions</h3><div class="shcol">'+SH9.map(function(d){return row(d,'nine')}).join('')+'</div><p class="small" style="margin:4px 0 0">Bagging covers FC Bagger and DT Bagger.</p></div>';
+  var last=hrs[hrs.length-1];var w9=sh.nh||[r[1]-60,r[1]];h+='<div class="card"><h3 style="margin:0 0 6px">'+shH(w9[0])+'-'+shH(w9[1])+' positions</h3><div class="shcol">'+SH9.map(function(d){return row(d,'nine')}).join('')+'</div><p class="small" style="margin:4px 0 0">Bagging covers FC Bagger and DT Bagger.</p></div>';
   /* breaks */
   h+='<div class="card"><h3 style="margin:0 0 6px">Breaks</h3><p class="small" style="margin:0 0 6px">People who need a break, in order, under the spot that runs them.</p><div class="shbr">'+SHB.map(function(b){var L0=sh.br[b]||[];
-    return'<div class="shbc"><b>'+H(b)+'</b>'+L0.map(function(k,i){return'<button type="button" class="shbn" data-shbx="'+H(b)+'|'+i+'" title="Tap to take off">'+H(shFirst(shNm(su,k)))+' ✕</button>'}).join('')+'<button type="button" class="shc" data-shba="'+H(b)+'"><span>+</span></button></div>'}).join('')+'</div></div>';
+    return'<div class="shbc"><b>'+H(b)+'</b>'+L0.map(function(k,i){return'<button type="button" class="shbn'+(pool(su).some(function(p){return p.k===k})?'':' um')+(sh.bb&&sh.bb[k]?' bb':'')+'" data-shbx="'+H(b)+'|'+i+'" title="Tap to take off">'+H(shFirst(shNm(su,k)))+' ✕</button>'}).join('')+'<button type="button" class="shc" data-shba="'+H(b)+'"><span>+</span></button></div>'}).join('')+'</div></div>';
   h+=goalCard(su);
   h+='<div class="card"><label class="small">Notes<textarea id="sh_notes" rows="2" maxlength="1000">'+H(su.notes||'')+'</textarea></label></div>';
   h+='</div></div><div class="suftb shft"><button id="sh_save">Save draft</button><button id="sh_pub" class="primary">Publish</button></div>';
@@ -915,9 +976,10 @@ function shPickHtml(su){var pk=S.shPick,P=pool(su),used=shUsed(su),r=shSpan(su),
   if(grp==='rows')def=SHL.concat(SHR).filter(function(d){return d[0]===rk})[0];if(grp==='nine')def=SH9.filter(function(d){return d[0]===rk})[0];
   var cur=pk.c||{},title=grp==='ip'?'IPOS '+shH(+rk)+'-'+shH(+rk+60)+' · spot '+(pk.i+1):grp==='br'?'Needs a break · '+rk:rk;
   var h='<div class="sush"><div class="sushbg" data-shpx></div><div class="sushc" role="dialog" aria-label="'+H(title)+'"><div class="sushh"><h3>'+H(title)+'</h3><button class="sumini shx" data-shpx aria-label="Close">✕</button></div>';
-  if(grp==='rows'||grp==='nine'){if(cur.k){var f=t2m(cur.f),t=t2m(cur.t);h+='<div class="shtm"><b>'+H(shNm(su,cur.k))+'</b><label class="small">From<select id="shp_f">'+shOpts(r[0],r[1]-15,f)+'</select></label><label class="small">To<select id="shp_t">'+shOpts(r[0]+15,r[1],t<=f?t+1440:t)+'</select></label>'+
+  if(grp==='rows'||grp==='nine'){if(cur.k&&!cur.um){var f=t2m(cur.f),t=t2m(cur.t);h+='<div class="shtm"><b>'+H(shNm(su,cur.k))+'</b><label class="small">From<select id="shp_f">'+shOpts(r[0],r[1]-15,f)+'</select></label><label class="small">To<select id="shp_t">'+shOpts(r[0]+15,r[1],t<=f?t+1440:t)+'</select></label>'+
       '<div class="row"><button class="primary" id="shp_ok">Done</button><button id="shp_clr" class="danger">Take off</button></div></div>'}}
-  if(!cur.k){if(grp==='rows'&&def&&def[3])h+='<div class="shipopt">'+[1,2,3].map(function(n){return'<button type="button" data-shpip="'+n+'" class="'+(cur.ip===n?'on':'')+'">IPOS '+n+'</button>'}).join('')+'</div>';
+  if(cur.um)h+='<p class="small">Who is “'+H(cur.n)+'” on the schedule?</p>';
+  if(!cur.k||cur.um){if(grp==='rows'&&def&&def[3]&&!cur.um)h+='<div class="shipopt">'+[1,2,3].map(function(n){return'<button type="button" data-shpip="'+n+'" class="'+(cur.ip===n?'on':'')+'">IPOS '+n+'</button>'}).join('')+'</div>';
     if(cur.ip)h+='<button id="shp_clr" class="danger" style="margin:0 0 8px">Clear</button>';
     if(grp==='ip'&&pk.cur)h+='<button id="shp_clr" class="danger" style="margin:0 0 8px">Take '+H(shFirst(shNm(su,pk.cur)))+' off</button>';
     h+='<div class="shlist">'+P.map(function(p){return'<button type="button" data-shpk="'+H(p.k)+'" class="'+(used[p.k]?'used':'')+'"><b>'+H(p.n)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+(used[p.k]?' · placed':'')+'</small></button>'}).join('')+'</div>'}
@@ -933,13 +995,23 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
   q('[data-shba]').forEach(function(b){b.onclick=function(){S.shPick={key:'br:'+b.dataset.shba,i:-1};render()}});
   q('[data-shbx]').forEach(function(b){b.onclick=function(){var a=b.dataset.shbx.split('|');(sh.br[a[0]]||[]).splice(+a[1],1);touch()}});
   q('[data-shpx]').forEach(function(b){b.onclick=function(){S.shPick=null;render()}});
+  var ui=$('sh_url');if(ui)ui.oninput=function(){S.shUrl=ui.value};
+  on('sh_imp',function(){var url=($('sh_url').value||'').trim();if(!url){toast('Paste the sheet link first.');return}var b=this;b.disabled=true;b.textContent='Importing…';
+    call({op:'shimp',url:url}).then(function(r){if(S.db){S.db.shurl=url;S.db.shalias=r.alias||{}}var res=shImport(su,r.rows||[],r.bold,r.alias||{});if(res.err){toast(res.err);render();return}
+      var keep=su.sheet&&Object.keys(su.sheet.rows||{}).length;su.sheet=res.sheet;S.shUm=res.um;if(res.extra.length&&!(su.notes||'').trim())su.notes=res.extra.join('\n');S.dirty=true;saveDraft();render();
+      toast('Imported from “'+(r.name||'sheet')+'”.'+(res.um.length?' '+res.um.length+' name'+(res.um.length>1?'s':'')+' to match.':' Every name matched.'))},function(e){toast(e.message);render()})});
   var nt=$('sh_notes');if(nt)nt.oninput=function(){su.notes=nt.value;S.dirty=true;saveDraft()};
   var pk=S.shPick;if(pk){var a=pk.key.split(':'),g=a[0],rk=a.slice(1).join(':'),r=shSpan(su);
     var put=function(c){if(g==='ip'){sh.ip[rk]=sh.ip[rk]||[];sh.ip[rk][pk.i]=c||'';}else{sh[g][rk]=sh[g][rk]||[];if(c)sh[g][rk][pk.i]=c;else sh[g][rk].splice(pk.i,1);sh[g][rk]=sh[g][rk].filter(Boolean)}};
     q('[data-shpk]').forEach(function(b){b.onclick=function(){var k=b.dataset.shpk,n=shNm(su,k);
+      var was=g==='ip'?pk.cur:(pk.c&&pk.c.um?pk.c:null),wn=was?(typeof was==='string'?(sh.ipn&&sh.ipn[was])||'':was.n):'';
+      if(wn&&!pool(su).some(function(p){return p.k===(typeof was==='string'?was:was.k)})){var al={};al[wn]=k;call({op:'shalias',a:al}).then(function(r){if(S.db)S.db.shalias=r.alias},function(){});S.shUm=(S.shUm||[]).filter(function(x){return x!==wn});
+        /* fix the same name everywhere on this page */var oldk=typeof was==='string'?was:was.k;Object.keys(sh.ip).forEach(function(h){(sh.ip[h]||[]).forEach(function(x,i2){if(x===oldk)sh.ip[h][i2]=k})});
+        ['rows','nine'].forEach(function(gg){Object.keys(sh[gg]).forEach(function(rr){(sh[gg][rr]||[]).forEach(function(c){if(c&&c.k===oldk){c.k=k;c.n=n;delete c.um}})})});Object.keys(sh.br).forEach(function(bb){sh.br[bb]=sh.br[bb].map(function(x){return x===oldk?k:x})});
+        if(g!=='ip'&&pk.c){pk.c.k=k;pk.c.n=n;delete pk.c.um;put(pk.c);S.shPick=null;touch();return}}
       if(g==='ip'){put(k);S.shPick=null;touch();return}
       if(g==='br'){sh.br[rk]=sh.br[rk]||[];if(sh.br[rk].indexOf(k)<0)sh.br[rk].push(k);S.shPick=null;touch();return}
-      var w=g==='nine'?[r[1]-60,r[1]]:shShift(su,k);pk.c={k:k,n:n,f:m2t(w[0]),t:m2t(w[1])};render()}});
+      var w=g==='nine'?(sh.nh||[r[1]-60,r[1]]):shShift(su,k);pk.c={k:k,n:n,f:m2t(w[0]),t:m2t(w[1])};render()}});
     q('[data-shpip]').forEach(function(b){b.onclick=function(){put({ip:+b.dataset.shpip});S.shPick=null;touch()}});
     on('shp_clr',function(){put(null);S.shPick=null;touch()});
     on('shp_ok',function(){var f=+$('shp_f').value,t=+$('shp_t').value;if(t<=f){toast('The end time must be after the start time.');return}pk.c.f=m2t(f);pk.c.t=m2t(t);put(pk.c);S.shPick=null;touch()})}
@@ -954,7 +1026,7 @@ function wireSheetLay(box,su){var sh=su.sheet,q=function(s){return box.querySele
 function shApply(su){var sh=su.sheet;if(!sh)return;var r=shSpan(su),full=function(f,t){var a=t2m(f),b=t2m(t);if(b<=a)b+=1440;return a<=r[0]&&b>=r[1]};
   var tp=tpls('foh').filter(function(t){return t.id==='b:foh-pm'})[0];
   var base=tp?tp.pos.map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:x.req,opt:!!x.opt,people:[]}}):[];
-  su.pos=base;var add=function(name,e,hour){var c=su.pos.filter(function(p){return p.name===name&&(hour==null||t2m(p.from)===hour%1440)}),p=c.filter(function(x){return!x.people.length})[0];
+  su.pos=base;var add=function(name,e,hour){var c=su.pos.filter(function(p){return p.name===name&&(hour==null||t2m(p.from)===hour%1440)});if(c.some(function(p){return p.people.some(function(x){return x.k===e.k&&(x.from||'')===(e.from||'')&&(x.to||'')===(e.to||'')})}))return;c=c,p=c.filter(function(x){return!x.people.length})[0];
     if(!p&&hour==null&&c.length&&(SH_OPT.indexOf(name)>=0||c.length))p=null;
     if(!p){p={id:uid(),name:name,from:hour==null?'':m2t(hour),to:hour==null?'':m2t(hour+60),req:false,opt:SH_OPT.indexOf(name)>=0,people:[]};var at=-1;su.pos.forEach(function(x,i){if(x.name===name)at=i});if(at>=0)su.pos.splice(at+1,0,p);else su.pos.push(p)}
     p.people.push(e)};
@@ -963,10 +1035,10 @@ function shApply(su){var sh=su.sheet;if(!sh)return;var r=shSpan(su),full=functio
   /* IPOS grid: the template has 4 spots for each hour, named "IPOS 2-3" ... */
   shHours(su).forEach(function(m){(sh.ip[m]||[]).forEach(function(k){if(k)add(ipName(m),{k:k,n:shNm(su,k),from:'',to:''},m)})});
   var defs=SHL.concat(SHR);defs.forEach(function(d){(sh.rows[d[0]]||[]).forEach(function(c){if(!c)return;if(c.k)add(d[1],ent(c));
-    else if(c.ip){/* the person off IPOS in that lane works here that hour */var hrs=shHours(su),seg=[];hrs.forEach(function(m,ix){var on={};(sh.ip[m]||[]).forEach(function(k){if(k)on[k]=1});
+    else if(c.ip){/* the person off IPOS in that lane works here that hour */var hrs=shHours(su),seg=[],stopAt=sh.nh?sh.nh[0]:shSpan(su)[1];hrs.forEach(function(m,ix){if(m>=stopAt)return;var on={};(sh.ip[m]||[]).forEach(function(k){if(k)on[k]=1});
         var k=((sh.ip[hrs[ix-1]]||[])[c.ip-1])||((sh.ip[hrs[ix+1]]||[])[c.ip-1]);if(!k||on[k])return;var l=seg[seg.length-1];if(l&&l.k===k&&l.b===m)l.b=m+60;else seg.push({k:k,a:m,b:m+60})});
       seg.forEach(function(x){add(d[1],{k:x.k,n:shNm(su,x.k),from:m2t(x.a),to:m2t(x.b)})})}})});
-  SH9.forEach(function(d){(sh.nine[d[0]]||[]).forEach(function(c){if(!c||!c.k)return;d[1].forEach(function(pn){if(pn==='IPOS'){add(ipName(r[1]-60),{k:c.k,n:c.n,from:'',to:''},r[1]-60)}else add(pn,{k:c.k,n:c.n,from:c.f,to:c.t})})})});
+  SH9.forEach(function(d){(sh.nine[d[0]]||[]).forEach(function(c){if(!c||!c.k)return;d[1].forEach(function(pn){if(pn==='IPOS'){var h9=sh.nh?sh.nh[0]:r[1]-60;add(ipName(h9),{k:c.k,n:c.n,from:'',to:''},h9)}else add(pn,{k:c.k,n:c.n,from:c.f,to:c.t})})})});
   /* break queues: shown on the setup as "Breaks to run" */
   var cnt={};su.pos.forEach(function(p){p.people.forEach(function(x){cnt[x.k]=(cnt[x.k]||0)+1})});su.extra=[];Object.keys(cnt).forEach(function(k){for(var i=1;i<cnt[k];i++)su.extra.push({k:k,n:shNm(su,k)})});
   su.bq={};SHB.forEach(function(b){var L0=(sh.br[b]||[]).map(function(k){return shNm(su,k)});if(L0.length)su.bq[b]=L0})}
