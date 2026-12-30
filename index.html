@@ -830,6 +830,52 @@ p .sccalp{display:inline-block;width:auto;cursor:default}
 .sclvc{position:absolute;top:0;bottom:0;width:1px;background:#3d1a4b;pointer-events:none}
 .sclvt{position:absolute;top:8px;min-width:170px;background:#fff;border:1.5px solid #5b2a6e;border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);pointer-events:none;z-index:5}
 .sclvt b{font-weight:800}
+/* ===== Schedule refresh (v206): plum rail, group colors, My week hero ===== */
+#v_sc .sctabs{background:#2a1533;border-radius:16px;padding:5px;gap:4px;margin:0 0 12px;box-shadow:0 6px 18px rgba(42,21,51,.18)}
+#v_sc .sctabs button{background:transparent;border:0;color:#e6dcef;border-radius:12px;padding:8px 12px;min-height:40px;display:inline-flex;align-items:center;gap:6px}
+#v_sc .sctabs button i{font-style:normal;opacity:.75;font-size:15px}
+#v_sc .sctabs button.on{background:#fff;color:#2a1533}
+#v_sc .sctabs button.on i{opacity:1}
+#v_sc .sctabs button:hover:not(.on){background:rgba(255,255,255,.08)}
+.scbadge{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#f2b705;color:#2a1533;font-size:11px;font-weight:900;line-height:18px;text-align:center}
+#v_sc .sctkbtn{border:1px solid rgba(255,255,255,.25)!important}
+.schero{display:flex;justify-content:space-between;align-items:stretch;gap:12px;background:linear-gradient(135deg,#3d1a4b,#6b2f7d);color:#fff;border-radius:18px;padding:16px 18px;margin:0 0 10px;box-shadow:0 10px 24px rgba(61,26,75,.25)}
+.scherol small,.scheror small{display:block;opacity:.8;font-size:12px;font-weight:700;letter-spacing:.02em}
+.scherol b{display:block;font-size:26px;line-height:1.15;margin:2px 0}
+.scherol span{font-size:15px;font-weight:700;opacity:.95}
+.scheror{text-align:right;display:flex;flex-direction:column;justify-content:center}
+.scheror b{font-size:34px;line-height:1}
+.scribbon{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 0 10px}
+.scrib{background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;min-width:0}
+.scrib small{font-size:11px;color:#6b7580;font-weight:700}
+.scrib b{font-size:18px}
+.scrib span{font-size:11px;font-weight:700;color:#8a949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scrib.on{border-color:#6b2f7d;background:#f6effa}.scrib.on span{color:#3d1a4b}
+.scrib.off{background:#fdeef0;border-color:#f3c3cb}.scrib.off span{color:#c0142d}
+.scrib.today{box-shadow:0 0 0 2px #f2b705 inset}
+.scqa{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.scqa button{border-radius:999px;min-height:38px;padding:6px 14px;font-weight:800;font-size:13px;border:1px solid #d8c6e3;background:#fbf8fd;color:#3d1a4b}
+.scflash{animation:scfl 1.2s ease}
+@keyframes scfl{0%{box-shadow:0 0 0 3px #f2b705}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.scflash{animation:none}}
+.scchipx{background:color-mix(in srgb,var(--jc,#56606b) 11%,#fff)!important;border-left-width:5px!important;border-left-color:var(--jc,#56606b)!important;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.scchipx i{color:color-mix(in srgb,var(--jc,#56606b) 70%,#333)!important}
+.scchipx.bad{outline:1.5px dashed #e08a1e!important}
+.scgrp th,.scgrp td{box-shadow:inset 0 2px 0 var(--gc,#5b2a6e)}
+.scgrp th{color:var(--gc,#3d1a4b)!important}
+.scgdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--gc,#5b2a6e);margin-right:6px;vertical-align:1px}
+.scspark{display:flex;align-items:flex-end;gap:1px;height:14px;margin:0 0 3px;opacity:.85}
+.scspark{background:rgba(255,255,255,.07);border-radius:3px;padding:1px}
+.scspark i{flex:1;background:#f2b705;opacity:.85;border-radius:1px 1px 0 0;min-height:0}
+.scdh{color:inherit}
+.scpre{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.scpre button{min-height:34px;padding:4px 10px;border-radius:999px;font-weight:800;font-size:13px;border:1px solid #d8c6e3;background:#fbf8fd;color:#3d1a4b}
+.scpre button.on{background:#3d1a4b;color:#fff;border-color:#3d1a4b}
+.scchg{font-size:12px;color:#6b7580;align-self:center;margin-right:auto;font-weight:700}
+.sckeys{display:none}
+.scfoot .scmini{flex:none}
+.scwkbar{background:linear-gradient(180deg,#fff,#faf7fc)}
+@media (min-width:1000px){.sckeys{display:inline}}
 @media (min-width:1000px){
   main:has(#v_sc:not([hidden]) .schs),main:has(#v_sc:not([hidden]) .screp){max-width:1680px}
   .scdesk{display:inline-flex}
@@ -856,7 +902,7 @@ p .sccalp{display:inline-block;width:auto;cursor:default}
   .schs .scchipx{font-size:12.5px;padding:5px 7px;cursor:grab}
   .schs .scgrid td:hover .scadd{display:flex;position:absolute;right:3px;bottom:3px;width:20px;height:20px;border-radius:50%;background:var(--st);color:#fff;font-weight:900;font-size:14px;align-items:center;justify-content:center;line-height:1}
   .schs .scgrid tbody tr:hover th.scname{background:#f8f4fb}
-  .schs .scfoot{justify-content:flex-end;max-width:520px;margin-left:auto}
+  .schs .scfoot{justify-content:flex-end;max-width:760px;margin-left:auto}
   .schs .scfoot button{flex:none;min-width:150px}
   .scsheet{align-items:center}
   .scsp{border-radius:18px;max-height:86vh}
