@@ -3,7 +3,8 @@
    Ability Assist (EAP) flyer, both shown right on the page.
    To add one later: put the picture next to this file and add a card in rsShow. */
 (function(){
-var JOIN='https://app.rightnowmedia.org/join/CFATigertown',SITE='https://www.guidanceresources.com';
+var JOIN='https://app.rightnowmedia.org/join/CFATigertown',SITE='https://www.guidanceresources.com',
+    BEN='https://mygearedup.com/wp-login.php?redirect_to=https%3A%2F%2Fmygearedup.com%2Flogin%2F';
 var CSS='#v_rs .card{overflow:hidden}#v_rs h3{margin:0 0 6px}#v_rs p{margin:0 0 12px}#v_rs .rsimg{display:block;width:calc(100% + 28px);max-width:none;height:auto;margin:14px -14px 0}'+
   '#v_rs .rsgo{display:flex;flex-wrap:wrap;gap:8px}#v_rs .rsgo a,#v_rs .rsgo button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--edge);background:var(--card);color:var(--text);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}'+
   '#v_rs .rsgo .rsp{background:var(--accent);border-color:var(--accent);color:#fff}#v_rs .rsgo a:focus-visible,#v_rs .rsgo button:focus-visible,#v_rs .rslink:focus-visible{outline:3px solid var(--text);outline-offset:2px}'+
@@ -21,7 +22,9 @@ window.rsShow=function(){var box=$('v_rs');if(!box||box.dataset.done)return;box.
       '<img class="rsimg" src="res-eap-2.webp" width="1488" height="1925" loading="lazy" alt="Ability Assist flyer, page 2: emotional or work-life counseling, financial information, legal support and health care navigation, with The Hartford terms."></div>'+
     '<div class="card" id="rs_rnm"><h3>RightNow Media @ Work</h3><p>A free video library for the team, with help for work and for home.</p>'+
       '<div class="rsgo"><a class="rsp" href="'+JOIN+'" target="_blank" rel="noopener">Join RightNow Media</a><button type="button" id="rs_copy">Copy link</button></div>'+
-      '<a class="rslink" href="'+JOIN+'" target="_blank" rel="noopener"><img class="rsimg" src="res-rightnow.webp" width="1620" height="2460" alt="RightNow Media @ Work: your free video library for work and home. More than 25,000 videos on leadership, communication, handling conflict, guest service, marriage, parenting, money and mental health, plus shows for kids. Faith-based and optional. Join free at app.rightnowmedia.org/join/CFATigertown."></a></div>';
+      '<a class="rslink" href="'+JOIN+'" target="_blank" rel="noopener"><img class="rsimg" src="res-rightnow.webp" width="1620" height="2460" alt="RightNow Media @ Work: your free video library for work and home. More than 25,000 videos on leadership, communication, handling conflict, guest service, marriage, parenting, money and mental health, plus shows for kids. Faith-based and optional. Join free at app.rightnowmedia.org/join/CFATigertown."></a></div>'+
+    '<div class="card" id="rs_ben"><h3>Your benefits</h3><p>Use My Gear’d Up to view and manage your benefits. First time there? Tap <b>Claim your account</b>.</p>'+
+      '<div class="rsgo"><a class="rsp" href="'+BEN+'" target="_blank" rel="noopener">View and manage benefits</a></div></div>';
   $('rs_copy').onclick=copy};
 /* the app may open straight on #resources before this file loaded */
 if($('v_rs')&&!$('v_rs').hidden)window.rsShow();
