@@ -5,7 +5,7 @@
 (function(){
 var SC={grp:'all',view:'week',day:null,tab:'mine',me:null,wk:null,ws:null,side:'foh',sh:null,dirty:false,ed:null,busy:false,goalEd:false,fcPend:null,err:''};
 var SIG_ORIGIN='https://signal-core.signalui.cfahome.com';
-var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],DOWL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 function $(i){return document.getElementById(i)}
 function H(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function T(m){return typeof toast==='function'?toast(m):alert(m)}
@@ -34,7 +34,7 @@ function loadWk(w){SC.busy=true;render();return lbCall({op:'wk',wk:w||SC.ws||mon
 function takeWk(r){SC.undo=[];SC._snap=null;SC.busy=false;if(!SC.wk&&cs()&&!SC.taskSeen){SC.taskSeen=1;var off=false;try{off=localStorage.getItem('ttTasksOff')==='1'||sessionStorage.getItem('ttTasks')==='1'}catch(e){}if(!off)SC.tasks=true}SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
 window.scShow=function(){if(!SC.me)loadMe();if(cs()&&!SC.wk&&!SC.busy)loadWk();render()};
 if(typeof view!=='undefined'&&view==='sched')setTimeout(function(){window.scShow()},0);
-window.scBack=function(){if(SC.prof&&!SC.ed){SC.prof=null;render();return true}if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
+window.scBack=function(){if(SC.rEd){SC.rEd=null;render();return true}if(SC.prof&&!SC.ed){SC.prof=null;render();return true}if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
 
 /* ---------- jobs (like HotSchedules job codes), colored ---------- */
 var JC=['#004f71','#3a7d44','#b35c00','#6b3fa0','#a3133a','#00838f','#5d6d1e','#8a5a00'];
@@ -85,12 +85,13 @@ function warns(x){var w=[],p=pBy(x.u);if(!p)return['This person is not on the te
 
 /* ---------- render ---------- */
 function render(){var b=box();if(!b||b.hidden)return;if(SC.sh){var cur=JSON.stringify(SC.sh);if(SC._snap!=null&&cur!==SC._snap&&SC._snapWk===SC.ws&&!SC._undoing){SC.undo=(SC.undo||[]).concat([SC._snap]).slice(-40)}SC._snap=cur;SC._snapWk=SC.ws;SC._undoing=false}var y=window.scrollY,h='';
-  if(cs())h+='<div class="sctabs" role="tablist">'+[['mine','☺','My week'],['build','▦','Build'],['req','✉','Requests',reqCount()],['rep','≡','Reports'],['ann','✦','Announce'],['set','⚙','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'"><i aria-hidden="true">'+t[1]+'</i>'+t[2]+(t[3]?'<b class="scbadge">'+t[3]+'</b>':'')+'</button>'}).join('')+'<button id="sc_tasks" class="sctkbtn" title="Tasks">To-do'+(SC.wk&&taskList().length?'<b class="scbadge">'+taskList().length+'</b>':'')+'</button></div>';
+  if(!cs()&&lv()>=2)h+='<div class="sctabs" role="tablist">'+[['mine','☺','My week'],['ros','☰','Roster']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]||(t[0]==='mine'&&SC.tab!=='ros')?'on':'')+'" data-sct="'+t[0]+'"><i aria-hidden="true">'+t[1]+'</i>'+t[2]+'</button>'}).join('')+'</div>';
+  if(cs())h+='<div class="sctabs" role="tablist">'+[['mine','☺','My week'],['ros','☰','Roster'],['build','▦','Build'],['req','✉','Requests',reqCount()],['rep','≡','Reports'],['ann','✦','Announce'],['set','⚙','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'"><i aria-hidden="true">'+t[1]+'</i>'+t[2]+(t[3]?'<b class="scbadge">'+t[3]+'</b>':'')+'</button>'}).join('')+'<button id="sc_tasks" class="sctkbtn" title="Tasks">To-do'+(SC.wk&&taskList().length?'<b class="scbadge">'+taskList().length+'</b>':'')+'</button></div>';
   if(SC.fcPend)h+=fcPendHtml();
-  if(SC.tab==='mine'||!cs())h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else if(SC.tab==='ann')h+=annHtml();else h+=setHtml();
-  if(SC.tasks&&SC.wk)h+=tasksHtml();if(SC.prof)h+=profHtml();if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();
+  if(SC.tab==='ros'&&(cs()||lv()>=2))h+=rosHtml();else if(SC.tab==='mine'||!cs())h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else if(SC.tab==='ann')h+=annHtml();else h+=setHtml();
+  if(SC.tasks&&SC.wk)h+=tasksHtml();if(SC.prof)h+=profHtml();if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();if(SC.rEd&&SC.tab==='ros')h+=rEdHtml();
   var ps=document.querySelector('.scprof .scsp'),py=ps?ps.scrollTop:0;
-  b.innerHTML=h;wire(b);wireProf(b);wireDrag(b);wireRep(b);wireLv(b);if(SC.prof){var ps2=document.querySelector('.scprof .scsp');if(ps2)ps2.scrollTop=py}if(!SC.ed&&!SC.goalEd)window.scrollTo(0,y)}
+  b.innerHTML=h;wire(b);wireProf(b);wireDrag(b);wireRep(b);wireLv(b);wireRos(b);if(SC.prof){var ps2=document.querySelector('.scprof .scsp');if(ps2)ps2.scrollTop=py}if(!SC.ed&&!SC.goalEd)window.scrollTo(0,y)}
 function reqCount(){if(!SC.wk)return 0;return SC.wk.to.filter(function(x){return x.st==='pending'}).length+(SC.wk.avr||[]).length+SC.wk.sw.filter(function(x){return x.st==='pending'}).length}
 
 /* ----- My schedule ----- */
@@ -284,7 +285,7 @@ function fcPendHtml(){var d=SC.fcPend,ks=Object.keys(d).sort();return'<div class
 
 /* ---------- actions ---------- */
 function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,f){var e=$(id);if(e)e.onclick=f};
-  q('[data-sct]').forEach(function(x){x.onclick=function(){if(SC.dirty&&SC.tab==='build'&&x.dataset.sct!=='build'&&!confirm('Leave without saving this week?'))return;SC.tab=x.dataset.sct;if(SC.tab!=='mine'&&!SC.wk)loadWk();if(SC.tab==='mine')loadMe();render()}});
+  q('[data-sct]').forEach(function(x){x.onclick=function(){if(SC.dirty&&SC.tab==='build'&&x.dataset.sct!=='build'&&!confirm('Leave without saving this week?'))return;SC.tab=x.dataset.sct;if(SC.tab==='ros'){loadRos(SC.rd||today());render();return}if(SC.tab!=='mine'&&!SC.wk)loadWk();if(SC.tab==='mine')loadMe();render()}});
   on('sc_retry',loadMe);
   /* my schedule */
   q('[data-swo]').forEach(function(x){x.onclick=function(){SC.offer=x.dataset.swo;render()}});
@@ -617,4 +618,44 @@ if(window.opener&&/#sched/.test(location.hash)){var tries=0,iv=setInterval(funct
     if(e.origin===HS_ORIGIN&&e.data.tt==='hsteam'&&e.data.d){clearInterval(iv);var d=e.data.d;(function go(n){if(!SC.wk&&n<60)return setTimeout(function(){go(n+1)},500);
       if(!(cs()&&lv()>=3)){T('Only the admin and directors can sync team data.');return}T('Saving HotSchedules team data…');
       lbCall({op:'hs',wk:SC.ws,d:d}).then(function(r){SC.tab='set';takeWk(r)},function(x){T('Team data sync failed: '+x.message)})})(0)}})}
+
+/* ----- Roster: who works on one day (leaders see it; schedulers can tap a shift to change it) ----- */
+function loadRos(d){SC.rd=d;SC.rBusy=true;return lbCall({op:'roster',d:d}).then(function(r){SC.rBusy=false;if(r.d===SC.rd){SC.ros=r;if(r.msg)T(r.msg)}render()},function(e){SC.rBusy=false;SC.rErr=e.message;render()})}
+function rosHtml(){var d=SC.rd||today(),r=SC.ros&&SC.ros.d===d?SC.ros:null,td=today(),q=(SC.rq||'').toLowerCase();
+  var h='<div class="card scros"><div class="srhead"><button class="srnav" data-rd="-1" aria-label="Previous day">‹</button><div class="srdate"><b>'+H(DOWL[dow(d)]+', '+dlong(d))+'</b>'+(d===td?'<span class="srtoday">Today</span>':'<button class="srgo" data-rgo="1">Go to today</button>')+'</div><button class="srnav" data-rd="1" aria-label="Next day">›</button></div>'+
+    '<input id="sr_q" class="srq" type="search" placeholder="Find a name" value="'+H(SC.rq||'')+'" autocomplete="off">';
+  if(!r){h+='<p class="small">'+(SC.rErr&&!SC.rBusy?H(SC.rErr):'Loading the roster…')+'</p></div>';return h}
+  var rows=r.rows.filter(function(x){return!q||x.n.toLowerCase().indexOf(q)>=0});
+  if(!r.rows.length)return h+'<p class="small">No one is on the schedule for this day yet.</p></div>';
+  var hrs=r.rows.reduce(function(a,x){return a+(x.e-x.s)/60},0),now=new Date(),nm=now.getHours()*60+now.getMinutes(),on=d===td?r.rows.filter(function(x){return x.s<=nm&&nm<x.e}).length:-1;
+  h+='<div class="srsum"><span><b>'+r.rows.length+'</b> shifts</span><span><b>'+(Math.round(hrs*10)/10)+'</b> hours</span>'+(on>=0?'<span><b>'+on+'</b> working now</span>':'')+'</div>';
+  if(r.src==='draft')h+='<p class="srnote">This day is in a draft week. The team does not see it yet.</p>';
+  if(r.src==='hs')h+='<p class="srnote">From HotSchedules. Build this week in the portal to change shifts here.</p>';
+  else if(!r.can&&cs())h+='';
+  else if(r.can)h+='<p class="srnote">Tap a shift to change the time or job, or to delete it.</p>';
+  var gs={};rows.forEach(function(x){(gs[x.g]=gs[x.g]||[]).push(x)});
+  GRPS.concat(Object.keys(gs).filter(function(g){return GRPS.indexOf(g)<0})).forEach(function(g){var L2=gs[g];if(!L2)return;
+    h+='<section class="srgrp" style="--gc:'+gcol(g)+'"><h4>'+H(g)+'<small>'+L2.length+'</small></h4>'+L2.map(function(x){var live=d===td&&x.s<=nm&&nm<x.e;
+      return'<'+(r.can?'button':'div')+' class="srrow'+(live?' live':'')+'"'+(r.can?' data-rsh="'+H(x.id)+'"':'')+'><span class="srav" aria-hidden="true">'+H(x.n.split(' ').map(function(w){return w[0]||''}).slice(0,2).join(''))+'</span><span class="srmain"><b>'+H(x.n)+'</b><span class="srtime">'+H(hmL(x.s)+' – '+hmL(x.e))+'</span><small>'+H(x.pos||(x.sd==='boh'?'BOH':'FOH'))+'</small></span><span class="srright"><b>'+(Math.round((x.e-x.s)/6)/10)+'h</b>'+(x.wh!=null?'<small>'+(Math.round(x.wh*10)/10)+'h week</small>':'')+(live?'<em>On now</em>':'')+'</span></'+(r.can?'button':'div')+'>'}).join('')+'</section>'});
+  if(!rows.length)h+='<p class="small">No one matches “'+H(SC.rq)+'”.</p>';
+  return h+'</div>'}
+function rEdHtml(){var r=SC.ros,x=r&&r.rows.filter(function(y){return y.id===SC.rEd})[0];if(!x)return'';var e=SC.rEdV||(SC.rEdV={s:x.s,e:x.e,sd:x.sd,pos:x.pos});
+  return'<div class="scsheet" role="dialog" aria-modal="true" aria-label="Change shift"><div class="scsbg" id="sr_x2"></div><div class="scsp"><div class="scsh"><div><b>'+H(x.n)+'</b><div class="small">'+H(dl(r.d))+'</div></div><button class="scx" id="sr_x" aria-label="Close">✕</button></div>'+
+    '<div class="scto"><label class="small">Start<select id="sr_s">'+tOpts(e.s,240,1440)+'</select></label><label class="small">End<select id="sr_e">'+tOpts(e.e,300,1500)+'</select></label></div>'+
+    '<div class="scseg" role="group" aria-label="Side">'+['foh','boh'].map(function(s){return'<button class="'+(e.sd===s?'on':'')+'" data-rss="'+s+'">'+s.toUpperCase()+'</button>'}).join('')+'</div>'+
+    '<label class="small">Job<input id="sr_pos" maxlength="40" value="'+H(e.pos||'')+'" list="sr_poslist" placeholder="Example: BOH General"><datalist id="sr_poslist">'+(r.jobs||[]).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist></label>'+
+    '<p class="small">'+H(Math.round((e.e-e.s)/6)/10+' hours')+'</p>'+
+    '<div class="row"><button class="primary" id="sr_save">Save shift</button><button class="danger" id="sr_del">'+(SC.rDel?'Tap again to delete':'Delete shift')+'</button></div></div></div>'}
+function wireRos(b){if(SC.tab!=='ros')return;var q=function(s){return b.querySelectorAll(s)};
+  q('[data-rd]').forEach(function(x){x.onclick=function(){SC.rEd=null;loadRos(addD(SC.rd||today(),Number(x.dataset.rd)));render()}});
+  q('[data-rgo]').forEach(function(x){x.onclick=function(){loadRos(today());render()}});
+  var qi=$('sr_q');if(qi)qi.oninput=function(){SC.rq=qi.value;var p=qi.selectionStart;render();var n=$('sr_q');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(e){}}};
+  q('[data-rsh]').forEach(function(x){x.onclick=function(){SC.rEd=x.dataset.rsh;SC.rEdV=null;SC.rDel=false;render()}});
+  var close=function(){SC.rEd=null;SC.rEdV=null;SC.rDel=false;render()};['sr_x','sr_x2'].forEach(function(id){var e=$(id);if(e)e.onclick=close});
+  var keep=function(){var e=SC.rEdV;if(!e)return;var a=$('sr_s'),z=$('sr_e'),p=$('sr_pos');if(a)e.s=Number(a.value);if(z)e.e=Number(z.value);if(p)e.pos=p.value};
+  ['sr_s','sr_e'].forEach(function(id){var e=$(id);if(e)e.onchange=function(){keep();render()}});
+  q('[data-rss]').forEach(function(x){x.onclick=function(){keep();SC.rEdV.sd=x.dataset.rss;render()}});
+  var sv=$('sr_save');if(sv)sv.onclick=function(){keep();var e=SC.rEdV;if(e.e<=e.s){T('The end time must be after the start time.');return}send({op:'rsh',id:SC.rEd,s:e.s,e:e.e,sd:e.sd,pos:e.pos})};
+  var dl2=$('sr_del');if(dl2)dl2.onclick=function(){if(!SC.rDel){SC.rDel=true;render();return}send({op:'rsh',id:SC.rEd,del:1})};
+  function send(o){var btn=$('sr_save');if(btn)btn.disabled=true;lbCall(o).then(function(r){SC.ros=r;SC.rd=r.d;SC.rEd=null;SC.rEdV=null;SC.rDel=false;if(r.msg)T(r.msg);if(SC.wk&&!SC.dirty&&mon(r.d)===SC.ws)loadWk(SC.ws);else render()},function(e){T(e.message);if(btn)btn.disabled=false})}}
 })();

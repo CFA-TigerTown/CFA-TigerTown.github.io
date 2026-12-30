@@ -698,6 +698,17 @@ function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).lengt
 /* ---- checks before save ---- */
 function isReq(p){if(p.opt)return false;return p.req===undefined||p.req===null?p.name===FC:!!p.req}
 function isOpt(p){return!!p.opt}
+/* shift goals: a setup covering 12–1 needs the 11a–1p goal, one covering 5–7 needs the 5–7p goal (cars or $). Posted to the Operations GroupMe. */
+var GW=[['l','11a–1p','12:00','13:00','6:10 AM'],['d','5–7p','17:00','19:00','2:00 PM']];
+function goalWins(su){if(su.side==='boh')return[];return GW.filter(function(w){return su.from&&su.to&&su.from<=w[2]&&su.to>=w[3]})}
+function goalOk(g){return!!(g&&(g.t==='cars'||g.t==='usd')&&Number(g.v)>0)}
+function goalMissing(su){return goalWins(su).filter(function(w){return!goalOk((su.goal||{})[w[0]])}).map(function(w){return w[1]})}
+function goalTxt(g){return!goalOk(g)?'':g.t==='usd'?'$'+Number(g.v).toLocaleString():Number(g.v).toLocaleString()+' cars'}
+function goalCard(su){var ws=goalWins(su);if(!ws.length)return'';su.goal=su.goal||{};var miss=goalMissing(su);
+  return'<div class="card sugoal"><h3 style="margin:0 0 4px">Shift goal'+(ws.length>1?'s':'')+'</h3><p class="small" style="margin:0 0 8px">Required to publish. It posts to the Operations GroupMe for you'+ws.map(function(w){return' ('+w[1]+' goal at '+w[4]+' that day)'}).join('')+'.</p>'+
+    ws.map(function(w){var g=su.goal[w[0]]||{t:'cars',v:''};return'<div class="sugrow'+(goalOk(g)?'':' miss')+'"><b>'+w[1]+'</b><div class="sugseg" role="group" aria-label="'+w[1]+' goal type"><button type="button" class="'+(g.t!=='usd'?'on':'')+'" data-gt="'+w[0]+'|cars">Cars</button><button type="button" class="'+(g.t==='usd'?'on':'')+'" data-gt="'+w[0]+'|usd">$</button></div><input type="number" inputmode="numeric" min="1" step="1" data-gv="'+w[0]+'" value="'+H(g.v||'')+'" placeholder="'+(g.t==='usd'?'Sales $':'Car count')+'"></div>'}).join('')+
+    (miss.length?'<p class="small" style="color:var(--bad);margin:6px 0 0">Add the '+miss.join(' and ')+' goal to publish.</p>':'')+'</div>'}
+function goalBlock(su){var m=goalMissing(su);if(!m.length)return false;toast('Add the '+m.join(' and ')+' goal before you publish.');var el=document.querySelector('.sugoal');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});return true}
 function problems(su){var e=[],w=[];if(!su.from||!su.to)e.push('Set the setup time frame.');
   var rq={};su.pos.forEach(function(p){if(isReq(p)&&!p.reqAt)rq[p.name]=(rq[p.name]||0)+(p.people.length?0:1)});Object.keys(rq).forEach(function(n){if(rq[n])w.push('Required position open: '+n+(rq[n]>1?' (×'+rq[n]+')':'')+'.')});
   return{e:e,w:w}}
@@ -738,6 +749,7 @@ function altTxt(su,k){var a=altInfo(su,k);return a?a.list.map(function(x){return
 function asText(su){var t=(su.side==='foh'?'FOH':'BOH')+' setup · '+dlabel(su.date)+(su.part?' · '+su.part:'')+' · '+rng(su.from,su.to);
   su.pos.forEach(function(p){if(!p.people.length)return;t+='\n'+p.name+(p.from&&p.to?' ('+rng(p.from,p.to)+')':'')+': '+p.people.filter(function(x){return!x.bz}).map(function(x){var al=altInfo(su,x.k);return x.n+(al?' ('+bzRange(su,p,x.k)+', swaps with '+al.bn+' every '+every(al)+')':(x.from&&x.to?' ('+rng(x.from,x.to)+')':isRot(p)&&onlyOf(x).length&&rotBlocks(su,p,x).length<ipRanges(su,p).length?' ('+blockTxt(su,p,x)+')':restTxt(su,p,x)?' ('+restTxt(su,p,x)+')':''))}).join(', ')});
   var IRt=ipRot(su),open=su.pos.filter(function(p,i){return!p.people.length&&IRt.indexOf(i)<0}).map(function(p){return p.name});var lo=IRt.length?ipHours(su,ipLanes(su)).filter(function(x){return x.n<x.need}):[];if(lo.length)t+='\nIPOS short: '+lo.map(function(x){return hShort(x.a)+' '+x.n+'/'+x.need}).join(', ');if(open.length)t+='\nOpen: '+open.join(', ');
+  goalWins(su).forEach(function(w){var g=(su.goal||{})[w[0]];if(goalOk(g))t+='\n'+w[1]+' goal: '+goalTxt(g)});
   if(su.notes)t+='\nNotes: '+su.notes;return t}
 
 /* ---- view entry ---- */
@@ -848,6 +860,7 @@ function renderEdit(box){var su=S.cur,sel=S.sel;if(S.mode==='view'&&su.id)return
   /* positions */
   var IR=ipRot(su),DG=dupGroups(su);h+=layBar(su)+layout(su,function(p,i){var k=IR.indexOf(i);if(k===0)return ipGrid(su,sel);if(k>0)return'';var d=DG[i];if(d)return d.first?(sel?grpEdit(su,d.g,sel):withGV(su,grpEdit(su,d.g,sel),d.g)):'';return sel?editCard(su,p,i,sel):withGV(su,editCard(su,p,i,sel),[i])});
   var rest=tmpl(su).filter(function(n){return!su.pos.some(function(p){return p.name===n})});
+  h+=goalCard(su);
   h+='<div class="card"><div class="row"><label class="wide">Add a position<input id="se_posn" list="se_posl" placeholder="Position name"></label><button id="se_posadd">Add</button></div><datalist id="se_posl">'+rest.concat(tmpl(su)).filter(function(v,i,a){return a.indexOf(v)===i}).map(function(n){return'<option value="'+H(n)+'">'}).join('')+'</datalist>'+
     '<label style="margin-top:10px">Notes<textarea id="se_notes" rows="2">'+H(su.notes||'')+'</textarea></label></div>';
   var pr=problems(su);
@@ -867,6 +880,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   var h='<div class="suvh"><button class="back suvback" id="su_back" aria-label="Back to setups">‹</button><div class="suvt"><small>'+(su.side==='foh'?'Front of House':'Back of House')+' · '+H(dlabel(su.date))+(su.part?' · '+H(su.part):'')+'</small>'+
     '<div class="suvsel"><select id="sv_pick" aria-label="Pick a setup">'+same.map(function(x){return'<option value="'+H(x.id)+'"'+(x.id===su.id?' selected':'')+'>'+H(rng(x.from,x.to))+(x.part?' · '+H(x.part):'')+' · Posted</option>'}).join('')+'</select></div></div>'+
     '<button class="suic suicon" id="se_ppl" aria-label="View roster">'+IC('users')+(nopl?'<span class="sbadge">'+nopl+'</span>':'')+'</button><button class="suic suicon" id="se_brks" aria-label="Breaks">'+IC('cup')+(due?'<span class="sbadge">'+due+'</span>':'')+'</button><button class="suedit" id="sv_edit">Edit</button></div>';
+  var gws=goalWins(su);if(gws.length)h+='<div class="card sugoalv">'+gws.map(function(w){var g=(su.goal||{})[w[0]];return'<span><small>'+w[1]+' goal</small><b>'+(goalOk(g)?H(goalTxt(g)):'Not set')+'</b></span>'}).join('')+'</div>';
   if(!isPub(su))h+='<div class="card sudraftv"><b>Draft.</b> <span class="small">The team can’t see this setup yet.</span><button class="primary" id="sv_pub">Publish</button></div>';
   h+='<p class="small" style="margin:0 4px 10px">'+(isPub(su)?IC('check')+' Published':'Saved')+(su.upd?' · '+H(new Date(su.upd).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'')+'. Tap a name for breaks, buddy and notes.</p>'+layBar(su);
   var IRv=ipRot(su),DGv=dupGroups(su);h+=layout(su,function(p,i){var k=IRv.indexOf(i);if(k===0)return ipGrid(su,null,true);if(k>0)return'';var d=DGv[i];if(d)return d.first?grpView(su,d.g):'';return viewCard(su,p)});
@@ -876,7 +890,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   $('su_back').onclick=function(){S.view='list';S.cur=null;S.sheet=null;render()};
   $('sv_pick').onchange=function(){openSu(this.value)};
   $('sv_edit').onclick=function(){S.mode='edit';S.sheet=null;S.dirty=false;render();window.scrollTo(0,0)};
-  var svp=$('sv_pub');if(svp)svp.onclick=function(){svp.disabled=true;svp.textContent='Publishing…';var q=JSON.parse(JSON.stringify(su));q.pub=true;call({op:'setup',setup:q}).then(function(r){dropDraft(su);openSu(r.id);toast('Published. The team can see it now.')},function(e){svp.disabled=false;svp.textContent='Publish';toast(e.message)})};
+  var svp=$('sv_pub');if(svp)svp.onclick=function(){if(goalMissing(su).length){toast('Add the '+goalMissing(su).join(' and ')+' goal first: tap Edit.');return}svp.disabled=true;svp.textContent='Publishing…';var q=JSON.parse(JSON.stringify(su));q.gv=1;q.pub=true;call({op:'setup',setup:q}).then(function(r){dropDraft(su);openSu(r.id);toast('Published. The team can see it now.')},function(e){svp.disabled=false;svp.textContent='Publish';toast(e.message)})};
   $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};render()};
   box.querySelectorAll('.supos [data-per],.sucols [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});wireLay(box,su);
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
@@ -1098,11 +1112,13 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_posadd').onclick=function(){var n=$('se_posn').value.trim().slice(0,40);if(!n)return;if(n.toLowerCase()===FC.toLowerCase()){n=FC;if(fcCount(su)>=FCMAX){toast('Front counter: up to '+FCMAX+'.');return}}
     su.pos.push({id:uid(),name:n,from:'',to:'',people:[]});chg();render()};
   $('se_notes').onchange=function(){su.notes=this.value.slice(0,1000);chg()};
+  box.querySelectorAll('[data-gt]').forEach(function(b){b.onclick=function(){var a=b.dataset.gt.split('|');su.goal=su.goal||{};var g=su.goal[a[0]]||{v:''};g.t=a[1];su.goal[a[0]]=g;chg();render()}});
+  box.querySelectorAll('[data-gv]').forEach(function(i){i.oninput=function(){var k=i.dataset.gv;su.goal=su.goal||{};var g=su.goal[k]||{t:'cars'};g.t=g.t||'cars';g.v=i.value.replace(/[^\d.]/g,'').slice(0,9);su.goal[k]=g;S.dirty=true;saveDraft()};i.onchange=function(){chg();render()}});
   if($('se_text'))$('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};
   if($('se_tpl'))$('se_tpl').onclick=function(){var b=this,old=tpls(su.side).map(function(t){return t.name}),nm=window.prompt('Template name (for example: Weekday lunch). Using an existing name replaces that template.'+(old.length?'\nYour '+su.side.toUpperCase()+' templates: '+old.join(', '):''),su.part||'');
     if(!nm||!nm.trim())return;b.disabled=true;
     call({op:'sutpl',tpl:{name:nm.trim(),side:su.side,part:su.part,from:su.from,to:su.to,notes:su.notes,pos:su.pos.map(function(p){return{name:p.name,from:p.from,to:p.to,req:isReq(p),opt:!!p.opt}})}}).then(function(){b.disabled=false;toast('Template “'+nm.trim()+'” saved.')},function(e){b.disabled=false;toast(e.message)})};
-  var doSave=function(b,pub){if(problems(su).e.length)return;var lbl=b.textContent;b.disabled=true;b.textContent=pub?'Publishing…':'Saving…';var q=JSON.parse(JSON.stringify(su));if(pub)q.pub=true;else delete q.pub;
+  var doSave=function(b,pub){if(problems(su).e.length)return;if((pub||isPub(su))&&su.date>=today()&&goalBlock(su))return;var lbl=b.textContent;b.disabled=true;b.textContent=pub?'Publishing…':'Saving…';var q=JSON.parse(JSON.stringify(su));q.gv=1;if(pub)q.pub=true;else delete q.pub;
     call({op:'setup',setup:q}).then(function(r){dropDraft(su);S.dirty=false;S.date=su.date;S.sel=null;S.sheet=null;openSu(r.id);toast(r.pub?(pub?'Published. The team can see it now.':'Saved. The team sees the change.'):'Draft saved. The team can’t see it until you publish.');window.scrollTo(0,0)},function(e){b.disabled=false;b.textContent=lbl;toast(e.message)})};
   $('se_save').onclick=function(){doSave(this,false)};var mo=$('se_more');if(mo)mo.onclick=function(){S.ftMore=!S.ftMore;render()};
   var sw=$('se_sw');if(sw)sw.onchange=function(){var id=sw.value,cur=su.id||su._dk||'cur';if(id===cur)return;saveDraft();S.sheet=null;S.sel=null;S.ftMore=false;var dr=draftFor(id);if(dr)return resumeDraft(dr);S.dirty=false;openSu(id)};var sp=$('se_pub');if(sp)sp.onclick=function(){doSave(this,true)}}
