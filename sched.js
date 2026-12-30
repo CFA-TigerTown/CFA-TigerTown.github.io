@@ -106,7 +106,7 @@ function mineHtml(){var r=SC.me;if(SC.err&&!r)return'<div class="card"><p>'+H(SC
   if(r.open.length)h+='<div class="card"><h3>Shift pool</h3>'+r.open.map(function(w){return'<div class="scrow"><div><b>'+H(dl(w.d))+'</b> <span class="sctime">'+H(rng(w.s,w.e))+'</span><div class="small">'+H(w.fn)+(w.to?' asked you to take it':' is giving it away')+'</div></div><button class="scmini scgo" data-swt="'+w.id+'">Take it</button></div>'}).join('')+'<p class="small" style="margin:8px 0 0">A manager approves every pickup.</p></div>';
   var mine=r.sw.filter(function(w){return w.to===r.me.id&&w.from!==r.me.id});if(mine.length)h+='<div class="card"><h3>Shifts you asked for</h3>'+mine.map(function(w){return'<div class="scrow"><div><b>'+H(dl(w.d))+'</b> '+H(rng(w.s,w.e))+' <span class="small">from '+H(w.fn)+'</span></div><span class="scst '+w.st+'">'+stTxt(w.st)+'</span></div>'}).join('')+'</div>';
   h+=avHtml(r)+toHtml(r)+notifHtml(r);return h}
-function myTop(r){var nx=r.shifts[0],t=today(),h='<div class="schero">';
+function myTop(r){var nx=r.shifts[0],t=today(),h='';if(!setupDone()){var st=setupSteps(),dn=st.filter(function(x){return x.done}).length;h+='<button class="scsucard" data-suopen="1"><b>Get set up</b><span>'+dn+' of '+st.length+' done · Home Screen app, alerts, email</span><i>›</i></button>'}h+='<div class="schero">';
   if(nx){var dd=Math.round((Date.parse(nx.d)-Date.parse(t))/864e5),when=dd===0?'Today':dd===1?'Tomorrow':'In '+dd+' days';
     h+='<div class="scherol"><small>Next shift · '+when+'</small><b>'+H(dl(nx.d))+'</b><span>'+H(rng(nx.s,nx.e))+(nx.pos?' · '+H(nx.pos):'')+'</span></div>'}
   else h+='<div class="scherol"><small>Next shift</small><b>None posted yet</b><span>You will get an email or alert when it is posted.</span></div>';
@@ -147,7 +147,7 @@ function toHtml(r){var h='<div class="card" id="sc_tocard"><h3>Time off</h3><div
   if(r.to.length)h+='<div class="sclist">'+r.to.map(function(x){return'<div class="scrow"><div><b>'+H(dlong(x.from)+(x.to!==x.from?' – '+dlong(x.to):''))+'</b>'+(x.s!=null?' <span class="small">'+H(rng(x.s,x.e))+'</span>':'')+(x.why?'<div class="small">'+H(x.why)+'</div>':'')+'</div><span class="scst '+x.st+'">'+stTxt(x.st)+'</span>'+(x.st==='pending'?'<button class="scmini" data-toc="'+x.id+'">Cancel</button>':'')+'</div>'}).join('')+'</div>';
   return h+'</div>'}
 function notifHtml(r){var can='serviceWorker' in navigator&&'PushManager' in window,ios=/iphone|ipad/i.test(navigator.userAgent),inst=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
-  var h='<div class="card" id="sc_ntcard"><h3>Notifications</h3><label class="small">Email me when the schedule is posted or changes<input id="sc_em" type="email" inputmode="email" autocomplete="email" value="'+H(r.em||'')+'" placeholder="you@example.com"></label><button id="sc_emsave">Save email</button>';
+  var h='<div class="card" id="sc_ntcard"><h3>Notifications</h3><label class="small">Email me when the schedule is posted or changes (from your HotSchedules profile unless you change it)<input id="sc_em" type="email" inputmode="email" autocomplete="email" value="'+H(r.em||'')+'" placeholder="you@example.com"></label><button id="sc_emsave">Save email</button>';
   h+='<div style="margin-top:12px"><b class="small">Phone notifications</b><p class="small" style="margin:4px 0 8px">'+(r.push?'On for '+r.push+' device'+(r.push>1?'s':'')+'.':'Get an alert on this phone when the schedule is posted, and when a request is approved.')+'</p>';
   if(!can)h+='<p class="small">'+(ios&&!inst?'On iPhone: add the portal to your Home Screen first (Share › Add to Home Screen), open it from there, then come back here.':'This browser can not show notifications.')+'</p>';
   else h+='<button id="sc_push">'+(r.push?'Turn on for this device too':'Turn on notifications')+'</button>';
@@ -342,6 +342,7 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
   q('[data-epre]').forEach(function(x){x.onclick=function(){var a=x.dataset.epre.split('|');SC.ed.s=+a[0];SC.ed.e=+a[1];render()}});
   q('[data-qa]').forEach(function(x){x.onclick=function(){var el=$(x.dataset.qa);if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('scflash');setTimeout(function(){el.classList.remove('scflash')},1200)}}});
   on('sc_ics',icsDl);
+  q('[data-suopen]').forEach(function(x){x.onclick=window.scSetup});
   var tkc=function(){SC.tasks=false;try{sessionStorage.setItem('ttTasks','1');localStorage.setItem('ttTasksOff',$('sc_tkon')&&!$('sc_tkon').checked?'1':'0')}catch(e){}};
   on('sc_tkx',function(){tkc();render()});on('sc_tkx2',function(){tkc();render()});on('sc_tkok',function(){tkc();render()});
   q('[data-tk]').forEach(function(x){x.onclick=function(){var k=x.dataset.tk;tkc();if(k.indexOf('wk:')===0){SC.tab='build';if(k.slice(3)!==SC.ws){loadWk(k.slice(3));return}}else if(k.indexOf('rep:')===0){SC.tab='rep';SC.rep=SC.rep||null;repHtml();SC.rep.id=k.slice(4);runRep();return}else SC.tab=k;render()}});
@@ -572,11 +573,40 @@ function wireProf(b){var pr=SC.prof;b.querySelectorAll('[data-scp]').forEach(fun
   on('sc_pta',function(){var f=$('sc_ptf').value,t=$('sc_ptt').value||f;if(!f){T('Pick the first day off.');return}var o={from:f,to:t,why:$('sc_ptw').value};if($('sc_ptp').checked){o.s=+$('sc_pts').value;o.e=+$('sc_pte').value;if(o.e<=o.s){T('The end time is before the start.');return}}call({op:'toadd',to:o},$('sc_pta'))});
   b.querySelectorAll('[data-pts]').forEach(function(x){x.onclick=function(){var a=x.dataset.pts.split('|');x.disabled=true;lbCall({op:'toset',id:a[0],st:a[1],wk:SC.ws}).then(function(r){var keep=SC.dirty?SC.sh:null;SC.wk=r;SC.sh=keep||JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=!!keep;return lbCall({op:'pget',u:pr.u}).then(function(p2){pr.data=p2;T(r.msg);render()})},function(e){x.disabled=false;T(e.message)})}});
   on('sc_pis',function(){var q={op:'pset',em:$('sc_pem').value.trim(),sd:$('sc_psd').value,g:$('sc_pg').value,mn:$('sc_pmn').value};var w=$('sc_pwg');if(w)q.wg=w.value;call(q,$('sc_pis'))})}
+/* ---------- first-run setup: Home Screen app, schedule alerts, schedule email (shown after sign-in until done) ---------- */
+function isStandalone(){return(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}
+function isPhone(){return/iphone|ipad|android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function isIOS(){return/iphone|ipad/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function checkPushHere(){if(!('serviceWorker' in navigator)||!('PushManager' in window)||!navigator.serviceWorker.getRegistration)return Promise.resolve(false);return navigator.serviceWorker.getRegistration().then(function(reg){return reg&&reg.pushManager?reg.pushManager.getSubscription():null}).then(function(sb){SC.pushHere=!!sb;return SC.pushHere}).catch(function(){return false})}
+function setupSteps(){var r=SC.me||{},ph=isPhone(),st=[];
+  if(ph)st.push({k:'home',done:isStandalone(),t:'Put the portal on your Home Screen',d:isStandalone()?'Done. You are using the Home Screen app.':'It opens like an app. Alerts on iPhone only work from the Home Screen app.'});
+  var canPush='serviceWorker' in navigator&&'PushManager' in window,blocked=isIOS()&&!isStandalone();
+  st.push({k:'push',done:!!SC.pushHere,t:'Turn on schedule alerts',d:SC.pushHere?'Done. This device gets an alert when your schedule is posted or changes.':blocked?'First do step 1, then open the portal from the Home Screen icon.':!canPush?'This browser can not show alerts. Email still works.':'Get an alert when your schedule is posted or changes.',blocked:blocked||!canPush});
+  st.push({k:'em',done:!!r.em,t:'Check your schedule email',d:r.em?'Your schedule goes to this email. Change it if it is wrong.':'Add the email where you want your schedule.'});return st}
+function setupDone(){return setupSteps().every(function(x){return x.done})}
+function setupHtml(){var st=setupSteps(),n=st.filter(function(x){return x.done}).length,r=SC.me||{};
+  return'<div class="scsheet scsetup" role="dialog" aria-modal="true" aria-label="Get set up"><div class="scsbg" data-sux="1"></div><div class="scsp"><div class="scsuh"><div><small>'+n+' of '+st.length+' done</small><b>Get set up</b></div><button class="scx" data-sux="1" aria-label="Close">✕</button></div>'+
+    '<div class="scsubar"><i style="width:'+Math.round(n/st.length*100)+'%"></i></div><ol class="scsul">'+st.map(function(x,i){return'<li class="'+(x.done?'done':'')+'"><span class="scsun">'+(x.done?'✓':i+1)+'</span><div><b>'+x.t+'</b><p class="small">'+x.d+'</p>'+
+      (x.k==='home'&&!x.done?'<button class="primary" data-suh="1">Show me how</button>':'')+
+      (x.k==='push'&&!x.done&&!x.blocked?'<button class="primary" data-sup="1">Turn on alerts</button>':'')+
+      (x.k==='em'?'<div class="scsuem"><input type="email" id="sc_suem" inputmode="email" autocomplete="email" value="'+H(r.em||'')+'" placeholder="you@example.com"><button data-sue="1">'+(r.em?'Save':'Use this email')+'</button></div>':'')+'</div></li>'}).join('')+'</ol>'+
+    '<div class="scbtns"><button data-sux="1">'+(n===st.length?'All set':'Remind me later')+'</button></div></div></div>'}
+function setupShow(){var el=document.getElementById('scsetupw');if(!el){el=document.createElement('div');el.id='scsetupw';document.body.appendChild(el)}el.innerHTML=setupHtml();
+  el.querySelectorAll('[data-sux]').forEach(function(x){x.onclick=function(){try{sessionStorage.setItem('ttSetupLater','1')}catch(e){}el.innerHTML=''}});
+  el.querySelectorAll('[data-suh]').forEach(function(x){x.onclick=function(){if(window.installGuide)window.installGuide();else T('In Safari: Share › Add to Home Screen. In Chrome: menu › Add to Home screen.')}});
+  el.querySelectorAll('[data-sup]').forEach(function(x){x.onclick=pushOn});
+  el.querySelectorAll('[data-sue]').forEach(function(x){x.onclick=function(){var v=document.getElementById('sc_suem').value.trim();lbCall({op:'em',em:v}).then(function(r){SC.me=r;T(r.msg);render();setupShow()},function(e){T(e.message)})}})}
+function setupRefresh(){var el=document.getElementById('scsetupw');if(el&&el.innerHTML)setupShow()}
+window.scSetup=function(){checkPushHere().then(function(){if(SC.me)setupShow();else lbCall({op:'me'}).then(function(r){SC.me=r;setupShow()},function(){})})};
+(function watch(n){if(n>90)return;if(window.LV&&LV()>=1&&!SC.suChecked&&document.getElementById('v_login')&&document.getElementById('v_login').hidden!==false){SC.suChecked=1;
+    var later=false;try{later=sessionStorage.getItem('ttSetupLater')==='1'}catch(e){}
+    lbCall({op:'me'}).then(function(r){SC.me=SC.me||r;return checkPushHere().then(function(){if(!later&&!setupDone())setupShow()})},function(){});return}
+  setTimeout(function(){watch(n+1)},2000)})(0);
 /* ---------- phone notifications ---------- */
 function b64u(s){var p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function pushOn(){if(!('serviceWorker' in navigator)){T('This browser can not show notifications.');return}
   Notification.requestPermission().then(function(p){if(p!=='granted'){T('Notifications are blocked. Turn them on for this site in your settings.');return}
-    return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(SC.me.vapid)})})}).then(function(sub){var j=sub.toJSON();return lbCall({op:'push',sub:{endpoint:j.endpoint}})}).then(function(r){SC.me=r;T(r.msg);render()})}).catch(function(e){T('Could not turn on notifications: '+(e&&e.message||e))})}
+    return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(SC.me.vapid)})})}).then(function(sub){var j=sub.toJSON();return lbCall({op:'push',sub:{endpoint:j.endpoint}})}).then(function(r){SC.me=r;SC.pushHere=true;T(r.msg);render();setupRefresh()})}).catch(function(e){T('Could not turn on notifications: '+(e&&e.message||e))})}
 
 /* ---------- forecast hand-off from the CFA Signal bookmark ---------- */
 var HS_ORIGIN='https://app.hotschedules.com';
