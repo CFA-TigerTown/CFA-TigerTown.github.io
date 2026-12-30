@@ -864,7 +864,7 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
    Publish turns it into the normal setup (positions + people + times) that the team and the FOH iPad see. ---- */
 var SHL=[['FC bag','FC Bagger',3],['FC stuff','FC Stuffer',3,1],['FC run','FC runner',3,1],['M-Drinks','Mobile drinks',3],['Register','Front counter',6],
   ['Float','Float',3],['Stock','FC Stocker',3],['DR','Dining room',3],['Preclose','Preclose',3],['Lemonade','Lemonade',3]];
-var SHR=[['DT bag','DT Bagger',3],['DT stuff','DT Stuffer',3],['Expo','Expo',4],['Matcher','Matcher',3],['DT drinks','Drinks',3],['Desserts','Desserts',3,1]];
+var SHR=[['DT bag','DT Bagger',3],['DT stuff','DT Stuffer',3],['Expo','Expo',4],['Matcher','Matcher',3],['DT drinks','Drinks',3],['D.S.','Drinks Support',3],['Desserts','Desserts',3,1]];
 var SH9=[['Drinks',['Drinks'],1],['Desserts',['Desserts'],1],['Expo',['Expo'],1],['Bagging',['FC Bagger','DT Bagger'],1],['Register',['Front counter'],1],['Preclose',['Preclose'],1],['IPOS',['IPOS'],2]];
 var SHB=['Desserts','Stuff','Run','Mobile Drinks'];
 var SH_OPT=['Float','Preclose','Lemonade','Dining room'];
@@ -892,7 +892,7 @@ function shNm(su,k){var p=pool(su).filter(function(x){return x.k===k})[0];if(p)r
 
 /* ---- import Elena's Google Sheet (Dec 30 2026): find the day's block, read positions, IPOS grid, last-hour list and breaks ---- */
 var SH_LBL={'fc bag':'FC bag','fc stuff':'FC stuff','fc run':'FC run','m-drinks':'M-Drinks','m drinks':'M-Drinks','mobile drinks':'M-Drinks','register':'Register','float':'Float','stock':'Stock','dr':'DR','dining room':'DR','preclose':'Preclose','pre-close':'Preclose','lemonade':'Lemonade','lem/break':'Lemonade','lem':'Lemonade',
-  'dt bag':'DT bag','dt stuff':'DT stuff','expo':'Expo','matcher':'Matcher','dt drinks':'DT drinks','desserts':'Desserts'};
+  'dt bag':'DT bag','dt stuff':'DT stuff','expo':'Expo','matcher':'Matcher','dt drinks':'DT drinks','desserts':'Desserts','d.s.':'D.S.','d.s':'D.S.','ds':'D.S.','drinks support':'D.S.','drink support':'D.S.'};
 var SH_9={'drinks':'Drinks','desserts':'Desserts','expo':'Expo','bagging':'Bagging','register':'Register','preclose':'Preclose','pre-close':'Preclose','ipos':'IPOS'};
 var SH_DOW=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 function shClean(v){return String(v==null?'':v).replace(/\s+/g,' ').trim()}
@@ -952,9 +952,9 @@ function shImport(su,rows,bold,alias){var dow=SH_DOW[new Date(su.date+'T12:00:00
 /* Danielle's Google Doc (Dec 30 2026): two columns (Drive-thru | Front Counter) of "Label: Name 2-5  Name -7" lines,
    an hour table (2-3 ... 9-10) for Stock / Desserts / FC Stuff / Dining Room, Preclose, and a Breaks list.
    The first setup in the doc is read (the export has every tab, one after another). */
-var SHD_DT={'bag':'DT bag','stuff':'DT stuff','drinks':'DT drinks','desserts':'Desserts','expo':'Expo','match':'Matcher','matcher':'Matcher'};
+var SHD_DT={'d.s.':'D.S.','d.s':'D.S.','ds':'D.S.','d. s.':'D.S.','drinks support':'D.S.','drink support':'D.S.','bag':'DT bag','stuff':'DT stuff','drinks':'DT drinks','desserts':'Desserts','expo':'Expo','match':'Matcher','matcher':'Matcher'};
 var SHD_FC={'bag':'FC bag','stuff':'FC stuff','run':'FC run','dining room':'DR','dr':'DR','m.drinks':'M-Drinks','m. drinks':'M-Drinks','m drinks':'M-Drinks','m-drinks':'M-Drinks','mobile drinks':'M-Drinks','register':'Register','desserts':'Desserts'};
-var SHD_ANY={'preclose':'Preclose','pre-close':'Preclose','pre close':'Preclose','lem/stock':'Lemonade','lem':'Lemonade','lemonade':'Lemonade','stock':'Stock','float':'Float','fc stuff':'FC stuff','fc bag':'FC bag','fc run':'FC run','dt bag':'DT bag','dt stuff':'DT stuff','dining room':'DR','section leader':'#','breaks':'!','break':'!'};
+var SHD_ANY={'preclose':'Preclose','pre-close':'Preclose','pre close':'Preclose','lem/stock':'Lemonade','lem':'Lemonade','lemonade':'Lemonade','stock':'Stock','float':'Float','fc stuff':'FC stuff','fc bag':'FC bag','fc run':'FC run','dt bag':'DT bag','dt stuff':'DT stuff','dining room':'DR','section leader':'#','breaks':'!','break':'!','d.s.':'D.S.','d.s':'D.S.','ds':'D.S.','d. s.':'D.S.','drinks support':'D.S.','drink support':'D.S.'};
 function shDocLbl(l,side){l=l.toLowerCase().replace(/\s+/g,' ').trim();return(side==='dt'?SHD_DT[l]:side==='fc'?SHD_FC[l]:null)||SHD_ANY[l]||null}
 function shDocNames(txt){return String(txt||'').replace(/(\d|\b[Cc]lose|\b[Cc])\s+(?=[A-Za-z])/g,'$1|').split(/\||\s{2,}|,/).map(shClean).filter(String)}
 function shImportDoc(su,html,alias){var doc;try{doc=new DOMParser().parseFromString(String(html||''),'text/html')}catch(e){return{err:'Could not read that doc.'}}
@@ -980,9 +980,9 @@ function shImportDoc(su,html,alias){var doc;try{doc=new DOMParser().parseFromStr
     if(inBr){chunks.forEach(function(c,ci){shDocNames(c.s).forEach(function(nm){brc[Math.min(ci,1)].push(nm)})});continue}
     chunks.forEach(function(c){var side=c.at>=mid?rightIs:leftIs;
       /* a chunk can hold more than one "Label:" */
-      var parts=[],lre=/(?:^|\s)((?:fc |dt )?(?:bag|stuff|run|drinks|desserts|expo|matcher|match|dining room|dr|m\.? ?drinks|m-drinks|mobile drinks|register|preclose|pre-close|pre close|lem\/stock|lemonade|lem|stock|float|section leader|breaks?))\s*:/gi,lx,cuts=[];while((lx=lre.exec(c.s)))cuts.push(lx.index+(/^\s/.test(lx[0])?1:0));
+      var parts=[],lre=/(?:^|\s)(?:d\.\s?s\.?(?=[\s:]|$)|((?:fc |dt )?(?:drinks? support|bag|stuff|run|drinks|desserts|expo|matcher|match|dining room|dr|m\.? ?drinks|m-drinks|mobile drinks|register|preclose|pre-close|pre close|lem\/stock|lemonade|lem|stock|float|section leader|breaks?))\s*:)/gi,lx,cuts=[];while((lx=lre.exec(c.s)))cuts.push(lx.index+(/^\s/.test(lx[0])?1:0));
       if(!cuts.length||cuts[0]>0)cuts.unshift(0);cuts.forEach(function(ct,ci){var ps=shClean(c.s.slice(ct,cuts[ci+1]));if(ps)parts.push(ps)});
-      parts.forEach(function(pt){var lm=pt.match(/^((?:fc |dt )?(?:bag|stuff|run|drinks|desserts|expo|matcher|match|dining room|dr|m\.? ?drinks|m-drinks|mobile drinks|register|preclose|pre-close|pre close|lem\/stock|lemonade|lem|stock|float|section leader|breaks?))\s*:\s*(.*)$/i),row=null,rest=pt;
+      parts.forEach(function(pt){var lm=pt.match(/^(d\.\s?s\.?|drinks? support)\s*:?\s*(.*)$/i)||pt.match(/^((?:fc |dt )?(?:bag|stuff|run|drinks|desserts|expo|matcher|match|dining room|dr|m\.? ?drinks|m-drinks|mobile drinks|register|preclose|pre-close|pre close|lem\/stock|lemonade|lem|stock|float|section leader|breaks?))\s*:\s*(.*)$/i),row=null,rest=pt;
         if(lm){row=shDocLbl(lm[1],side);rest=lm[2];if(row==='!'){inBr=true;shDocNames(rest).forEach(function(nm){brc[0].push(nm)});return}
           if(row==='#'){if(rest.trim())extra.push(lm[1]+': '+rest.trim());cur[side]=null;return}
           if(!row){if(rest.trim())extra.push(pt);cur[side]=null;return}cur[side]=row}
