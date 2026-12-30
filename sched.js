@@ -30,8 +30,8 @@ function box(){return $('v_sc')}
 /* ---------- load ---------- */
 function loadMe(){return lbCall({op:'me'}).then(function(r){SC.me=r;SC.err='';render()},function(e){SC.err=e.message;render()})}
 function loadWk(w){SC.busy=true;render();return lbCall({op:'wk',wk:w||SC.ws||mon(today())}).then(function(r){takeWk(r)},function(e){SC.busy=false;T(e.message);render()})}
-function takeWk(r){SC.busy=false;SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
-window.scShow=function(){if(!SC.me)loadMe();if(lv()>=2&&SC.tab==='build'&&!SC.wk)loadWk();render()};
+function takeWk(r){SC.busy=false;if(!SC.wk&&lv()>=2&&!SC.taskSeen){SC.taskSeen=1;var off=false;try{off=localStorage.getItem('ttTasksOff')==='1'||sessionStorage.getItem('ttTasks')==='1'}catch(e){}if(!off)SC.tasks=true}SC.wk=r;SC.ws=r.wk;SC.sh=JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=false;SC.ed=null;if(r.msg)T(r.msg);render()}
+window.scShow=function(){if(!SC.me)loadMe();if(lv()>=2&&!SC.wk&&!SC.busy)loadWk();render()};
 if(typeof view!=='undefined'&&view==='sched')setTimeout(function(){window.scShow()},0);
 window.scBack=function(){if(SC.prof&&!SC.ed){SC.prof=null;render();return true}if(SC.ed){SC.ed=null;render();return true}if(SC.goalEd){SC.goalEd=false;render();return true}return false};
 
@@ -82,16 +82,17 @@ function warns(x){var w=[],p=pBy(x.u);if(!p)return['This person is not on the te
 
 /* ---------- render ---------- */
 function render(){var b=box();if(!b||b.hidden)return;var y=window.scrollY,h='';
-  if(lv()>=2)h+='<div class="sctabs" role="tablist">'+[['mine','My schedule'],['build','Build'],['req','Requests'+(reqCount()?' ('+reqCount()+')':'')],['rep','Reports'],['set','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
+  if(lv()>=2)h+='<div class="sctabs" role="tablist">'+[['mine','My schedule'],['build','Build'],['req','Requests'+(reqCount()?' ('+reqCount()+')':'')],['rep','Reports'],['ann','Announcements'],['set','Settings']].map(function(t){return'<button role="tab" class="'+(SC.tab===t[0]?'on':'')+'" data-sct="'+t[0]+'">'+t[1]+'</button>'}).join('')+'<button id="sc_tasks" class="sctkbtn">Tasks'+(SC.wk&&taskList().length?' ('+taskList().length+')':'')+'</button></div>';
   if(SC.fcPend)h+=fcPendHtml();
-  if(SC.tab==='mine'||lv()<2)h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else h+=setHtml();
-  if(SC.prof)h+=profHtml();if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();
+  if(SC.tab==='mine'||lv()<2)h+=mineHtml();else if(SC.tab==='build')h+=buildHtml();else if(SC.tab==='req')h+=reqHtml();else if(SC.tab==='rep')h+=repHtml();else if(SC.tab==='ann')h+=annHtml();else h+=setHtml();
+  if(SC.tasks&&SC.wk)h+=tasksHtml();if(SC.prof)h+=profHtml();if(SC.ed)h+=edHtml();if(SC.goalEd)h+=goalHtml();
   var ps=document.querySelector('.scprof .scsp'),py=ps?ps.scrollTop:0;
   b.innerHTML=h;wire(b);wireProf(b);wireDrag(b);wireRep(b);wireLv(b);if(SC.prof){var ps2=document.querySelector('.scprof .scsp');if(ps2)ps2.scrollTop=py}if(!SC.ed&&!SC.goalEd)window.scrollTo(0,y)}
-function reqCount(){if(!SC.wk)return 0;return SC.wk.to.filter(function(x){return x.st==='pending'}).length+SC.wk.sw.filter(function(x){return x.st==='pending'}).length}
+function reqCount(){if(!SC.wk)return 0;return SC.wk.to.filter(function(x){return x.st==='pending'}).length+(SC.wk.avr||[]).length+SC.wk.sw.filter(function(x){return x.st==='pending'}).length}
 
 /* ----- My schedule ----- */
 function mineHtml(){var r=SC.me;if(SC.err&&!r)return'<div class="card"><p>'+H(SC.err)+'</p><button id="sc_retry">Try again</button></div>';if(!r)return'<div class="card"><p class="small">Loading your schedule…</p></div>';
+  if(r.gate&&r.gate.length){var g=r.gate[0];return'<div class="card scann"><span class="scchip warn">Announcement</span><h3>'+H(g.title)+'</h3><div class="scannb">'+H(g.body).replace(/\n/g,'<br>')+'</div><p class="small">From '+H(g.by)+' · '+H(new Date(g.at).toLocaleDateString())+'</p><button class="primary" data-ack="'+g.id+'">I read this</button>'+(r.gate.length>1?'<p class="small">'+(r.gate.length-1)+' more after this one.</p>':'')+'<p class="small">Your schedule opens after you read '+(r.gate.length>1?'these':'this')+'.</p></div>'}
   var h='<div class="card"><h3>My shifts</h3>';
   if(!r.shifts.length)h+='<p class="small">'+(r.pubWeeks.length?'No shifts for you in the posted weeks.':'No schedule is posted yet.')+'</p>';
   else h+='<div class="scmy">'+r.shifts.map(function(x){var off=r.sw.filter(function(w){return w.sh===x.id&&(w.st==='open'||w.st==='pending')})[0];
@@ -126,7 +127,9 @@ function avSum(a){if(!a||!a.d)return'Any time';var o=[];for(var i=0;i<6;i++){var
 function avHtml(r){if(!SC.avMe)SC.avMe=avCopy(r.av);var a=SC.avMe;
   return'<div class="card"><h3>My availability</h3><p class="small" style="margin:0 0 8px">When you can work each week. Managers see this when they build the schedule.</p><div class="scav" id="sc_avbox"></div>'+
     '<label class="small">Most hours a week (blank = no limit)<input id="sc_avmax" type="number" min="0" max="60" inputmode="numeric" value="'+(a.max||'')+'"></label><label class="small">Note for managers<input id="sc_avnote" maxlength="300" value="'+H(a.note||'')+'" placeholder="Example: school until 3p on weekdays"></label>'+
-    '<button class="primary" id="sc_avsave">Save availability</button>'+(r.av&&r.av.upd?'<span class="small" style="margin-left:8px">Saved '+H(new Date(r.av.upd).toLocaleDateString())+'</span>':'')+'</div>'}
+    '<label class="small">Starts on<input type="date" id="sc_aveff" min="'+today()+'" value="'+today()+'"></label><button class="primary" id="sc_avsave">Send for approval</button>'+
+    '<p class="small">Current: '+H(avSum(r.av))+(r.av&&r.av.max?' · max '+r.av.max+' h':'')+'</p>'+
+    ((r.avr||[]).length?'<div class="sclist">'+r.avr.map(function(x){return'<div class="scrow"><div><b>Request '+H(dlong(new Date(x.at).toISOString().slice(0,10)))+'</b> <span class="small">starts '+H(dlong(x.eff))+'</span><div class="small">'+H(avSum(x.av))+'</div></div><span class="scst '+x.st+'">'+stTxt(x.st)+'</span>'+(x.st==='pending'?'<button class="scmini" data-avc="'+x.id+'">Cancel</button>':'')+'</div>'}).join('')+'</div>':'')+'</div>'}
 function toHtml(r){var h='<div class="card"><h3>Time off</h3><div class="scto"><label class="small">First day<input type="date" id="sc_tof" min="'+today()+'"></label><label class="small">Last day<input type="date" id="sc_tot" min="'+today()+'"></label></div>'+
   '<label class="small scchk"><input type="checkbox" id="sc_topart"> Only part of the day</label><div class="scto" id="sc_toparts" hidden><label class="small">From<select id="sc_tos">'+tOpts(360,300,1380)+'</select></label><label class="small">To<select id="sc_toe">'+tOpts(840,360,1440)+'</select></label></div>'+
   '<label class="small">Reason (optional)<input id="sc_towhy" maxlength="200"></label><button class="primary" id="sc_tosend">Request time off</button>';
@@ -247,6 +250,7 @@ function reqHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">L
   var to=w.to.filter(function(x){return x.st==='pending'}),sw=w.sw.filter(function(x){return x.st==='pending'}),op=w.sw.filter(function(x){return x.st==='open'});
   var h='<div class="card"><h3>Time off to approve</h3>'+(to.length?to.map(function(x){var clash=SC.sh.filter(function(y){return y.u===x.u&&y.d>=x.from&&y.d<=x.to}).length;
     return'<div class="scrow"><div><button class="scpn" data-scp="'+H(x.u)+'">'+H(x.n||nm(x.u))+'</button> '+H(dlong(x.from)+(x.to!==x.from?' – '+dlong(x.to):''))+(x.s!=null?' '+H(rng(x.s,x.e)):'')+(x.why?'<div class="small">'+H(x.why)+'</div>':'')+(clash?'<div class="small lo">Has '+clash+' shift'+(clash>1?'s':'')+' then in this week</div>':'')+'</div><span class="scbtn2"><button class="scmini scgo" data-tos="'+x.id+'|ok">Approve</button><button class="scmini" data-tos="'+x.id+'|no">Deny</button></span></div>'}).join(''):'<p class="small">Nothing waiting.</p>')+'</div>';
+  var avr=w.avr||[];h+='<div class="card"><h3>Availability to approve</h3>'+(avr.length?avr.map(function(x){return'<div class="scrow"><div><button class="scpn" data-scp="'+H(x.u)+'">'+H(x.n||nm(x.u))+'</button> <span class="small">starts '+H(dlong(x.eff))+'</span><div class="small"><b>New:</b> '+H(avSum(x.av))+(x.av.max?' · max '+x.av.max+' h':'')+'</div><div class="small"><b>Now:</b> '+H(avSum(w.av[x.u]))+'</div>'+(x.why?'<div class="small">'+H(x.why)+'</div>':'')+'</div><span class="scbtn2"><button class="scmini scgo" data-avs="'+x.id+'|ok">Approve</button><button class="scmini" data-avs="'+x.id+'|no">Deny</button></span></div>'}).join(''):'<p class="small">Nothing waiting.</p>')+'</div>';
   h+='<div class="card"><h3>Shift pickups to approve</h3>'+(sw.length?sw.map(function(x){return'<div class="scrow"><div><b>'+H(x.tn)+'</b> takes <b>'+H(x.fn)+'</b>’s shift<div class="small">'+H(dl(x.d)+' '+rng(x.s,x.e))+'</div></div><span class="scbtn2"><button class="scmini scgo" data-sws="'+x.id+'|ok">Approve</button><button class="scmini" data-sws="'+x.id+'|no">Deny</button></span></div>'}).join(''):'<p class="small">Nothing waiting.</p>')+'</div>';
   if(op.length)h+='<div class="card"><h3>Posted for pickup</h3>'+op.map(function(x){return'<div class="scrow"><div><b>'+H(x.fn)+'</b> '+H(dl(x.d)+' '+rng(x.s,x.e))+(x.to?'<div class="small">offered to '+H(nm(x.to))+'</div>':'')+'</div><button class="scmini" data-swx="'+x.id+'">Cancel</button></div>'}).join('')+'</div>';
   return h}
@@ -275,7 +279,9 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
   q('[data-swt]').forEach(function(x){x.onclick=function(){x.disabled=true;lbCall({op:'sw',take:x.dataset.swt}).then(function(r){SC.me=r;T(r.msg);render()},function(e){x.disabled=false;T(e.message)})}});
   avMount($('sc_avbox'),SC.avMe||avBlank());
   on('sc_avsave',function(){var st=SC.avMe,e=avCheck(st);if(e){T(e);return}st.max=$('sc_avmax').value;st.note=$('sc_avnote').value;
-    lbCall({op:'av',av:{d:st.d,max:st.max,note:st.note}}).then(function(r){SC.me=r;SC.avMe=null;T(r.msg);render()},function(e){T(e.message)})});
+    lbCall({op:'av',eff:($('sc_aveff')||{}).value,av:{d:st.d,max:st.max,note:st.note}}).then(function(r){SC.me=r;SC.avMe=null;T(r.msg);render()},function(e){T(e.message)})});
+  q('[data-avc]').forEach(function(x){x.onclick=function(){lbCall({op:'avc',id:x.dataset.avc}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message)})}});
+  q('[data-ack]').forEach(function(x){x.onclick=function(){x.disabled=true;lbCall({op:'ack',id:x.dataset.ack}).then(function(r){SC.me=r;T(r.msg);render()},function(e){x.disabled=false;T(e.message)})}});
   var tp=$('sc_topart');if(tp)tp.onchange=function(){$('sc_toparts').hidden=!tp.checked};
   on('sc_tosend',function(){var f=$('sc_tof').value,t=$('sc_tot').value||f,part=$('sc_topart').checked;if(!f){T('Pick the first day off.');return}
     var o={from:f,to:t,why:$('sc_towhy').value};if(part){o.s=+$('sc_tos').value;o.e=+$('sc_toe').value;if(o.e<=o.s){T('The end time is before the start.');return}}
@@ -318,12 +324,19 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
     if(tl)tl.open=false;SC.dirty=SC.dirty||n>0;render();T(n+' shifts copied from the week of '+dlong(src)+'.'+(skip?' '+skip+' skipped (time off or not on the team now).':''))},function(e){T(e.message)})});
   on('sc_print',printWeek);on('sc_print2',printWeek);on('sc_csv',function(){var w=SC.wk,rows=[['Name','Side','Day','Date','Start','End','Hours','Job','Note']];SC.sh.slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.s-b.s}).forEach(function(x){var p=pBy(x.u);rows.push([p?p.n:'',x.sd.toUpperCase(),DOW[dow(x.d)],x.d,hmL(x.s),hmL(x.e),f1(hrs(x.s,x.e)),x.pos||'',x.note||''])});csvDl('schedule-week-'+w.wk+'.csv',rows)});
   on('sc_torep',function(){SC.tab='rep';render()});
+  var tkc=function(){SC.tasks=false;try{sessionStorage.setItem('ttTasks','1');localStorage.setItem('ttTasksOff',$('sc_tkon')&&!$('sc_tkon').checked?'1':'0')}catch(e){}};
+  on('sc_tkx',function(){tkc();render()});on('sc_tkx2',function(){tkc();render()});on('sc_tkok',function(){tkc();render()});
+  q('[data-tk]').forEach(function(x){x.onclick=function(){var k=x.dataset.tk;tkc();if(k.indexOf('wk:')===0){SC.tab='build';if(k.slice(3)!==SC.ws){loadWk(k.slice(3));return}}else if(k.indexOf('rep:')===0){SC.tab='rep';SC.rep=SC.rep||null;repHtml();SC.rep.id=k.slice(4);runRep();return}else SC.tab=k;render()}});
+  on('sc_tasks',function(){SC.tasks=true;render()});
+  on('sc_ago',function(){var t=$('sc_at').value.trim(),bd=$('sc_ab').value.trim();if(!t||!bd){T('Add a title and a message.');return}if(!confirm('Post this announcement? Everyone must read it before they can see their schedule.'))return;keepDraft(lbCall({op:'ann',wk:SC.ws,title:t,body:bd}))});
+  q('[data-aend]').forEach(function(x){x.onclick=function(){if(!confirm('End this announcement? The team will see their schedules again.'))return;keepDraft(lbCall({op:'ann',wk:SC.ws,end:x.dataset.aend}))}});
   on('sc_goal',function(){SC.goalEd=true;render()});on('sc_gx',function(){SC.goalEd=false;render()});on('sc_gx2',function(){SC.goalEd=false;render()});
   on('sc_gws',function(){goalSave({wkg:SC.ws,lp:$('sc_gwl').value,prod:$('sc_gwp').value})});
   q('[data-gds]').forEach(function(x){x.onclick=function(){var d=x.dataset.gds;goalSave({day:d,lp:b.querySelector('[data-gdl="'+d+'"]').value,prod:b.querySelector('[data-gdp="'+d+'"]').value})}});
   on('sc_gds',function(){goalSave({lp:$('sc_gdl').value,prod:$('sc_gdp').value})});
   /* requests */
   q('[data-tos]').forEach(function(x){x.onclick=function(){var a=x.dataset.tos.split('|');x.disabled=true;keepDraft(lbCall({op:'toset',id:a[0],st:a[1],wk:SC.ws}))}});
+  q('[data-avs]').forEach(function(x){x.onclick=function(){var a=x.dataset.avs.split('|');x.disabled=true;keepDraft(lbCall({op:'avset',id:a[0],st:a[1],wk:SC.ws}))}});
   q('[data-sws]').forEach(function(x){x.onclick=function(){var a=x.dataset.sws.split('|');if(SC.dirty&&a[1]==='ok'){T('Save the week first, then approve.');return}x.disabled=true;lbCall({op:'swset',id:a[0],st:a[1],wk:SC.ws}).then(takeWk,function(e){x.disabled=false;T(e.message)})}});
   q('[data-swx]').forEach(function(x){x.onclick=function(){lbCall({op:'sw',cancel:x.dataset.swx}).then(function(){loadWk(SC.ws)},function(e){T(e.message)})}});
   /* settings */
@@ -369,6 +382,29 @@ function pickFor(d,s,e,sd){var ot=Number(SC.wk.set.ot)||40,best=null;
 
 
 
+/* ---------- Tasks: what needs the scheduler's attention (shown when Schedule opens, like HotSchedules) ---------- */
+function taskList(){var w=SC.wk,t=[],nxt=addD(mon(today()),7);if(!w)return t;
+  var sw=w.sw.filter(function(x){return x.st==='pending'}).length,op=w.sw.filter(function(x){return x.st==='open'}).length;
+  if(sw||op)t.push([sw+op,(sw?sw+' shift pickup'+(sw>1?'s':'')+' to approve':'')+(sw&&op?', ':'')+(op?op+' shift'+(op>1?'s':'')+' posted for pickup':''),'req']);
+  var to=w.to.filter(function(x){return x.st==='pending'}).length;if(to)t.push([to,'Employees with a pending time off request.','req']);
+  var av=(w.avr||[]).length;if(av)t.push([av,'Employees with an availability change to approve.','req']);
+  var nj=P().filter(function(p){return!(p.jb&&p.jb.length)}).length;if(nj)t.push([nj,'Employees without job codes (they come from HotSchedules).','rep:team']);
+  if(!w.nextFc)t.push(['!','No sales forecast for next week yet. Sync it from CFA Signal.','set']);
+  if(!w.nextPub)t.push(['!','Next week ('+dlong(nxt)+') is not posted yet'+(w.nextN?' ('+w.nextN+' shifts in the draft)':'')+'.','wk:'+nxt]);
+  var bad=(SC.sh||[]).filter(function(x){return warns(x).length}).length;if(bad)t.push([bad,'Shifts with warnings in the week of '+dlong(w.wk)+'.','wk:'+w.wk]);
+  var act=(w.ann||[]).filter(function(a){return!a.end});act.forEach(function(a){t.push([a.n+'/'+(w.nPeople||'?'),'have read the announcement “'+a.title+'”.','ann'])});
+  return t}
+function tasksHtml(){var t=taskList(),off=false;try{off=localStorage.getItem('ttTasksOff')==='1'}catch(e){}
+  var hr=new Date().getHours(),nm=((SC.me&&SC.me.me&&SC.me.me.name)||'').split(' ')[0];
+  return'<div class="scsheet sctasks" role="dialog" aria-modal="true" aria-label="Tasks"><div class="scsbg" id="sc_tkx2"></div><div class="scsp"><div class="sctkh"><div><small>'+(hr<12?'Good morning':hr<17?'Good afternoon':'Good evening')+(nm?', '+H(nm):'')+'</small><b>Tasks</b></div><button class="scx" id="sc_tkx" aria-label="Close">✕</button></div>'+
+    (t.length?'<div class="sctkl">'+t.map(function(x){var n=typeof x[0]==='number'&&x[0]>9?'9+':x[0];return'<button class="sctk" data-tk="'+H(x[2])+'"><span class="sctkn">'+H(n)+'</span><span>'+H(x[1])+'</span></button>'}).join('')+'</div>':'<p>Nothing needs you right now.</p>')+
+    '<div class="sctkf"><label class="small scchk"><input type="checkbox" id="sc_tkon"'+(off?'':' checked')+'> Show this task list when Schedule opens</label><button class="primary" id="sc_tkok">Got it</button></div></div></div>'}
+/* ---------- announcements: the team must read an active one before they can see their schedule ---------- */
+function annHtml(){var w=SC.wk;if(!w)return'<div class="card"><p class="small">Loading…</p></div>';var A=w.ann||[],act=A.filter(function(a){return!a.end});
+  var h='<div class="card"><h3>New announcement</h3><p class="small">While an announcement is active, team members see it first. Their schedule (in the portal and by email) opens only after they tap <b>I read this</b>. Schedule emails say the schedule is ready and to read the announcement in the portal.</p>'+
+    '<label class="small">Title<input id="sc_at" maxlength="120" placeholder="Example: Holiday hours"></label><label class="small">Message<textarea id="sc_ab" rows="5" maxlength="3000"></textarea></label><button class="primary" id="sc_ago">Post announcement</button></div>';
+  h+='<div class="card"><h3>Announcements</h3>'+(A.length?A.map(function(a){return'<div class="scrow"><div><b>'+H(a.title)+'</b> <span class="scst '+(a.end?'':'pending')+'">'+(a.end?'Ended':'Active')+'</span><div class="small">'+H(a.body).slice(0,160)+(a.body.length>160?'…':'')+'</div><div class="small">'+H(a.by)+' · '+H(new Date(a.at).toLocaleString())+' · read by '+a.n+' of '+(w.nPeople||'?')+'</div></div>'+(a.end?'':'<button class="scmini" data-aend="'+a.id+'">End</button>')+'</div>'}).join(''):'<p class="small">None yet.</p>')+'</div>';
+  return h}
 /* ---------- print + CSV helpers ---------- */
 function csvDl(name,rows){var t=rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')}).join('\r\n'),a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
@@ -445,6 +481,7 @@ function profHtml(){var pr=SC.prof,d=pr.data,p=pBy(pr.u)||(d&&d.p)||{n:''},t=SC.
   h+='<div class="scptabs" role="tablist">'+[['av','Availability'],['to','Time off'+(d?' ('+d.to.filter(function(x){return x.st==='pending'}).length+' pending)':'')],['info','Info'],['sh','Shifts']].map(function(x){return'<button role="tab" class="'+(pr.tab===x[0]?'on':'')+'" data-spt="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
   if(!d)return h+'<p class="small">Loading…</p></div></div>';
   if(pr.tab==='av'){var a=pr.av,src=d.av?(d.av.src==='hs'?'From HotSchedules':'Set'+(d.av.by?' by '+H(d.av.by):' by '+H(p.n.split(' ')[0])))+(d.av.upd?' on '+H(new Date(d.av.upd).toLocaleDateString()):''):'Not set yet (any time).';
+    var pq=(d.avr||[]).filter(function(x){return x.st==='pending'})[0];if(pq)h+='<div class="scpbox"><b class="small">Waiting for approval (starts '+H(dlong(pq.eff))+')</b><div class="small">'+H(avSum(pq.av))+(pq.av.max?' · max '+pq.av.max+' h':'')+'</div><span class="scbtn2" style="margin-top:6px"><button class="scmini scgo" data-pavs="'+pq.id+'|ok">Approve</button><button class="scmini" data-pavs="'+pq.id+'|no">Deny</button></span></div>';
     h+='<p class="small" style="margin:0 0 8px">'+src+'</p><div class="scav" id="sc_pavbox"></div><div class="scto"><label class="small">Most hours a week (blank = no limit)<input id="sc_pmax" type="number" min="0" max="60" value="'+(a.max||'')+'"></label><label class="small">Note<input id="sc_pnote" maxlength="300" value="'+H(a.note||'')+'"></label></div><div class="scbtns"><button class="primary" id="sc_pavs">Save availability</button></div>'}
   else if(pr.tab==='to'){h+='<div class="scpbox"><b class="small">Add time off (approved)</b><div class="scto"><label class="small">First day<input type="date" id="sc_ptf"></label><label class="small">Last day<input type="date" id="sc_ptt"></label></div>'+
       '<label class="small scchk"><input type="checkbox" id="sc_ptp"> Only part of the day</label><div class="scto" id="sc_ptps" hidden><label class="small">From<select id="sc_pts">'+tOpts(360,240,1425)+'</select></label><label class="small">To<select id="sc_pte">'+tOpts(840,255,1440)+'</select></label></div>'+
@@ -463,6 +500,7 @@ function wireProf(b){var pr=SC.prof;b.querySelectorAll('[data-scp]').forEach(fun
   if(pr.av)avMount($('sc_pavbox'),pr.av);
   var call=function(q,btn){if(btn)btn.disabled=true;q.u=pr.u;q.wk=SC.ws;lbCall(q).then(function(r){profTake(r)},function(e){if(btn)btn.disabled=false;T(e.message)})};
   on('sc_pavs',function(){var st=pr.av,e=avCheck(st);if(e){T(e);return}call({op:'pset',av:{d:st.d,max:$('sc_pmax').value,note:$('sc_pnote').value}},$('sc_pavs'))});
+  b.querySelectorAll('[data-pavs]').forEach(function(x){x.onclick=function(){var a=x.dataset.pavs.split('|');x.disabled=true;lbCall({op:'avset',id:a[0],st:a[1],wk:SC.ws,prof:1}).then(function(r){profTake(r)},function(e){x.disabled=false;T(e.message)})}});
   var pp=$('sc_ptp');if(pp)pp.onchange=function(){$('sc_ptps').hidden=!pp.checked};
   on('sc_pta',function(){var f=$('sc_ptf').value,t=$('sc_ptt').value||f;if(!f){T('Pick the first day off.');return}var o={from:f,to:t,why:$('sc_ptw').value};if($('sc_ptp').checked){o.s=+$('sc_pts').value;o.e=+$('sc_pte').value;if(o.e<=o.s){T('The end time is before the start.');return}}call({op:'toadd',to:o},$('sc_pta'))});
   b.querySelectorAll('[data-pts]').forEach(function(x){x.onclick=function(){var a=x.dataset.pts.split('|');x.disabled=true;lbCall({op:'toset',id:a[0],st:a[1],wk:SC.ws}).then(function(r){var keep=SC.dirty?SC.sh:null;SC.wk=r;SC.sh=keep||JSON.parse(JSON.stringify(r.week.shifts||[]));SC.dirty=!!keep;return lbCall({op:'pget',u:pr.u}).then(function(p2){pr.data=p2;T(r.msg);render()})},function(e){x.disabled=false;T(e.message)})}});
