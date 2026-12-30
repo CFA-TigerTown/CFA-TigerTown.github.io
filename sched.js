@@ -339,6 +339,9 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
   q('[data-calv]').forEach(function(x){x.onclick=function(){SC.cal.view=x.dataset.calv;render()}});
   q('[data-cals]').forEach(function(x){x.onclick=function(){SC.cal.st=x.dataset.cals;render()}});
   q('[data-calm]').forEach(function(x){x.onclick=function(){var C=SC.cal,n=+x.dataset.calm;if(C.view==='week')C.at=addD(mon(C.at),7*n);else{var d=new Date(C.at+'T12:00:00Z');d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);C.at=d.toISOString().slice(0,10)}render()}});
+  q('[data-calt]').forEach(function(x){x.onclick=function(){SC.cal.at=today();render()}});
+  var cg=$('sc_calgo');if(cg)cg.onchange=function(){if(cg.value){SC.cal.at=cg.value;render()}};
+  q('[data-calnext]').forEach(function(x){x.onclick=function(){var C=SC.cal,r=calRange(),pend=((SC.wk&&SC.wk.to)||[]).filter(function(t){return t.st==='pending'}).sort(function(a,b){return a.from<b.from?-1:1}),nx=pend.filter(function(t){return t.from>r[1]})[0]||pend[0];if(!nx)return;C.view='week';C.at=nx.from<today()?today():nx.from;render()}});
   q('[data-cald]').forEach(function(x){x.onclick=function(){SC.cal.view='week';SC.cal.at=x.dataset.cald;render()}});
   q('[data-avs]').forEach(function(x){x.onclick=function(){var a=x.dataset.avs.split('|');x.disabled=true;keepDraft(lbCall({op:'avset',id:a[0],st:a[1],wk:SC.ws}))}});
   q('[data-sws]').forEach(function(x){x.onclick=function(){var a=x.dataset.sws.split('|');if(SC.dirty&&a[1]==='ok'){T('Save the week first, then approve.');return}x.disabled=true;lbCall({op:'swset',id:a[0],st:a[1],wk:SC.ws}).then(takeWk,function(e){x.disabled=false;T(e.message)})}});
@@ -394,8 +397,19 @@ function calHtml(){var C=SC.cal||(SC.cal={view:'week',at:SC.ws||mon(today()),dat
   var mo=new Date(C.at+'T12:00:00Z').toLocaleDateString([],{month:'long',year:'numeric',timeZone:'UTC'});
   var h='<div class="card sccal"><div class="sccalh"><h3>Time off calendar</h3><div class="scseg" role="group" aria-label="Calendar view"><button class="'+(C.view==='week'?'on':'')+'" data-calv="week">Week</button><button class="'+(C.view==='month'?'on':'')+'" data-calv="month">Month</button></div>'+
     '<div class="scseg" role="group" aria-label="Status">'+[['all','All'],['ok','Approved'],['pending','Waiting']].map(function(x){return'<button class="'+(C.st===x[0]?'on':'')+'" data-cals="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'+
-    '<div class="scwknav"><button data-calm="-1" aria-label="Back">‹</button><b>'+(C.view==='week'?'Week of '+H(dlong(r[0])):H(mo))+'</b><button data-calm="1" aria-label="Next">›</button></div></div>';
+    '<div class="scwknav"><button data-calm="-1" aria-label="Back">«</button><b>'+(C.view==='week'?H(dl(r[0])+' – '+dl(r[1])):H(mo))+'</b><button data-calm="1" aria-label="Next">»</button></div><button class="scmini" data-calt="1">Today</button><input type="date" id="sc_calgo" aria-label="Go to date" value="'+C.at+'">'+
+    (function(){var pend=((SC.wk&&SC.wk.to)||[]).filter(function(x){return x.st==='pending'}).sort(function(a,b){return a.from<b.from?-1:1});return'<button class="sccalpend" data-calnext="1"'+(pend.length?'':' disabled')+'>Waiting requests: '+pend.length+(pend.length?' · Next ›':'')+'</button>'})()+'</div>';
   if(!D)return h+'<p class="small">Loading…</p></div>';
+  if(C.view==='week'){var nm2={};D.people.forEach(function(p){nm2[p.id]=p});var tw=D.tos.filter(function(x){return(x.st==='ok'||x.st==='pending')&&(C.st==='all'||x.st===C.st)&&x.to>=days[0]&&x.from<=days[6]});
+    var byU={};tw.forEach(function(x){(byU[x.u]=byU[x.u]||[]).push(x)});var us=Object.keys(byU).sort(function(a,b){var fa=byU[a].map(function(x){return x.from}).sort()[0],fb=byU[b].map(function(x){return x.from}).sort()[0];return fa<fb?-1:fa>fb?1:((nm2[a]||{}).n||'').localeCompare((nm2[b]||{}).n||'')});
+    h+='<div class="scgridw sctow"><table class="sctot2"><thead><tr><th>Name</th>'+days.map(function(d){return'<th class="'+(d===today()?'now':'')+'">'+H(dl(d))+'</th>'}).join('')+'</tr></thead><tbody>';
+    if(!us.length)h+='<tr><td colspan="8" class="small">No time off this week.</td></tr>';
+    us.forEach(function(u){var p=nm2[u]||{n:(byU[u][0].n||'?')},a=D.av[u],i=0;h+='<tr><th><button class="scpn" data-scp="'+H(u)+'">'+H(p.n)+'</button></th>';
+      while(i<7){var d=days[i],x=byU[u].filter(function(t){return d>=t.from&&d<=t.to})[0];
+        if(x){var n=1;while(i+n<7&&days[i+n]<=x.to)n++;h+='<td colspan="'+n+'" class="tob '+x.st+'" data-scp="'+H(u)+'" title="'+H((x.why||'')+(x.s!=null?' '+rng(x.s,x.e):''))+'">'+(x.st==='ok'?'Approved':'Waiting')+(x.s!=null?' <small>'+H(rng(x.s,x.e))+'</small>':'')+(x.why?' <small>'+H(x.why)+'</small>':'')+'</td>';i+=n;continue}
+        var v=a&&a.d?a.d[dow(d)]:null;h+='<td class="'+(v==null?'':!v.length?'una':'part')+'">'+(v==null?'':!v.length?'':'Partially Available')+'</td>';i++}
+      h+='</tr>'});
+    return h+'</tbody></table></div><p class="small"><span class="sccalp ok">Approved</span> <span class="sccalp pending">Waiting</span> Gray: unavailable. Click a name or a bar for the profile.</p></div>'}
   var nm={};D.people.forEach(function(p){nm[p.id]=p});var tos=D.tos.filter(function(x){return(x.st==='ok'||x.st==='pending')&&(C.st==='all'||x.st===C.st)});
   var mth=new Date(C.at+'T12:00:00Z').getUTCMonth();
   h+='<div class="sccalg'+(C.view==='month'?' m':'')+'">'+DOW.map(function(x){return'<div class="sccald">'+x+'</div>'}).join('')+days.map(function(d){var off=tos.filter(function(x){return d>=x.from&&d<=x.to}).sort(function(a,b){return(a.st===b.st?0:a.st==='ok'?-1:1)||((nm[a.u]||{}).n||'').localeCompare((nm[b.u]||{}).n||'')});
