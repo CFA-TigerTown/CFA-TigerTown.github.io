@@ -104,7 +104,9 @@ function rtxt(r){return(r.u15?'Team members <b>15 or younger</b> scheduled ':'An
 /* breaks this person has on OTHER setups the same day (set, running or done) */
 function daySetups(su){var L=((S.db&&S.db.setups)||[]).slice();try{myDrafts(su.date).forEach(function(d){if(d.su&&!d.su.id&&!(su._dk&&d.su._dk===su._dk)&&d.su!==su)L.push(d.su)})}catch(e){}return L}
 function otherBrk(su,k){var o=[];daySetups(su).forEach(function(x){if(x.date!==su.date||x.id===su.id||!x.brk||!x.brk[k])return;(x.brk[k].b||[]).forEach(function(y){if(y.at||y.st)o.push({x:y,su:x})})});return o}
-function owed(su,k){var r=ruleFor(su,k);return r?{n:Math.max(0,r.n-otherBrk(su,k).length),min:r.min}:{n:0,min:30}}
+function lateIn(su,k){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)return false;if(z<=a)z+=1440;var sh=dayShifts(su,k);if(!sh.length)return false;var s0=sh[0].s,e1=sh[sh.length-1].e;return s0>a&&s0>=z-180&&e1>z}
+/* came in during the last 3 hours of this setup and stays past it (e.g. in at 11 on the 10a-2p): the next setup runs their break (Levi, Dec 30 2026) */
+function owed(su,k){var r=ruleFor(su,k);if(lateIn(su,k))return{n:0,min:30};return r?{n:Math.max(0,r.n-otherBrk(su,k).length),min:r.min}:{n:0,min:30}}
 function plan(su,k){var e=su.brk&&su.brk[k];if(e&&((e.b&&e.b.length)||e.cl))return e;var w=owed(su,k);if(!w.n)return e||null;var b=[];
   for(var i=0;i<w.n;i++)b.push({at:'',min:w.min,st:'',t0:0,t1:0});return{b:b,bud:e?e.bud:'',bn:e?e.bn:'',note:e?e.note:'',brun:e?e.brun||'':'',brn:e?e.brn||'':'',auto:1}}
 function nowMin(){var d=new Date();return d.getHours()*60+d.getMinutes()}
@@ -309,7 +311,28 @@ function wireFill(box,su){var F=S.sheet,g=function(id){return box.querySelector(
   g('fl_go').onclick=function(){var aces=F.aces;if(!F.win){S.sheet=null;if(F.tn)trainFill(su);else autoFill(su,aces);return}
     var a=t2m(F.wf),b=t2m(F.wt);if(a==null||b==null||a===b){g('fl_err').textContent='Pick a From and a To that are different.';return}
     S.sheet=null;if(F.tn)trainFill(su,F.wf,F.wt);else windowFill(su,aces,F.wf,F.wt)}}
-function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b+=1440;if(s0!=null&&a<s0&&a+1440<=t2m(su.to)+1440){}
+/* Guard for every automation button (Auto-fill, Aces, part-of-setup fill, Trainees): at most 4 on IPOS in an hour,
+   and no one on IPOS more than 2 hours in a row (1 hour May-Sep, 11a-7p). Only people this run placed are cut back;
+   the hours cut go to Break runner. People placed by hand are never moved. (Levi, Dec 30 2026) */
+function ipSnap(su){var o=[];su.pos.forEach(function(p){p.people.forEach(function(e){o.push(e)})});return o}
+function ipGuard(su,before){if(!su||su.side!=='foh')return 0;var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return 0;if(s1<=s0)s1+=1440;
+  var mon=+String(su.date).slice(5,7),summer=mon>=5&&mon<=9,lim=function(h){var m=h%1440;return summer&&m>=660&&m<1140?1:2};
+  var H=[];for(var h=Math.floor(s0/60)*60;h<s1;h+=60)H.push(h);
+  var hrsOf=function(p,e){var ws=isRot(p)&&!e.from&&!e.to?rotBlocks(su,p,e):[spanOf(su,p,e)];return H.filter(function(h){return ws.some(function(w){if(!w)return false;var a=w[0],b=w[1];if(a<s0-60){a+=1440;b+=1440}return Math.min(b,h+60)>Math.max(a,h)})})};
+  var old=[],neu=[];su.pos.forEach(function(p,i){if(!isIpos(p.name))return;p.people.forEach(function(e){if(e.bz||!e.k)return;var r={p:p,i:i,e:e,h:hrsOf(p,e)};(before.indexOf(e)>=0?old:neu).push(r)})});
+  if(!neu.length)return 0;
+  var cnt={},on={};old.forEach(function(r){r.h.forEach(function(h){cnt[h]=(cnt[h]||0)+1;(on[r.e.k]=on[r.e.k]||{})[h]=1})});
+  var cut=[];neu.forEach(function(r){var keep=[];r.h.forEach(function(h){var me=on[r.e.k]||{},run=1;for(var q=h-60;me[q];q-=60)run++;if((cnt[h]||0)>=4||run>lim(h)){cut.push({k:r.e.k,n:r.e.n,h:h});return}keep.push(h);cnt[h]=(cnt[h]||0)+1;(on[r.e.k]=on[r.e.k]||{})[h]=1});r.keep=keep});
+  if(!cut.length)return 0;
+  neu.forEach(function(r){if(r.keep.length===r.h.length)return;var p=r.p,e=r.e,ix=p.people.indexOf(e);if(!r.keep.length){p.people.splice(ix,1);return}
+    if(isRot(p)&&!e.from&&!e.to){e.only=r.keep.map(function(h){return h%1440}).join(',');return}
+    var runs=[];r.keep.forEach(function(h){var l=runs[runs.length-1];if(l&&l[1]===h)l[1]=h+60;else runs.push([h,h+60])});
+    var sp=spanOf(su,p,e);runs.forEach(function(w,j){var a=Math.max(w[0],sp[0]),b=Math.min(w[1],sp[1]);var x=j?JSON.parse(JSON.stringify(e)):e;x.from=m2t(a);x.to=m2t(b);if(j)p.people.splice(ix+j,0,x)})});
+  var bi=ensureBR(su),br=su.pos[bi],by={};cut.forEach(function(c){(by[c.k]=by[c.k]||{n:c.n,h:[]}).h.push(c.h)});
+  Object.keys(by).forEach(function(k){var hs=by[k].h.sort(function(a,b){return a-b}),runs=[];hs.forEach(function(h){var l=runs[runs.length-1];if(l&&l[1]===h)l[1]=h+60;else runs.push([h,h+60])});
+    runs.forEach(function(w){var a=Math.max(w[0],s0),b=Math.min(w[1],s1);br.people.push({k:k,n:by[k].n,from:m2t(a),to:m2t(b)})})});
+  return cut.length}
+function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);var B0=ipSnap(su);if(b<=a)b+=1440;if(s0!=null&&a<s0&&a+1440<=t2m(su.to)+1440){}
   var len=b-a,ovl=function(x,y){if(x==null||y==null)return len;if(y<=x)y+=1440;return Math.max(0,Math.min(b,y)-Math.max(a,x))};
   var span=function(e,p){return[t2m(e.from||p.from||su.from),t2m(e.to||p.to||su.to)]};
   var busy=function(k){return su.pos.some(function(p){return p.people.some(function(e){if(e.k!==k)return false;var w=span(e,p);return ovl(w[0],w[1])>0})})};
@@ -329,11 +352,12 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(x,y){return score(x)-score(y)});put(best,cands[0]);nK++}
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left).filter(function(k){return allowed(su,i,k,aces)});if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
   phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
-  applyIpos(su);var pr={n:0,pulled:[]};
+  var nG=ipGuard(su,B0);applyIpos(su);var pr={n:0,pulled:[]};
   chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}).length;
   var msg=lbl+': '+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random':'')+'.';
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' still open.';
   if(pr.pulled.length)msg+=' For the extra IPOS: '+pr.pulled.join('; ')+'.';
+  if(nG)msg+=' IPOS kept to 4 an hour and 2 hours in a row: '+nG+' hour'+(nG>1?'s':'')+' moved to Break runner.';
   toast(msg+' Check it, then Save.')}
 /* ---- Trainees: people with a training plan go on their priority position, paired with a trainer or team leader (Dec 26 2026) ---- */
 function npOf(k){var p=pRec(k);if(!p)return null;if(p.np!==undefined)return p.np;var pl=(p.plans||[]).filter(function(x){return x.status!=='done'&&x.steps.some(function(s){return!s.done&&s.pos})})[0];if(!pl)return null;var st=pl.steps.filter(function(s){return!s.done&&s.pos})[0];return{pos:st.pos,plan:pl.id,step:st.id,title:pl.title}}
@@ -343,7 +367,7 @@ function trainers(){return (S.db&&S.db.trainers)||[]}
 function trRole(k,su){var t=trainers().filter(function(x){return keyOf(x.name)===k&&(!su||x.side==='both'||x.side===su.side)})[0];return t?t.role:''}
 function traineesOn(su){return pool(su).filter(function(pe){return npOf(pe.k)&&!trRole(pe.k,su)})}
 function setupNameFor(su,pos){var n=null;tmpl(su).concat(su.pos.map(function(p){return p.name})).forEach(function(x){if(!n&&skillFor(x)===pos)n=x});return n||pos}
-function trainFill(su,f,t){var whole=!f;f=f||su.from;t=t||su.to;var a=t2m(f),b=t2m(t);if(a==null||b==null){toast('Set the setup time frame first.');return}if(b<=a)b+=1440;var len=b-a;
+function trainFill(su,f,t){var B0=ipSnap(su);var whole=!f;f=f||su.from;t=t||su.to;var a=t2m(f),b=t2m(t);if(a==null||b==null){toast('Set the setup time frame first.');return}if(b<=a)b+=1440;var len=b-a;
   var ovl=function(x,y){if(x==null||y==null)return len;if(y<=x)y+=1440;return Math.max(0,Math.min(b,y)-Math.max(a,x))};
   var span=function(e,p){var x=t2m(e.from||p.from||su.from),y=t2m(e.to||p.to||su.to);if(y!=null&&x!=null&&y<=x)y+=1440;return[x,y]};
   var covW=function(pe){if(!pe.sh.length)return 1;var o=0;pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/len)};
@@ -380,6 +404,7 @@ function trainFill(su,f,t){var whole=!f;f=f||su.from;t=t||su.to;var a=t2m(f),b=t
   vac.filter(function(v,j,arr){return arr.indexOf(v)===j}).forEach(function(i){var p=su.pos[i];if(!isReq(p)||occupied(i))return;
     var fr=P.filter(function(x){return!busy(x.k)&&covW(x)>=0.5&&!npOf(x.k)}),kn=fr.filter(function(x){return knows(su,x.k,p.name)>0}),use=kn.length?kn:fr.filter(function(x){return knows(su,x.k,p.name)!==0});
     if(!use.length)use=fr;if(!use.length)return;use.sort(function(x,y){return rScore(y.k,p.name)-rScore(x.k,p.name)});put(i,use[0].k,{});nB++});
+  ipGuard(su,B0);applyIpos(su);
   chg();render();var lbl=whole?'':rng(f,t)+': ';
   var msg=lbl+nT+' trainee'+(nT===1?'':'s')+' placed'+(nP?', '+nP+' paired with a trainer or team leader':'')+(nMv?' ('+nMv+' moved from another position)':'')+(nB?', '+nB+' required position'+(nB>1?'s':'')+' backfilled':'')+'.';
   if(none.length)msg+=' No trainer free for '+none.join(', ')+'.';if(Object.keys(done).length)msg+=' '+Object.keys(done).length+' already paired.';
@@ -794,7 +819,7 @@ window.suRulesCard=function(el){if(!el)return;
     if(!S.busy){S.busy=true;call({op:'get'}).then(function(){S.busy=false;suRulesCard(document.getElementById('ad_brk'))},function(e){S.busy=false;el.innerHTML='<div class="card trerr">'+H(e.message)+'</div>'})}return}
   el.innerHTML='<div class="card"><div class="trsecthead"><h3 style="margin:0">'+IC('cup')+' Break rules</h3><button id="ad_rules">Edit</button></div>'+(rules().length?rules().map(function(r,i){return'<p class="small brule"><b>Rule '+(i+1)+'.</b> '+rtxt(r)+'</p>'}).join(''):'<p class="small">No rules. No breaks are planned.</p>')+'<p class="small brule">Auto-schedule: first in goes first. <b>FOH</b> breaks from <b>'+H(tl(bFirst2()))+'</b> when more than <b>'+bBig()+'</b> on the setup, otherwise <b>'+H(tl(bFirst()))+'</b>; at most <b>'+bCap()+'</b> out at once; none from 12 to 1. <b>BOH</b>: no limits.</p></div>';
   var b=document.getElementById('ad_rules');if(b)b.onclick=function(){S.rl=JSON.parse(JSON.stringify(rules()));S.view='rules';S.rlFrom='admin';location.hash='setups';window.scrollTo(0,0)}};
-window.suDbg=function(){return{S:S,tpls:tpls,asText:asText,freeR:freeR,dayShifts:dayShifts,isLeader:isLeader,rating:rating,leadBag:leadBag,aceNine:aceNine,areaOf:function(su,n){var c=areaCols(su.side),a=areaOf(su.side,n,c,su.part);return c[a]?c[a].n:"?"}}};window.suDbg2=function(n){return skillFor(n)};
+window.suDbg=function(){return{S:S,brkList:brkList,lateIn:lateIn,tpls:tpls,asText:asText,freeR:freeR,dayShifts:dayShifts,isLeader:isLeader,rating:rating,leadBag:leadBag,aceNine:aceNine,areaOf:function(su,n){var c=areaCols(su.side),a=areaOf(su.side,n,c,su.part);return c[a]?c[a].n:"?"}}};window.suDbg2=function(n){return skillFor(n)};
 function tmpl(su){return su.side==='foh'?T.foh:(su.part==='Breakfast'?T.bohB:T.bohL)}
 function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).length}
 
@@ -1364,7 +1389,7 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
 
 /* 2 FC runners: add a second runner spot when the setup has only one (Levi, Dec 30 2026) */
 function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s*$/i.test(p.name)&&!p.opt)ix.push(i)});if(ix.length!==1)return;var p0=su.pos[ix[0]],c=JSON.parse(JSON.stringify(p0));c.people=[];delete c.id;su.pos.splice(ix[0]+1,0,c)}
-function autoFill(su,aces){catPlace(su);ensureBR(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var CI=carryInfo(su),R=hourFill(su,aces,CI?{bonus:CI.bonus}:{});if(R){applyIpos(su);chg();render();
+function autoFill(su,aces){var B0=ipSnap(su);catPlace(su);ensureBR(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var CI=carryInfo(su),R=hourFill(su,aces,CI?{bonus:CI.bonus}:{});if(R){ipGuard(su,B0);applyIpos(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0&&!unavR(su,p.n).length){left[p.k]=l;byK[p.k]=p}});
