@@ -680,6 +680,16 @@ function wireSwitch(box){box.querySelectorAll('[data-swto]').forEach(function(b)
   var dr=draftFor(id);if(dr)return resumeDraft(dr);S.dirty=false;openSu(id)}})}
 /* carry over: people from the setup right before this one stay on the same position if they still work now */
 function prevSetup(su){var a=t2m(su.from);if(a==null)return null;var best=null;((S.db&&S.db.setups)||[]).forEach(function(x){if(x.date!==su.date||x.side!==su.side||x.id===su.id)return;var e=t2m(x.to),s=t2m(x.from);if(e==null||s==null||s>=a)return;if(!best||t2m(best.to)<e)best=x});return best}
+/* FOH carry over uses the same hour-by-hour rules as Auto-fill (Expo 4 h, IPOS limits, leaders, Front Counter order, Catering...) (Levi, Dec 30 2026).
+   Mix-up: a big minus for a position they had before, a plus for the other side (Outside <-> Front Counter). */
+function carryFOH(su,pv,ppl,M,AN){var only={};ppl.forEach(function(m){only[m.k]=1});
+  var dest=function(m){return m.area==='Outside'?'Front Counter':m.area==='Front Counter'?'Outside':'other'};
+  var inDest=function(i,m){var d=dest(m),a=AN(su.pos[i].name);if(d==='other')return a!=='Outside'&&a!=='Front Counter';return a===d};
+  catPlace(su);su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);applyIpos(su);
+  var R=hourFill(su,false,{only:only,bonus:function(k,i){var m=M[k];if(!m)return 0;var v=0;if(m.was.indexOf(su.pos[i].name)>=0)v-=40;if(inDest(i,m))v+=12;return v}});
+  applyIpos(su);chg();render();
+  var left=ppl.filter(function(m){return!placed(su,m.k)}).map(function(m){return m.pe.n.split(' ')[0]});
+  toast((R?(R.nK+R.nR)+' hour spots filled from '+rng(pv.from,pv.to)+', mixed up (outside ↔ front counter, others moved). ':'')+(R&&R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours. ':'')+(left.length?'Not placed: '+left.slice(0,6).join(', ')+(left.length>6?'…':'')+'. ':'')+'Check it, then Save.')}
 function carryOver(su){var pv=prevSetup(su);if(!pv){toast('No earlier setup today to carry over from.');return}
   /* Dec 29 2026: carry the people over but mix up the positions. FOH: Outside goes inside (Front Counter), Front Counter goes outside, everyone else moves to a different position.
      Only positions they know, and the placement rules (leader baggers 11a–1p) still apply. */
@@ -687,6 +697,7 @@ function carryOver(su){var pv=prevSetup(su);if(!pv){toast('No earlier setup toda
   var M={},ppl=[];pv.pos.forEach(function(pp){pp.people.forEach(function(x){if(x.bz||x.tn)return;var pe=byK[x.k];if(!pe||placed(su,x.k))return;
     if(!M[x.k]){M[x.k]={k:x.k,pe:pe,was:[],area:AN(pp.name)};ppl.push(M[x.k])}if(M[x.k].was.indexOf(pp.name)<0)M[x.k].was.push(pp.name)})});
   if(!ppl.length){toast('No one from '+rng(pv.from,pv.to)+' can be carried over (not working now, or already placed).');return}
+  if(su.side==='foh')return carryFOH(su,pv,ppl,M,AN);
   var dest=function(m){if(su.side!=='foh')return null;return m.area==='Outside'?'Front Counter':m.area==='Front Counter'?'Outside':'other'};
   var inDest=function(i,m){var d=dest(m),a=AN(su.pos[i].name);if(!d)return a!==m.area;if(d==='other')return a!=='Outside'&&a!=='Front Counter';return a===d};
   var fits=function(i,m){var q=su.pos[i];return!q.people.length&&!isOpt(q)&&covOf(su,q,m.pe)>=0.5&&allowed(su,i,m.k,false)&&knows(su,m.k,q.name)>0&&m.was.indexOf(q.name)<0};
@@ -1244,9 +1255,9 @@ function diningSlot(su){if(!su||su.side!=='foh')return 0;var n=0,P=pool(su);P.fo
    then normal spots. People stay on their own spot hour to hour; after an IPOS hour they go back to it.
    Spots already filled by hand stay as they are. Times that cover a whole spot are left blank. ---- */
 var CLOSE_M=22*60;
-function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;
+function hourFill(su,aces,opt){opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;
   var norm=function(a,b){if(a==null)a=s0;if(b==null)b=s1;if(a<s0-360)a+=1440;if(b<=a)b+=1440;return[a,b]};
-  var P=pool(su),byK={};P.forEach(function(pe){byK[pe.k]=pe});
+  var P=pool(su),byK={};P.forEach(function(pe){if(opt.only&&!opt.only[pe.k])return;byK[pe.k]=pe});
   var shOf=function(pe){return pe&&pe.sh&&pe.sh.length?pe.sh.map(function(x){var a=x.s,b=x.e;if(a<s0-360)a+=1440,b+=1440;return[a,b]}):[[s0,s1]]};
   var onAt=function(k,a,b){var o=0;shOf(byK[k]).forEach(function(x){o+=Math.max(0,Math.min(b,x[1])-Math.max(a,x[0]))});return o>=(b-a)*0.75};
   var spotWin=function(p){if(isRot(p))return null;return norm(t2m(p.from||su.from),t2m(p.to||su.to))};
@@ -1283,7 +1294,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   var fcExtra=function(p,i,h){return i in fcIdx&&fcIdx[i]>=2&&!(h?reqAtH(p,h):isReq(p))};
   var fcPeak=function(h){var m=h[0]%1440;return(m>=660&&m<780)||(m>=1020&&m<1140)};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
-  var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
+  var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(opt.bonus)sc+=opt.bonus(k,i);if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
   hrs.forEach(function(h,hi){
     var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(pmFOH&&isMobileDr(p.name))return;/* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
