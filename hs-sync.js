@@ -16,8 +16,9 @@ if(/(^|\.)tmua\.cfahome\.com$/.test(location.hostname))return posSync();
 if(/^report\.opshub\.cfahome\.com$/.test(location.hostname))return opsSync();
 if(/(^|\.)smg\.com$/.test(location.hostname))return cemSync();
 if(/^analytics\.cfahome\.com$/.test(location.hostname))return dashSync();
+if(/^analytics-bi\.trueview\.ecosure\.com$/.test(location.hostname))return qivSync();
 if(/^signal-core\.signalui\.cfahome\.com$/.test(location.hostname))return sigSync();
-if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports), Analytics Hub (Smart Shop dashboard), SMG 360 (CEM) or Team Member User Administration (Manage POS Details).');return}
+if(!/(^|\.)hotschedules\.com$/.test(location.hostname)){show('Open one of these, then tap the bookmark: HotSchedules (schedule), OpsHub (EcoSure SAFE and Smart Shop reports), Analytics Hub (Smart Shop dashboard), TrueView (QIV results), SMG 360 (CEM) or Team Member User Administration (Manage POS Details).');return}
 var box=document.querySelector('.classic-week-view'),hm=location.hash.match(/(\d{4})-(\d\d)-(\d\d)/);
 if(!window.__ttGrid&&!window.__ttPick){show('What do you want to send?'+btn('ttpks','Schedule (this week and next)')+btn('ttpkt','Team data (availability, pay rates, time off)'));
   document.getElementById('ttpks').onclick=function(){window.__ttPick=1;var s=document.createElement('script');s.src=P+'hs-sync.js?'+Date.now();document.body.appendChild(s)};
@@ -361,4 +362,62 @@ function posSync(){
       window.addEventListener('message',lis);show('Opening the portal…');
       setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin, then click the bookmark again.')},30000)}}
   var f=firstBtn();if(f&&!f.disabled){f.click();setTimeout(step,1200)}else step()}
+
+/* ---- TrueView (EcoSure) "Restaurant QIV Results" Power BI report: every Quality Improvement Visit.
+   For each quarter it filters the report, reads the score, touchpoints, missed standards and comments, then puts the filters back. ---- */
+function qivSync(){
+  var sl=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+  var el=[].slice.call(document.querySelectorAll('iframe')).map(function(f){var e=f;while(e&&!e.powerBiEmbed)e=e.parentElement;return e}).filter(Boolean)[0];
+  if(!el){show('Open <b>Restaurant QIV Results</b> and wait for the report to load, then tap the bookmark again.');return}
+  var rep=el.powerBiEmbed,pages,started=rep,active=null;
+  function csv(t){var R=[],r=[],c='',q=false;for(var i=0;i<t.length;i++){var ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+      else if(ch==='"')q=true;else if(ch===','){r.push(c);c=''}else if(ch==='\n'){r.push(c);R.push(r);r=[];c=''}else if(ch!=='\r')c+=ch}
+    if(c||r.length){r.push(c);R.push(r)}
+    var h=(R.shift()||[]).map(function(x){return x.replace(/^\ufeff/,'').trim()});
+    return{h:h,rows:R.filter(function(x){return x.length===h.length}).map(function(x){var o={};h.forEach(function(k,i){o[k]=x[i].trim()});return o})}}
+  function page(n){var p=pages.filter(function(x){return x.displayName===n})[0];if(!p)throw new Error('The report has no "'+n+'" page.');return p}
+  async function tables(p){var vs=await p.getVisuals(),out=[];for(var i=0;i<vs.length;i++){if(!/table|matrix|pivot|chart|card/i.test(vs[i].type))continue;
+      try{var d=(await vs[i].exportData(0,5000)).data;out.push({title:vs[i].title,type:vs[i].type,raw:d,t:csv(d)})}catch(e){}}return out}
+  async function steady(p){var prev=null,now,sig;for(var i=0;i<8;i++){await sl(i?2500:5000);now=await tables(p);sig=now.map(function(v){return v.raw}).join('|');if(now.length&&sig===prev)return now;prev=sig}throw new Error('The report kept changing. Try again.')}
+  function has(list,cols){return list.filter(function(v){return cols.every(function(c){return v.t.h.indexOf(c)>=0})})[0]}
+  async function filtered(name,q){var p=page(name);await p.setActive();await sl(2500);var was=await p.getFilters();
+    var keep=was.filter(function(f){return !(f.target&&f.target.column==='RoundName')});
+    try{await p.setFilters(keep.concat([{$schema:'http://powerbi.com/product/schema#basic',filterType:1,target:{table:'tv FCT_Evaluation_CFA',column:'RoundName'},operator:'In',values:[q]}]));return await steady(p)}
+    finally{await p.setFilters(was)}}
+  (async function(){
+    show('Reading the list of visits…<br><small>Keep this tab open and on screen.</small>');
+    pages=await rep.getPages();active=pages.filter(function(p){return p.isActive})[0];
+    var a=page('Restaurant Report Archive');await a.setActive();var arch=has(await steady(a),['Visit Quarter','Inspection ID']);
+    if(!arch||!arch.t.rows.length)throw new Error('No visits found in the report archive.');
+    var visits=arch.t.rows.map(function(r){return{id:r['Inspection ID'],q:r['Visit Quarter'],date:String(r['Visit Date']).slice(0,10)}}).filter(function(v){return v.id&&v.q});
+    var byQ={};visits.forEach(function(v){(byQ[v.q]=byQ[v.q]||[]).push(v)});
+    var Q=Object.keys(byQ).sort(),out=[],skipped=[];
+    for(var i=0;i<Q.length;i++){var q=Q[i];if(byQ[q].length>1){skipped.push(q);continue} /* two visits in one quarter cannot be told apart by the quarter filter */
+      var v=byQ[q][0];show('Reading '+q+' ('+(i+1)+' of '+Q.length+')…<br><small>Keep this tab open and on screen.</small>');
+      var sc=await filtered('Standards Compliance',q),dt=await filtered('Detail Report',q);
+      var std=has(sc,['Standard #','Standard Name','# Compliance','# Measured']),tp=has(sc,['Touchpoint','Compliance(%)']),pre=has(sc,['Standard #','Predefined Comments']),det=has(dt,['Standard #','Comments']),card=dt.filter(function(x){return /overall score/i.test(x.title+' '+x.t.h.join(' '))})[0];
+      if(!std||!std.t.rows.length)throw new Error('Could not read the standards for '+q+'.');
+      var sm=card&&card.raw.split('\n').slice(1).join(' ').match(/\d+(\.\d+)?/);
+      v.score=sm?sm[0]+'%':'';
+      v.tps=tp?tp.t.rows.map(function(r){return[r.Touchpoint,String(r['Compliance(%)']).replace(/\s/g,'')]}):[];
+      v.miss=std.t.rows.map(function(r){return{code:r['Standard #'],name:r['Standard Name'],got:+r['# Compliance']||0,of:+r['# Measured']||0}}).filter(function(m){return m.got<m.of});
+      v.miss.forEach(function(m){var notes=[];function add(x){x=String(x||'').replace(/^PL[\w.]+\s*[–-]\s*/,'').trim();if(x&&notes.indexOf(x)<0)notes.push(x)}
+        (pre?pre.t.rows:[]).forEach(function(r){if(r['Standard #']===m.code)add(r['Predefined Comments'])});
+        (det?det.t.rows:[]).forEach(function(r){if(r['Standard #']!==m.code)return;add(r.Comments);if(!m.tp)m.tp=[r.Touchpoint,r['Sub-Touchpoint']].filter(Boolean).join(' · ')});
+        m.notes=notes.slice(0,8)});
+      out.push(v)}
+    if(active)await active.setActive();
+    if(!out.length)throw new Error('No visits could be read.');
+    out.sort(function(x,y){return y.date.localeCompare(x.date)});
+    show('<b>'+out.length+' Quality Improvement Visits</b><div style="font-size:13px;margin-top:6px">'+out.map(function(v){return v.q+' · '+v.date+' · '+(v.score||'no score')+' · '+v.miss.length+' missed'}).join('<br>')+'</div>'+
+      (skipped.length?'<div style="color:#b00;font-size:13px;margin-top:6px">Skipped (two visits in one quarter): '+skipped.join(', ')+'</div>':'')+btn('tthsgo','Send to Portal'));
+    document.getElementById('tthsgo').onclick=function(){var w=window.open(P+'#manager','_blank');
+      if(!w){show('Pop-up blocked. Allow pop-ups for TrueView, then tap the bookmark again.');return}
+      var data={tt:'qiv',visits:out},sent=false;
+      var lis=function(e){if(e.origin+'/'!==P||!e.data||e.data.tt!=='ready'||sent)return;sent=true;w.postMessage(data,P.slice(0,-1));window.removeEventListener('message',lis);
+        show('Sent '+out.length+' visits to the portal ✓<br><small>Check the portal tab. You can close this.</small>')};
+      window.addEventListener('message',lis);show('Opening the portal…');
+      setTimeout(function(){if(!sent)show('The portal did not answer. Make sure you are signed in to the portal as the admin or a director, then tap the bookmark again.')},30000)}
+  })().catch(function(e){if(active)active.setActive();show('Could not read the QIV report: '+String(e&&(e.message||e.detailedMessage)||e).replace(/</g,'&lt;'))})
+}
 })();

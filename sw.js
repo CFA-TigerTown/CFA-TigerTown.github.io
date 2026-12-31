@@ -1,6 +1,6 @@
 /* Offline support. Bump VERSION after you change any file. */
-var VERSION = 'tt-evals-v264';
-var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'sched.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'install.js', 'learn.js', 'rewards.js', 'resources.js', 'org.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
+var VERSION = 'tt-evals-v265';
+var SHELL = ['./', 'index.html', 'app.js', 'training.js', 'setups.js', 'sched.js', 'admin.js', 'opsrep.js', 'ssdash.js', 'qiv.js', 'install.js', 'learn.js', 'rewards.js', 'resources.js', 'org.js', 'config.js', 'manifest.webmanifest', 'manifest-shop.webmanifest',
   'vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js',
   'ex/floor-aisle.jpg', 'ex/floor-cooler.jpg', 'ex/floor-freezer.jpg', 'ex/wedger.jpg', 'ex/slicer.jpg',
   'fonts/archivo.woff2', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
