@@ -1240,11 +1240,13 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   var dow=new Date(su.date+'T12:00:00').getDay(),fcEnd=(dow===5||dow===6)?CLOSE_M:21*60,AC=areaCols(su.side);
   var isFCsec=function(p){if(/dining/i.test(p.name))return true;try{var a=areaOf(su.side,p.name,AC,su.part);return!!(AC[a]&&/front\s*counter/i.test(AC[a].n))}catch(e){return false}};
   var lateOff=function(p,h){var m=h[0]%1440;if(m<300)m+=1440;if(isFCsec(p)&&m>=fcEnd)return true;if(m>=CLOSE_M&&!/^expo$/i.test(p.name)&&!reqAtH(p,h))return true;return false};
-  /* longest time in a row (Levi, Dec 30 2026): Expo 4 hours; IPOS 2 hours, or 1 hour May–September */
-  var mon=+String(su.date).slice(5,7),ipMax=mon>=5&&mon<=9?1:2;
+  /* longest time in a row (Levi, Dec 30 2026): Expo 4 hours; IPOS 2 hours; May–September from 11a to 7p, IPOS 1 hour */
+  var mon=+String(su.date).slice(5,7),summer=mon>=5&&mon<=9,ipMax=2;
+  var hot=function(j){if(!summer||!hrs[j])return false;var m=hrs[j][0]%1440;return m>=660&&m<1140};
   var catOf=function(p){return/^expo$/i.test(p.name)?'expo':isIpos(p.name)?'ipos':''};
   var okRun=function(k,i,hi){var c=catOf(su.pos[i]);if(!c)return true;var mx=c==='expo'?4:ipMax,n=0;
-    for(var j=hi-1;j>=0;j--){var on=Object.keys(plan).some(function(sx){return plan[sx][j]===k&&catOf(su.pos[sx])===c});if(!on)break;n++}return n<mx};
+    var nh=0,hb=true;for(var j=hi-1;j>=0;j--){var on=Object.keys(plan).some(function(sx){return plan[sx][j]===k&&catOf(su.pos[sx])===c});if(!on)break;n++;if(hb&&hot(j))nh++;else hb=false}
+    if(c==='ipos'&&hot(hi)&&nh>=1)return false;return n<mx};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
