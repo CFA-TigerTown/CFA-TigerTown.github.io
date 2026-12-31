@@ -1259,6 +1259,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   var okRun=function(k,i,hi){var c=catOf(su.pos[i]);if(!c)return true;if(c==='expo'&&ldClash(k,i,hi))return false;if(c==='expo'&&expoTot(k,hi)>=4)return false;var mx=c==='expo'?4:ipMax,n=0;
     var nh=0,hb=true;for(var j=hi-1;j>=0;j--){var on=Object.keys(plan).some(function(sx){return plan[sx][j]===k&&catOf(su.pos[sx])===c});if(!on)break;n++;if(hb&&hot(j))nh++;else hb=false}
     if(c==='ipos'&&hot(hi)&&nh>=1)return false;return n<mx};
+  var pmFOH=su.side==='foh'&&s0>=840;
   var prevH={};
   /* Front counter spots 3 and 4: only 11a-1p and 5p-7p, and after FC runners and FC Stuffer (Levi, Dec 30 2026) */
   var fcIdx={};su.pos.forEach(function(p,i){if(/^\s*front\s*counter\s*$/i.test(p.name)){var n=Object.keys(fcIdx).length;fcIdx[i]=n}});
@@ -1268,7 +1269,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
   hrs.forEach(function(h,hi){
-    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;/* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
+    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(pmFOH&&isMobileDr(p.name))return;/* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
     var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;return reqAtH(p,h)?1:2};
