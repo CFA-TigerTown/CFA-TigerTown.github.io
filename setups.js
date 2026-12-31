@@ -1258,7 +1258,7 @@ function renderView(box){var su=S.cur,P=pool(su),due=dueCount(su);
   $('sv_pick').onchange=function(){openSu(this.value)};
   $('sv_edit').onclick=function(){S.mode='edit';S.sheet=null;S.dirty=false;render();window.scrollTo(0,0)};
   var svp=$('sv_pub');if(svp)svp.onclick=function(){if(goalMissing(su).length){toast('Add the '+goalMissing(su).join(' and ')+' goal first: tap Edit.');return}svp.disabled=true;svp.textContent='Publishing…';var q=JSON.parse(JSON.stringify(su));q.gv=1;q.pub=true;call({op:'setup',setup:q}).then(function(r){dropDraft(su);openSu(r.id);toast('Published. The team can see it now.')},function(e){svp.disabled=false;svp.textContent='Publish';toast(e.message)})};
-  $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};S.brkMiss=null;render();brkAutoOpen(su)};
+  $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};S.brkMiss=null;S.brkPlus=0;render();brkAutoOpen(su)};
   box.querySelectorAll('.supos [data-per],.sucols [data-per]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.per};S.arm='';render()}});wireLay(box,su);
   $('se_text').onclick=function(){var t=asText(su);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied. Paste it in GroupMe.')},function(){window.prompt('Copy this text:',t)})};var svs=$('sv_sheet');if(svs)svs.onclick=function(){S.shErr='';S.cur=JSON.parse(JSON.stringify(su));S.view='sheet';S.mode='edit';S.shPick=null;S.dirty=false;render();window.scrollTo(0,0)};
   if(S.sheet)wireSheet(box,su)}
@@ -1498,7 +1498,7 @@ function brkBoard(su){var R=[];brkList(su).forEach(function(o){o.e.b.forEach(fun
   var sec=function(t,L,cls){return L.length?'<h4 class="bkh '+cls+'">'+t+' <span>'+L.length+'</span></h4>'+L.map(row).join(''):''};
   var h='<div class="sushh"><h3>Breaks</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>';
   h+='<div class="bksum"><span class="'+(G.now.length?'on':'')+'"><b>'+G.now.length+'</b> on break</span><span><b>'+G.next.length+'</b> coming up</span><span class="'+(G.need.length?'need':'')+'"><b>'+G.need.length+'</b> no time</span><span><b>'+G.done.length+'</b> done</span></div>';
-  if(S.brkMiss&&S.brkMiss.length)h+='<div class="bkmiss" role="status"><b>No room for '+S.brkMiss.length+'.</b> At most '+autoLim(su).cap+' out at once'+(autoLim(su).foh?', none 12–1':'')+'. Pick a time for them below, or start them when it is slow.'+(S.brkMoved?' '+S.brkMoved+' break'+(S.brkMoved>1?'s were':' was')+' set in the earlier setup today.':'')+'</div>';
+  if(S.brkMiss&&S.brkMiss.length)h+='<div class="bkmiss" role="status"><b>No room for '+S.brkMiss.length+'.</b> At most '+autoLim(su).cap+' out at once'+(autoLim(su).foh?', none 12–1':'')+'.'+(S.brkPlus?' (with '+(autoLim(su).cap+S.brkPlus)+' out at once)':'')+' Pick a time for them below, or start them when it is slow.'+(S.brkMoved?' '+S.brkMoved+' break'+(S.brkMoved>1?'s were':' was')+' set in the earlier setup today.':'')+'<div style="margin-top:8px"><button class="primary" type="button" id="bk_plus">Fit more: allow '+(autoLim(su).cap+(S.brkPlus||0)+1)+' out at once</button></div></div>';
   else if(S.brkSet)h+='<div class="bkok" role="status">'+S.brkSet+' break time'+(S.brkSet>1?'s':'')+' filled in.'+(S.brkMoved?' '+S.brkMoved+' of them '+(S.brkMoved>1?'are':'is')+' in the earlier setup today.':'')+(su.id?'':' Save the setup to keep them.')+'</div>';
   if(!R.length)h+='<p class="small">No one on this setup is owed a break.</p>';
   h+=sec('On break now',G.now,'now')+sec('Coming up',G.next,'next')+sec('Needs a time',G.need,'need');
@@ -1506,7 +1506,7 @@ function brkBoard(su){var R=[];brkList(su).forEach(function(o){o.e.b.forEach(fun
   if(G.done.length)h+='<details class="bkdet"><summary>Done ('+G.done.length+')</summary>'+G.done.map(row).join('')+'</details>';
   h+='<p class="small" style="margin-top:10px">Tap a name for more (notes, buddy, add a break).</p>';
   return h}
-function wireBrkBoard(box,su){var q=function(s){return box.querySelectorAll('.sush '+s)};
+function wireBrkBoard(box,su){var q=function(s){return box.querySelectorAll('.sush '+s)};var bp=box.querySelector('.sush #bk_plus');if(bp)bp.onclick=function(){S.brkPlus=(S.brkPlus||0)+1;autoBreaks(su,bp)};
   var get=function(v){var a=v.split('|'),k=a[0],e=JSON.parse(JSON.stringify(plan(su,k)||{b:[],bud:'',bn:'',note:''}));return{k:k,i:+a[1],e:e}};
   q('[data-bkgo]').forEach(function(b){b.onclick=function(){var o=get(b.dataset.bkgo),x=o.e.b[o.i];if(!x)return;x.st='on';x.t0=Date.now();S.brkSet=0;S.brkMiss=null;setBrk(su,o.k,o.e);toast(nameOf(su,o.k).split(' ')[0]+' is on break.')}});
   q('[data-bkdone]').forEach(function(b){b.onclick=function(){var o=get(b.dataset.bkdone),x=o.e.b[o.i];if(!x)return;x.st='done';x.t1=Date.now();setBrk(su,o.k,o.e)}});
@@ -1522,18 +1522,18 @@ function autoBreaks(su,btn){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)
   var busy=[];/* [start,end,posIds] of breaks already timed: this setup and other setups the same side and day */
   var posOf=function(x,k){var o=[];x.pos.forEach(function(p){p.people.forEach(function(y){if(y.k===k)o.push(p.name)})});return o};
   daySetups(su).filter(function(x){return x.date===su.date&&x.side===su.side&&(!su.id||x.id!==su.id)&&x!==su}).concat([su]).forEach(function(x){Object.keys(x.brk||{}).forEach(function(k){(x.brk[k].b||[]).forEach(function(y){var m=y.st?Math.round((y.t0-new Date(y.t0).setHours(0,0,0,0))/60000):t2m(y.at);if(m!=null)busy.push({s:m,e:m+y.min,p:posOf(su,k),k:k})})})});
-  var L2=brkList(su),out={},n=0,miss=[],now=su.date===today()?nowMin():-1,LIM=autoLim(su),LUNCH=LIM.lunch?[720,780]:[0,0],CAP=LIM.cap,FIRST=LIM.first;
+  var L2=brkList(su),out={},n=0,miss=[],now=(su.date===today()&&nowMin()<z&&nowMin()>=a0-60)?nowMin():-1,/* only skip past times while the setup is running; plan freely before it starts or after it ends (Levi, Dec 30 2026) */LIM=autoLim(su),LUNCH=LIM.lunch?[720,780]:[0,0],CAP=LIM.cap+(S.brkPlus||0),FIRST=LIM.first;
   var st0=function(o){var d=dayShifts(su,o.p.k);return d.length?d[0].s:9999};
   /* first in, first out: people who came in earlier go on break earlier. A later arrival never goes before an earlier one. */
   var done={};L2.forEach(function(o){o.e.b.forEach(function(x){var m=x.st?Math.round((x.t0-new Date(x.t0).setHours(0,0,0,0))/60000):t2m(x.at);if(m!=null){var s=st0(o);done[s]=Math.max(done[s]||0,m)}})});
   var floorFor=function(s){var f=0;Object.keys(done).forEach(function(k){if(+k<s)f=Math.max(f,done[k])});return f};
   L2.sort(function(p,q){return st0(p)-st0(q)||p.p.n.localeCompare(q.p.n)}).forEach(function(o){var k=o.p.k,e=JSON.parse(JSON.stringify(o.e)),sh=dayShifts(su,k),ch=false;if(!sh.length)return;
     var s0=sh[0].s,s1=sh[sh.length-1].e,mine=posOf(su,k),fr=freeR(su,k);
-    e.b.forEach(function(x){if(x.st||x.at)return;var best=null,bs=1e9,fl=floorFor(s0);
+    e.b.forEach(function(x){if(x.st||x.at)return;var best=null,bs=1e9,fl=S.brkPlus?0:floorFor(s0);/* Fit more also lets a later arrival go before an earlier one */
       [[120,60],[60,30],[30,0]].some(function(g){var lo=Math.max(a0,s0+g[0],fl,now>=0?Math.ceil(now/15)*15:0),hi=Math.min(z,s1-g[1])-x.min;
         for(var t=Math.ceil(Math.max(lo,FIRST)/15)*15;t<=hi;t+=15){if(t<LUNCH[1]&&t+x.min>LUNCH[0])continue;
           /* staggered: never two starts at the same time; never more than CAP out at once (whole side) */
-          var tt=t,same=LIM.foh&&busy.some(function(b){return b.s===tt});if(same)continue;var mx=0;for(var u=t;u<t+x.min;u+=5){var c=0;busy.forEach(function(b){if(u>=b.s&&u<b.e)c++});if(c>mx)mx=c}if(mx>=CAP)continue;var sc=t-lo+mx*20;if(fr.some(function(r){return tt>=r[0]&&tt+x.min<=r[1]}))sc-=400;
+          var tt=t,same=LIM.foh&&busy.filter(function(b){return b.s===tt}).length>=1+(S.brkPlus||0);if(same)continue;var mx=0;for(var u=t;u<t+x.min;u+=5){var c=0;busy.forEach(function(b){if(u>=b.s&&u<b.e)c++});if(c>mx)mx=c}if(mx>=CAP)continue;var sc=t-lo+mx*20;if(fr.some(function(r){return tt>=r[0]&&tt+x.min<=r[1]}))sc-=400;
           busy.forEach(function(b){if(t<b.e&&t+x.min>b.s){if(b.p.some(function(q){return mine.indexOf(q)>=0}))sc+=120;if(b.k===e.bud||(su.brk&&su.brk[b.k]&&su.brk[b.k].bud===k))sc+=200}});
           if(sc<bs){bs=sc;best=t}}
         return best!=null});
@@ -1578,7 +1578,7 @@ function wire(box){var su=S.cur;var q=function(s){return box.querySelectorAll(s)
   $('se_from').onchange=function(){su.from=this.value;chg();render()};
   $('se_to').onchange=function(){su.to=this.value;chg();render()};
   var sx=$('se_selx');if(sx)sx.onclick=function(){S.sel=null;render()};
-  $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};S.brkMiss=null;render();brkAutoOpen(su)};
+  $('se_ppl').onclick=function(){S.sheet={t:'ppl'};render()};$('se_brks').onclick=function(){S.sheet={t:'brks'};S.brkMiss=null;S.brkPlus=0;render();brkAutoOpen(su)};
   var ea=$('se_auto');if(ea)ea.onclick=function(){S.sheet={t:'fill',aces:false};render()};var ec=$('se_aces');if(ec)ec.onclick=function(){S.sheet={t:'fill',aces:true};render()};var etn=$('se_tn');if(etn)etn.onclick=function(){S.sheet={t:'fill',tn:true};render()};var eco=$('se_carry');if(eco)eco.onclick=function(){carryOver(su)};var egd=$('se_guide');if(egd)egd.onclick=openGuide;
   var ecl=$('se_clr');if(ecl)ecl.onclick=function(){if(S.arm!=='clr'){S.arm='clr';render();setTimeout(function(){if(S.arm==='clr'){S.arm='';render()}},4000);return}S.arm='';su.pos.forEach(function(p){p.people=[]});chg();render();toast('Everyone taken off. Positions kept.')};
   var sa=$('se_all');if(sa)sa.onchange=function(){S.showAll=this.checked;render()};
