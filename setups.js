@@ -1236,24 +1236,33 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   var minR=function(p,h){var n=String(p.name||'').toLowerCase().replace(/\s+/g,' ').trim();if(n==='dt bagger')return 6;if(n==='fc bagger'&&h[0]<19*60&&h[1]>17*60)return 6;return 0};
   var okR=function(k,i,h){var m=minR(su.pos[i],h);return!m||(rating(k,su.pos[i].name)||0)>=m};
   var noR={};
+  /* after close (Levi, Dec 30 2026): positions that are not required need no one after 10p; the Front Counter section needs no one after 9p Mon–Thu and 10p Fri–Sat */
+  var dow=new Date(su.date+'T12:00:00').getDay(),fcEnd=(dow===5||dow===6)?CLOSE_M:21*60,AC=areaCols(su.side);
+  var isFCsec=function(p){if(/dining/i.test(p.name))return true;try{var a=areaOf(su.side,p.name,AC,su.part);return!!(AC[a]&&/front\s*counter/i.test(AC[a].n))}catch(e){return false}};
+  var lateOff=function(p,h){var m=h[0]%1440;if(m<300)m+=1440;if(isFCsec(p)&&m>=fcEnd)return true;if(m>=CLOSE_M&&!/^expo$/i.test(p.name)&&!reqAtH(p,h))return true;return false};
+  /* longest time in a row (Levi, Dec 30 2026): Expo 4 hours; IPOS 2 hours, or 1 hour May–September */
+  var mon=+String(su.date).slice(5,7),ipMax=mon>=5&&mon<=9?1:2;
+  var catOf=function(p){return/^expo$/i.test(p.name)?'expo':isIpos(p.name)?'ipos':''};
+  var okRun=function(k,i,hi){var c=catOf(su.pos[i]);if(!c)return true;var mx=c==='expo'?4:ipMax,n=0;
+    for(var j=hi-1;j>=0;j--){var on=Object.keys(plan).some(function(sx){return plan[sx][j]===k&&catOf(su.pos[sx])===c});if(!on)break;n++}return n<mx};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
   hrs.forEach(function(h,hi){
-    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;/* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
+    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;/* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
     var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;return reqAtH(p,h)?1:2};
     spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
-    spots.slice().forEach(function(i){var k=free.filter(function(k){return home[k]===i})[0];if(!k||!allowed(su,i,k,aces)||!okR(k,i,h))return;take(i,k)});
+    spots.slice().forEach(function(i){var k=free.filter(function(k){return home[k]===i})[0];if(!k||!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
     function take(i,k){(plan[i]=plan[i]||{})[hi]=k;free.splice(free.indexOf(k),1);spots.splice(spots.indexOf(i),1);if(!isIpos(su.pos[i].name)&&home[k]==null)home[k]=i}
-    spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okR(k,i,h)});
+    spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)});
       if(!c.length)return;c.sort(function(a,b){return score(b,i,hi)-score(a,i,hi)});var k=c[0];if(knows(su,k,su.pos[i].name)>0)nK++;else nR++;take(i,k)});
     /* still open and required: move someone off a normal (not required) spot for this hour */
     var T={};su.pos.forEach(function(p,i){T[i]=tier(i)});
-    spots.slice().forEach(function(i){var mr=minR(su.pos[i],h);if(T[i]>=2&&!mr)return;var src=Object.keys(plan).filter(function(j){return(T[j]>=2||mr&&!minR(su.pos[j],h)&&!isIpos(su.pos[j].name))&&plan[j][hi]&&allowed(su,i,plan[j][hi],aces)&&okR(plan[j][hi],i,h)})[0];if(src==null){if(mr)noR[su.pos[i].name]=1;return}
+    spots.slice().forEach(function(i){var mr=minR(su.pos[i],h);if(T[i]>=2&&!mr)return;var src=Object.keys(plan).filter(function(j){return(T[j]>=2||mr&&!minR(su.pos[j],h)&&!isIpos(su.pos[j].name))&&plan[j][hi]&&allowed(su,i,plan[j][hi],aces)&&okRun(plan[j][hi],i,hi)&&okR(plan[j][hi],i,h)})[0];if(src==null){if(mr)noR[su.pos[i].name]=1;return}
       var k=plan[src][hi];delete plan[src][hi];(plan[i]=plan[i]||{})[hi]=k;spots.splice(spots.indexOf(i),1)});
     spots.forEach(function(i){if(T[i]<2||minR(su.pos[i],h)){nOpen++;openH[su.pos[i].name]=1}})});
   /* write: one nameplate per run of hours */
