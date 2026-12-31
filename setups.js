@@ -42,7 +42,7 @@ function call(tr){if(!syncOn())return Promise.reject(new Error('This device isnâ
   tr.by=by();return api('POST',{tr:tr,mp:L.mpw}).then(function(r){if(!r||!r.ok){var e=r&&r.error;if(e==='bad_mgr'){mgrLock(true);throw new Error('Manager password changed. Unlock again.')}throw new Error(e==='bad_key'?(window.LV&&LV()?'Sign-in problem. Sign out, then sign in again.':'Wrong access key. Open the pinned GroupMe link again.'):(e||'Something went wrong.'))}
     if(r.db){S.db=r.db;S.at=Date.now();saveLocal()}return r})}
 function load(quiet){if(S.busy)return;S.busy=true;S.err='';if(!quiet)render();
-  call({op:'get'}).then(function(){S.busy=false;render()},function(e){S.busy=false;S.err=e.message;render()})}
+  call({op:'get'}).then(function(){S.busy=false;orgLoad();render()},function(e){S.busy=false;S.err=e.message;render()})}
 
 /* ---- people ---- */
 function person(n){if(!S.db)return null;var k=NK(n);return S.db.people.filter(function(p){var w=NK(p.name).split(' ');return NK(p.name)===k||(p.nick&&NK(p.nick)+' '+w[w.length-1]===k)})[0]||null}
@@ -571,7 +571,12 @@ function withGV(su,html,idxs){var p=su.pos[idxs[0]],n=0;idxs.forEach(function(i)
 /* ---- placement rules (Levi, Dec 29 2026) ----
    1. The primary FC Bagger and DT Bagger must be a leader (team leader on the trainers list, or a leader job on the schedule) when the spot covers 11aâ€“1p.
    2. Aces in their places: the primary FC Bagger, DT Bagger, DT Drinks and Expo need a 9+ rating. Mobile drinks: anyone can do it, so it is filled last and never takes a strong drinks person. */
-function isLeader(su,k){if(trainers().some(function(t){return t.role==='tl'&&keyOf(t.name)===k}))return true;
+/* leaders = everyone above the Trainers tier on the official org chart (Levi, Dec 30 2026) */
+function orgLoad(){if(S.orgBusy||S.orgLd)return;S.orgBusy=true;try{api('POST',{tp:{op:'orgget'}}).then(function(r){S.orgBusy=false;if(!r||!r.ok||!r.tiers||!r.tiers.length)return;var T=r.tiers,cut=-1;T.forEach(function(t,i){if(cut<0&&/trainer/i.test(t.name||''))cut=i});if(cut<0)return;
+  var L={};T.slice(0,cut).forEach(function(t){(t.people||[]).forEach(function(x){var w=NK(x.n).split(' ');if(w[0])L[w[0]+' '+w[w.length-1]]=1})});S.orgLd=L},function(){S.orgBusy=false})}catch(e){S.orgBusy=false}}
+function orgLeader(n){if(!S.orgLd)return null;var w=NK(n).split(' ');if(!w[0])return false;var hit=!!S.orgLd[w[0]+' '+w[w.length-1]];if(!hit){var p=person(n);if(p){var v=NK(p.name).split(' ');hit=!!S.orgLd[v[0]+' '+v[v.length-1]];if(!hit&&p.nick)hit=!!S.orgLd[NK(p.nick)+' '+v[v.length-1]]}}return hit}
+function isLeader(su,k){if(S.orgLd){var nm=null;if(S.db&&S.db.people)S.db.people.some(function(p){if(p.id===k){nm=p.name;return true}});if(!nm&&String(k).indexOf('n:')===0)nm=String(k).slice(2);if(!nm)(shifts(su.date)||[]).some(function(x){if(keyOf(x.n)===k){nm=x.n;return true}});if(nm)return orgLeader(nm)}
+if(trainers().some(function(t){return t.role==='tl'&&keyOf(t.name)===k}))return true;
   return shifts(su.date).some(function(x){return keyOf(x.n)===k&&/leader|leadership|director|manager/i.test(String(x.j||''))})}
 function primaryOf(su,i){var n=su.pos[i].name;for(var j=0;j<su.pos.length;j++)if(su.pos[j].name===n)return j===i;return true}
 function isBagPrim(su,i){var n=su.pos[i].name;return/bagger/i.test(n)&&!/secondary|support|\b2\b|stuff/i.test(n)&&primaryOf(su,i)}
