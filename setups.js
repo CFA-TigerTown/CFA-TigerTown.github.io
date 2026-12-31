@@ -585,7 +585,14 @@ function withGV(su,html,idxs){var p=su.pos[idxs[0]],n=0;idxs.forEach(function(i)
    2. Aces in their places: the primary FC Bagger, DT Bagger, DT Drinks and Expo need a 9+ rating. Mobile drinks: anyone can do it, so it is filled last and never takes a strong drinks person. */
 /* leaders = everyone above the Trainers tier on the official org chart (Levi, Dec 30 2026) */
 function orgLoad(){if(S.orgBusy||S.orgLd)return;S.orgBusy=true;try{api('POST',{tp:{op:'orgget'}}).then(function(r){S.orgBusy=false;if(!r||!r.ok||!r.tiers||!r.tiers.length)return;var T=r.tiers,cut=-1;T.forEach(function(t,i){if(cut<0&&/trainer/i.test(t.name||''))cut=i});if(cut<0)return;
-  var L={};T.slice(0,cut).forEach(function(t){(t.people||[]).forEach(function(x){var w=NK(x.n).split(' ');if(w[0])L[w[0]+' '+w[w.length-1]]=1})});S.orgLd=L},function(){S.orgBusy=false})}catch(e){S.orgBusy=false}}
+  var L={};T.slice(0,cut).forEach(function(t){(t.people||[]).forEach(function(x){var w=NK(x.n).split(' ');if(w[0])L[w[0]+' '+w[w.length-1]]=1})});S.orgLd=L;var C={};T.forEach(function(t){(t.people||[]).forEach(function(x){if(!/cater/i.test(x.r||''))return;var w=NK(x.n).split(' ');if(w[0])C[w[0]+' '+w[w.length-1]]=1})});S.orgCat=C},function(){S.orgBusy=false})}catch(e){S.orgBusy=false}}
+function orgCater(n){if(!S.orgCat)return false;var w=NK(n).split(' ');if(w[0]&&S.orgCat[w[0]+' '+w[w.length-1]])return true;var p=person(n);if(p){var v=NK(p.name).split(' ');if(S.orgCat[v[0]+' '+v[v.length-1]])return true;if(p.nick&&S.orgCat[NK(p.nick)+' '+v[v.length-1]])return true}return false}
+/* people whose org chart role says Catering go on a Catering spot, not the floor (Levi, Dec 30 2026). Copy them to a position by hand if needed. */
+function catPlace(su){if(!S.orgCat)return 0;var a=t2m(su.from),b=t2m(su.to);if(a==null||b==null)return 0;if(b<=a)b+=1440;var n=0,ci=-1;
+  pool(su).forEach(function(pe){if(!orgCater(pe.n)||placed(su,pe.k))return;
+    if(ci<0){su.pos.forEach(function(p,i){if(ci<0&&/^\s*catering\s*$/i.test(p.name))ci=i});if(ci<0){su.pos.push({id:uid(),name:'Catering',from:'',to:'',req:false,opt:true,people:[]});ci=su.pos.length-1}}
+    var f=a,t=b;if(pe.sh&&pe.sh.length){var x=pe.sh[0],s0=x.s,e0=x.e;if(s0<a-360)s0+=1440,e0+=1440;f=Math.max(a,s0);t=Math.min(b,e0)}if(t<=f)return;
+    su.pos[ci].people.push({k:pe.k,n:pe.n,from:f<=a&&t>=b?'':m2t(f),to:f<=a&&t>=b?'':m2t(t)});n++});return n}
 function orgLeader(n){if(!S.orgLd)return null;var w=NK(n).split(' ');if(!w[0])return false;var hit=!!S.orgLd[w[0]+' '+w[w.length-1]];if(!hit){var p=person(n);if(p){var v=NK(p.name).split(' ');hit=!!S.orgLd[v[0]+' '+v[v.length-1]];if(!hit&&p.nick)hit=!!S.orgLd[NK(p.nick)+' '+v[v.length-1]]}}return hit}
 function isLeader(su,k){if(S.orgLd){var nm=null;if(S.db&&S.db.people)S.db.people.some(function(p){if(p.id===k){nm=p.name;return true}});if(!nm&&String(k).indexOf('n:')===0)nm=String(k).slice(2);if(!nm)(shifts(su.date)||[]).some(function(x){if(keyOf(x.n)===k){nm=x.n;return true}});if(nm)return orgLeader(nm)}
 if(trainers().some(function(t){return t.role==='tl'&&keyOf(t.name)===k}))return true;
@@ -1304,7 +1311,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
 
 /* 2 FC runners: add a second runner spot when the setup has only one (Levi, Dec 30 2026) */
 function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s*$/i.test(p.name)&&!p.opt)ix.push(i)});if(ix.length!==1)return;var p0=su.pos[ix[0]],c=JSON.parse(JSON.stringify(p0));c.people=[];delete c.id;su.pos.splice(ix[0]+1,0,c)}
-function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
+function autoFill(su,aces){catPlace(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
