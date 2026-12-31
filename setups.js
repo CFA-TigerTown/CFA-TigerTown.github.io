@@ -311,7 +311,7 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
   var busy=function(k){return su.pos.some(function(p){return p.people.some(function(e){if(e.k!==k)return false;var w=span(e,p);return ovl(w[0],w[1])>0})})};
   var covW=function(pe){if(!pe.sh.length)return 1;var o=0;pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/len)};
   var byK={},left={};pool(su).forEach(function(pe){if(!busy(pe.k)&&covW(pe)>=0.5){byK[pe.k]=pe;left[pe.k]=1}});
-  var open=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(ovl(t2m(p.from||su.from),t2m(p.to||su.to))<=0)return;
+  var open=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(ovl(t2m(p.from||su.from),t2m(p.to||su.to))<=0)return;if(/secondary\s*bag/i.test(p.name)&&!(ovl(660,840)>0||ovl(1020,1140)>0))return;
     if(p.people.some(function(e){var w=span(e,p);return ovl(w[0],w[1])>0}))return;open.push(i)});
   var lbl=rng(f,t);
   if(!open.length){toast('Every position has someone from '+lbl+'.');render();return}
