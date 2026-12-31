@@ -138,12 +138,22 @@ function avMount(el,st){if(!el)return;el.innerHTML=avRows(st);var g=function(x){
   el.querySelectorAll('[data-ava]').forEach(function(x){x.onclick=function(){var i=+x.dataset.ava,v=st.d[i],l=v[v.length-1],s0=Math.min(1380,(l?l[1]:600)+120);v.push([s0,Math.min(1440,s0+300)]);avMount(el,st)}})}
 function avCheck(st){for(var i=0;i<7;i++){var v=st.d[i];if(!v)continue;for(var k=0;k<v.length;k++)if(v[k][1]<=v[k][0])return DOW[i]+': the end time is before the start.'}return''}
 function avSum(a){if(!a||!a.d)return'Any time';var o=[];for(var i=0;i<6;i++){var v=a.d[i];if(v==null)continue;o.push(DOW[i]+' '+(v.length?v.map(function(r){return rng(r[0],r[1])}).join(', '):'off'))}return o.length?o.join(' · '):'Any time'}
-function avHtml(r){if(!SC.avMe)SC.avMe=avCopy(r.av);var a=SC.avMe;
-  return'<div class="card" id="sc_avcard"><h3>My availability</h3><div class="scavnote"><p><b>Availability is when you are able to work, not when you want to work.</b> Limited availability often means fewer hours on the schedule.</p><p>A manager approves every change. Please ask for a change no more than once a quarter, unless something serious comes up.</p></div><div class="scav" id="sc_avbox"></div>'+
-    '<label class="small">Most hours a week (blank = no limit)<input id="sc_avmax" type="number" min="0" max="60" inputmode="numeric" value="'+(a.max||'')+'"></label><label class="small">Note for managers<input id="sc_avnote" maxlength="300" value="'+H(a.note||'')+'" placeholder="Example: school until 3p on weekdays"></label>'+
-    '<label class="small">Starts on<input type="date" id="sc_aveff" min="'+today()+'" value="'+today()+'"></label><button class="primary" id="sc_avsave">Send for approval</button>'+
-    '<p class="small">Current: '+H(avSum(r.av))+(r.av&&r.av.max?' · max '+r.av.max+' h':'')+'</p>'+
-    ((r.avr||[]).length?'<div class="sclist">'+r.avr.map(function(x){return'<div class="scrow"><div><b>Request '+H(dlong(new Date(x.at).toISOString().slice(0,10)))+'</b> <span class="small">starts '+H(dlong(x.eff))+'</span><div class="small">'+H(avSum(x.av))+'</div></div><span class="scst '+x.st+'">'+stTxt(x.st)+'</span>'+(x.st==='pending'?'<button class="scmini" data-avc="'+x.id+'">Cancel</button>':'')+'</div>'}).join('')+'</div>':'')+'</div>'}
+/* My availability (Levi, Dec 30 2026): the current availability shows first, greyed out. "Request a change" opens the editor.
+   After a request, tabs show Current and each future one, marked Waiting for approval or Approved. A denied request has no tab. */
+function avFut(r){var td=today();return(r.avr||[]).filter(function(x){return x.st==='pending'||(x.st==='ok'&&x.eff&&x.eff>td)}).sort(function(a,b){return(a.eff||'')<(b.eff||'')?-1:1})}
+function avHtml(r){var F=avFut(r);if(SC.avTab&&SC.avTab!=='cur'&&!F.some(function(x){return x.id===SC.avTab}))SC.avTab='cur';var tab=SC.avTab||'cur',ed=!!SC.avEd;
+  var h='<div class="card" id="sc_avcard"><h3>My availability</h3><div class="scavnote"><p><b>Availability is when you are able to work, not when you want to work.</b> Limited availability often means fewer hours on the schedule.</p><p>A manager approves every change. Please ask for a change no more than once a quarter, unless something serious comes up.</p>'+
+    (ed?'':'<button type="button" class="scavreq" id="sc_avreq">Request a change</button>')+'</div>';
+  if(ed){if(!SC.avMe)SC.avMe=avCopy(r.av);var a=SC.avMe;
+    return h+'<p class="small" style="margin:0 0 6px"><b>New availability</b> · change what you need, then send it.</p><div class="scav" id="sc_avbox"></div>'+
+      '<label class="small">Most hours a week (blank = no limit)<input id="sc_avmax" type="number" min="0" max="60" inputmode="numeric" value="'+(a.max||'')+'"></label><label class="small">Note for managers<input id="sc_avnote" maxlength="300" value="'+H(a.note||'')+'" placeholder="Example: school until 3p on weekdays"></label>'+
+      '<label class="small">Starts on<input type="date" id="sc_aveff" min="'+today()+'" value="'+today()+'"></label><div class="actions"><button id="sc_avcx">Cancel</button><button class="primary" id="sc_avsave">Send for approval</button></div></div>'}
+  if(F.length)h+='<div class="scavtabs" role="tablist"><button role="tab" class="'+(tab==='cur'?'on':'')+'" aria-selected="'+(tab==='cur')+'" data-avtab="cur">Current</button>'+F.map(function(x){return'<button role="tab" class="'+(tab===x.id?'on':'')+'" aria-selected="'+(tab===x.id)+'" data-avtab="'+H(x.id)+'">From '+H(dlong(x.eff))+' <span class="scst '+x.st+'">'+(x.st==='pending'?'Waiting for approval':'Approved')+'</span></button>'}).join('')+'</div>';
+  var x=tab==='cur'?null:F.filter(function(y){return y.id===tab})[0],av=x?x.av:r.av;
+  h+=(x?'<p class="small" style="margin:0 0 6px">'+(x.st==='pending'?'<b>Waiting for approval.</b> Asked '+H(dlong(new Date(x.at).toISOString().slice(0,10)))+'. ':'<b>Approved.</b> ')+'Starts '+H(dlong(x.eff))+'.</p>':'<p class="small" style="margin:0 0 6px">This is the availability the schedule uses now.</p>')+
+    '<div class="scav scavro" id="sc_avbox" aria-disabled="true"></div><p class="small">Most hours a week: '+(av&&av.max?H(av.max)+' h':'no limit')+(av&&av.note?' · Note: '+H(av.note):'')+'</p>'+
+    (x&&x.st==='pending'?'<button class="scmini" data-avc="'+H(x.id)+'">Cancel this request</button>':'');
+  return h+'</div>'}
 function toHtml(r){var h='<div class="card" id="sc_tocard"><h3>Time off</h3><div class="scto"><label class="small">First day<input type="date" id="sc_tof" min="'+today()+'"></label><label class="small">Last day<input type="date" id="sc_tot" min="'+today()+'"></label></div>'+
   '<label class="small scchk"><input type="checkbox" id="sc_topart"> Only part of the day</label><div class="scto" id="sc_toparts" hidden><label class="small">From<select id="sc_tos">'+tOpts(360,300,1380)+'</select></label><label class="small">To<select id="sc_toe">'+tOpts(840,360,1440)+'</select></label></div>'+
   '<label class="small">Reason (optional)<input id="sc_towhy" maxlength="200"></label><button class="primary" id="sc_tosend">Request time off</button>';
@@ -294,9 +304,14 @@ function wire(b){var q=function(s){return b.querySelectorAll(s)},on=function(id,
   on('sc_osend',function(){var to=$('sc_oto').value,id=SC.offer;SC.offer=null;lbCall({op:'sw',offer:id,toU:to}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message);render()})});
   q('[data-swc]').forEach(function(x){x.onclick=function(){lbCall({op:'sw',cancel:x.dataset.swc}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message)})}});
   q('[data-swt]').forEach(function(x){x.onclick=function(){x.disabled=true;lbCall({op:'sw',take:x.dataset.swt}).then(function(r){SC.me=r;T(r.msg);render()},function(e){x.disabled=false;T(e.message)})}});
-  avMount($('sc_avbox'),SC.avMe||avBlank());
+  (function(){var bx=$('sc_avbox');if(!bx)return;if(SC.avEd){avMount(bx,SC.avMe||avBlank());return}
+    var r0=SC.me||{},F=avFut(r0),x=SC.avTab&&SC.avTab!=='cur'?F.filter(function(y){return y.id===SC.avTab})[0]:null;avMount(bx,avCopy(x?x.av:r0.av));
+    bx.querySelectorAll('select,button').forEach(function(e){if(e.tagName==='BUTTON')e.remove();else e.disabled=true})})();
+  on('sc_avreq',function(){SC.avEd=true;SC.avMe=null;render()});
+  on('sc_avcx',function(){SC.avEd=false;SC.avMe=null;render()});
+  q('[data-avtab]').forEach(function(x){x.onclick=function(){SC.avTab=x.dataset.avtab;render()}});
   on('sc_avsave',function(){var st=SC.avMe,e=avCheck(st);if(e){T(e);return}st.max=$('sc_avmax').value;st.note=$('sc_avnote').value;
-    lbCall({op:'av',eff:($('sc_aveff')||{}).value,av:{d:st.d,max:st.max,note:st.note}}).then(function(r){SC.me=r;SC.avMe=null;T(r.msg);render()},function(e){T(e.message)})});
+    lbCall({op:'av',eff:($('sc_aveff')||{}).value,av:{d:st.d,max:st.max,note:st.note}}).then(function(r){SC.me=r;SC.avMe=null;SC.avEd=false;var F=avFut(r);SC.avTab=F.length?F[F.length-1].id:'cur';T(r.msg);render()},function(e){T(e.message)})});
   q('[data-avc]').forEach(function(x){x.onclick=function(){lbCall({op:'avc',id:x.dataset.avc}).then(function(r){SC.me=r;T(r.msg);render()},function(e){T(e.message)})}});
   q('[data-ack]').forEach(function(x){x.onclick=function(){x.disabled=true;lbCall({op:'ack',id:x.dataset.ack}).then(function(r){SC.me=r;T(r.msg);render()},function(e){x.disabled=false;T(e.message)})}});
   var tp=$('sc_topart');if(tp)tp.onchange=function(){$('sc_toparts').hidden=!tp.checked};

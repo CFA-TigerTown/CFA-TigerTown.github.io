@@ -3,7 +3,9 @@
    Admin and Operator (level 4+) edit it. Directors and up (level 3+) also see the
    prospective chart: suggested moves, adds, removals and role changes, each with who and when. */
 (function(){
-var O={tiers:null,at:0,by:'',props:[],view:'cur',edit:null,busy:false,err:''};
+var O={tiers:null,at:0,by:'',props:[],staff:[],view:'cur',edit:null,busy:false,err:''};
+function isTop(t){return t.id==='op'||/operator/i.test(t.name)}
+function noSides(t){return isTop(t)||t.id==='ed'||/executive/i.test(t.name)}
 var TC=['#1f3a5f','#4a2f7a','#7a1f3d','#0f5e5a','#2f6b3a','#8a4b08','#5a4a10','#3d4652','#5b2a6e','#1d5b84'];
 var CSS='#v_org .ogbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}'+
  '#v_org .ogseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg)}#v_org .ogseg button{border:0;background:none;min-height:40px;padding:0 14px;border-radius:999px;font:inherit;font-weight:800;color:var(--muted);cursor:pointer}#v_org .ogseg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}'+
@@ -41,7 +43,7 @@ function sideTxt(s){return s==='night'?'Night':s==='both'?'All day':'Day'}
 function tierById(T,id){return T.filter(function(t){return t.id===id})[0]}
 function findP(T,id){var r=null;T.forEach(function(t){t.people.forEach(function(p){if(p.id===id)r={t:t,p:p}})});return r}
 function call(op,extra){var b={op:op};Object.keys(extra||{}).forEach(function(k){b[k]=extra[k]});return api('POST',{tp:b}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Something went wrong.');return r})}
-function load(){O.busy=true;O.err='';render();return call('orgget').then(function(r){O.tiers=r.tiers||[];O.at=r.at||0;O.by=r.by||'';O.props=r.props||[];O.busy=false;render()},function(e){O.busy=false;O.err=e.message;render()})}
+function load(){O.busy=true;O.err='';render();return call('orgget').then(function(r){O.tiers=r.tiers||[];O.at=r.at||0;O.by=r.by||'';O.props=r.props||[];O.staff=r.staff||[];O.busy=false;render()},function(e){O.busy=false;O.err=e.message;render()})}
 
 /* one person card. mode: 'cur' | 'prop' | 'gone' | 'rem' | 'edit' */
 function card(p,mode,x){x=x||{};var cls='ogp'+(mode==='prop'?' ogprop':mode==='gone'?' oggone':mode==='rem'?' ogrem':'');
@@ -68,7 +70,7 @@ function tierItems(T,t,pro){var out=[];
   return out}
 function tierHtml(T,t,i,pro){var items=tierItems(T,t,pro),tc=TC[i%TC.length],ed=!!O.edit;
   var col=function(f){var L0=items.filter(function(it){return f(it.p.s)});return L0.length?L0.map(function(it){return card(it.p,it.mode,it)}).join(''):'<p class="ogempty">None</p>'};
-  var allBoth=items.length&&items.every(function(it){return it.p.s==='both'});
+  var allBoth=noSides(t)||items.length&&items.every(function(it){return it.p.s==='both'});
   var h='<section class="ogtier" style="--tc:'+tc+'"><div class="ogth"><h3>'+H(t.name)+'</h3><span class="ogn">'+t.people.length+'</span><span class="ogsp"></span>'+
     (ed?'<button class="ogbt" data-tup="'+i+'" aria-label="Move tier up">↑</button><button class="ogbt" data-tdn="'+i+'" aria-label="Move tier down">↓</button><button class="ogbt" data-tren="'+i+'" aria-label="Rename tier">✎</button><button class="ogbt" data-tdel="'+i+'" aria-label="Delete tier">✕</button>':'')+'</div>';
   if(allBoth||!items.length&&i<2)h+='<div class="ogfull">'+items.map(function(it){return card(it.p,it.mode,it)}).join('')+'</div>';
@@ -95,34 +97,39 @@ function render(){var box=$('v_org');if(!box||box.hidden)return;
 function sheet(html,onwire){var old=document.getElementById('ogsh');if(old)old.remove();var d=document.createElement('div');d.className='sush';d.id='ogsh';
   d.innerHTML='<div class="sushbg" data-x></div><div class="sushc" role="dialog">'+html+'</div>';document.body.appendChild(d);
   var close=function(){d.remove()};d.querySelectorAll('[data-x]').forEach(function(b){b.onclick=close});onwire(d,close)}
-function tierOpts(T,sel){return T.map(function(t){return'<option value="'+H(t.id)+'"'+(t.id===sel?' selected':'')+'>'+H(t.name)+'</option>'}).join('')}
+function tierOpts(T,sel,noTop){return T.filter(function(t){return!noTop||!isTop(t)||t.id===sel}).map(function(t){return'<option value="'+H(t.id)+'"'+(t.id===sel?' selected':'')+'>'+H(t.name)+'</option>'}).join('')}
 function sideOpts(sel){return[['day','Day'],['night','Night'],['both','All day']].map(function(o){return'<option value="'+o[0]+'"'+(o[0]===sel?' selected':'')+'>'+o[1]+'</option>'}).join('')}
 /* add or edit one person while editing the chart */
 function personSheet(ti,pid){var T=O.edit,f=pid?findP(T,pid):null,p=f?f.p:{n:'',r:'',s:'day'},cur=f?f.t.id:T[ti].id;
   sheet('<div class="sushh"><h3>'+(f?'Edit '+H(p.n):'Add a person')+'</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div>'+
-    '<label>Name<input id="og_n" value="'+H(p.n)+'" list="og_dl" autocomplete="off"></label><datalist id="og_dl">'+peopleDl()+'</datalist>'+
-    '<label>Role (for example “PM · FOH”)<input id="og_r" value="'+H(p.r)+'"></label><label>Tier<select id="og_t">'+tierOpts(T,cur)+'</select></label><label>Shift<select id="og_s">'+sideOpts(p.s)+'</select></label>'+
+    '<label>Name<select id="og_ns"><option value="">Pick a team member</option>'+staffOpts(p.n)+'<option value="__other">Someone not on the list…</option></select></label><label id="og_nl"'+(p.n&&!inStaff(p.n)?'':' hidden')+'>Name<input id="og_n" value="'+H(p.n)+'" autocomplete="off"></label>'+
+    '<label>Role (for example “PM · FOH”)<input id="og_r" value="'+H(p.r)+'"></label><label>Tier<select id="og_t">'+tierOpts(T,cur,true)+'</select></label><label>Shift<select id="og_s">'+sideOpts(p.s)+'</select></label>'+
     '<p class="ogerr" id="og_er"></p><div class="actions" style="margin-top:12px">'+(f?'<button id="og_del">Remove from chart</button>':'')+'<button class="primary" id="og_ok">'+(f?'Done':'Add')+'</button></div>',function(d,close){
-    var g=function(id){return d.querySelector('#'+id)};
+    var g=function(id){return d.querySelector('#'+id)};if(p.n&&!inStaff(p.n))g('og_ns').value='__other';
+    g('og_ns').onchange=function(){var v=g('og_ns').value;g('og_nl').hidden=v!=='__other';if(v&&v!=='__other')g('og_n').value=v;else if(v==='__other'){g('og_n').value='';g('og_n').focus()}};
     g('og_ok').onclick=function(){var n=g('og_n').value.trim();if(!n){g('og_er').textContent='Type a name.';return}var np={id:f?p.id:'n'+Date.now().toString(36),n:n,r:g('og_r').value.trim(),s:g('og_s').value};
       if(f)f.t.people=f.t.people.filter(function(x){return x.id!==p.id});tierById(T,g('og_t').value).people.push(np);close();render()};
     if(g('og_del'))g('og_del').onclick=function(){f.t.people=f.t.people.filter(function(x){return x.id!==p.id});close();render()}})}
-function peopleDl(){var seen={},o=[];(O.tiers||[]).forEach(function(t){t.people.forEach(function(p){seen[p.n]=1})});
+function staffList(){var seen={},o=[];(O.staff||[]).concat((O.tiers||[]).reduce(function(a,t){return a.concat(t.people.map(function(p){return p.n}))},[])).forEach(function(n){var k=String(n).toLowerCase();if(n&&!seen[k]){seen[k]=1;o.push(n)}});return o.sort(function(a,b){return a.localeCompare(b)})}
+function inStaff(n){var k=String(n||'').toLowerCase();return staffList().some(function(x){return x.toLowerCase()===k})}
+function staffOpts(sel){var k=String(sel||'').toLowerCase();return staffList().map(function(n){return'<option value="'+H(n)+'"'+(n.toLowerCase()===k?' selected':'')+'>'+H(n)+'</option>'}).join('')}
+function peopleDl(){var seen={},o=[];(O.tiers||[]).forEach(function(t){t.people.forEach(function(p){seen[p.n]=1})});(O.staff||[]).forEach(function(n){if(!seen[n]){seen[n]=1;o.push(n)}});
   try{var P=(window.suDbg&&suDbg().S.db&&suDbg().S.db.people)||[];P.forEach(function(p){if(p.status!=='inactive'&&!seen[p.name]){seen[p.name]=1;o.push(p.name)}})}catch(e){}
   return o.sort().map(function(n){return'<option value="'+H(n)+'">'}).join('')}
 /* directors and up: suggest a change */
-function suggestSheet(){var T=O.tiers,all=[];T.forEach(function(t){t.people.forEach(function(p){all.push({p:p,t:t})})});
+function suggestSheet(){var T=O.tiers,all=[],onc={};T.forEach(function(t){t.people.forEach(function(p){all.push({p:p,t:t});onc[String(p.n).toLowerCase()]=1})});
+  var offc=(O.staff||[]).filter(function(n){return!onc[String(n).toLowerCase()]}).sort();
   sheet('<div class="sushh"><h3>Suggest a change</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div><p class="small">Directors and up see your suggestion with your name and the time. The Admin or Operator can apply it.</p>'+
     '<label>What kind<select id="og_k"><option value="move">Promote or move someone</option><option value="edit">Change someone’s role or shift</option><option value="add">Add someone new to the chart</option><option value="remove">Take someone off the chart</option></select></label>'+
-    '<label id="og_pl">Person<select id="og_p"><option value="">Pick a person</option>'+all.map(function(x){return'<option value="'+H(x.p.id)+'">'+H(x.p.n)+' · '+H(x.t.name)+'</option>'}).join('')+'</select></label>'+
-    '<label id="og_nl" hidden>Name<input id="og_nn" list="og_dl2" autocomplete="off"></label><datalist id="og_dl2">'+peopleDl()+'</datalist>'+
-    '<label id="og_tl">Move to<select id="og_t">'+tierOpts(T,'')+'</select></label><label id="og_rl">Role<input id="og_r" placeholder="For example PM · FOH"></label><label id="og_sl">Shift<select id="og_s">'+sideOpts('day')+'</select></label>'+
+    '<label id="og_pl">Person<select id="og_p"><option value="">Pick a person</option>'+'<optgroup label="On the chart">'+all.map(function(x){return'<option value="'+H(x.p.id)+'">'+H(x.p.n)+' · '+H(x.t.name)+'</option>'}).join('')+'</optgroup>'+(offc.length?'<optgroup label="Not on the chart yet">'+offc.map(function(n){return'<option value="new:'+H(n)+'">'+H(n)+'</option>'}).join('')+'</optgroup>':'')+'</select></label>'+
+    '<label id="og_nl" hidden>Or type a name not on the list<input id="og_nn" list="og_dl2" autocomplete="off"></label><datalist id="og_dl2">'+peopleDl()+'</datalist>'+
+    '<label id="og_tl">Move to<select id="og_t">'+tierOpts(T,'',true)+'</select></label><label id="og_rl">Role<input id="og_r" placeholder="For example PM · FOH"></label><label id="og_sl">Shift<select id="og_s">'+sideOpts('day')+'</select></label>'+
     '<label>Why (optional)<textarea id="og_note" rows="2" maxlength="300"></textarea></label><p class="ogerr" id="og_er"></p><div class="actions" style="margin-top:12px"><button class="primary" id="og_ok">Suggest</button></div>',function(d,close){
     var g=function(id){return d.querySelector('#'+id)};
-    var sync=function(){var k=g('og_k').value;g('og_pl').hidden=k==='add';g('og_nl').hidden=k!=='add';g('og_tl').hidden=k==='remove'||k==='edit';g('og_rl').hidden=k==='remove';g('og_sl').hidden=k==='remove';
+    var sync=function(){var k=g('og_k').value;g('og_pl').hidden=false;g('og_nl').hidden=k!=='add';g('og_tl').hidden=k==='remove'||k==='edit';g('og_rl').hidden=k==='remove';g('og_sl').hidden=k==='remove';
       var x=all.filter(function(y){return y.p.id===g('og_p').value})[0];if(x){if(!g('og_r').value)g('og_r').value=x.p.r||'';g('og_s').value=x.p.s||'day';if(k==='edit')g('og_t').value=x.t.id}};
     g('og_k').onchange=sync;g('og_p').onchange=function(){g('og_r').value='';sync()};sync();
-    g('og_ok').onclick=function(){var k=g('og_k').value,x=all.filter(function(y){return y.p.id===g('og_p').value})[0];
+    g('og_ok').onclick=function(){var k=g('og_k').value,pv=g('og_p').value,x=all.filter(function(y){return y.p.id===pv})[0];if(k==='add'&&!/^new:/.test(pv)&&x&&!g('og_nn').value.trim()){g('og_er').textContent=x.p.n+' is already on the chart. Pick “Promote or move”.';return}if(/^new:/.test(pv)){if(k!=='move'&&k!=='add'){g('og_er').textContent='That person is not on the chart yet. Pick “Promote or move” to add them.';return}k='add';g('og_nn').value=pv.slice(4)}
       if(k!=='add'&&!x){g('og_er').textContent='Pick a person.';return}var n=k==='add'?g('og_nn').value.trim():x.p.n;if(!n){g('og_er').textContent='Type a name.';return}
       var to=k==='edit'?x.t.id:g('og_t').value;if(k==='move'&&x&&to===x.t.id&&g('og_r').value.trim()===(x.p.r||'')&&g('og_s').value===x.p.s){g('og_er').textContent='Pick a different tier, role or shift.';return}
       var b=this;b.disabled=true;call('orgprop',{prop:{k:k,pid:x?x.p.id:'',n:n,to:to,r:g('og_r').value.trim(),s:g('og_s').value,note:g('og_note').value.trim()}}).then(function(r){O.props=r.props||[];close();render();toast('Suggestion added.')},function(e){b.disabled=false;g('og_er').textContent=e.message})}})}
