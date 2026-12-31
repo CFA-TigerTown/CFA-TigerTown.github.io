@@ -312,7 +312,7 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);if(b<=a)b
   var span=function(e,p){return[t2m(e.from||p.from||su.from),t2m(e.to||p.to||su.to)]};
   var busy=function(k){return su.pos.some(function(p){return p.people.some(function(e){if(e.k!==k)return false;var w=span(e,p);return ovl(w[0],w[1])>0})})};
   var covW=function(pe){if(!pe.sh.length)return 1;var o=0;pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/len)};
-  var byK={},left={};pool(su).forEach(function(pe){if(!busy(pe.k)&&covW(pe)>=0.5){byK[pe.k]=pe;left[pe.k]=1}});
+  var byK={},left={};pool(su).forEach(function(pe){if(unavR(su,pe.n).some(function(w){return w[0]<b&&w[1]>a}))return;if(!busy(pe.k)&&covW(pe)>=0.5){byK[pe.k]=pe;left[pe.k]=1}});
   var open=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(ovl(t2m(p.from||su.from),t2m(p.to||su.to))<=0)return;if(/secondary\s*bag/i.test(p.name)&&!(ovl(660,840)>0||ovl(1020,1140)>0))return;
     if(p.people.some(function(e){var w=span(e,p);return ovl(w[0],w[1])>0}))return;open.push(i)});
   var lbl=rng(f,t);
@@ -586,6 +586,11 @@ function withGV(su,html,idxs){var p=su.pos[idxs[0]],n=0;idxs.forEach(function(i)
 /* leaders = everyone above the Trainers tier on the official org chart (Levi, Dec 30 2026) */
 function orgLoad(){if(S.orgBusy||S.orgLd)return;S.orgBusy=true;try{api('POST',{tp:{op:'orgget'}}).then(function(r){S.orgBusy=false;if(!r||!r.ok||!r.tiers||!r.tiers.length)return;var T=r.tiers,cut=-1;T.forEach(function(t,i){if(cut<0&&/trainer/i.test(t.name||''))cut=i});if(cut<0)return;
   var L={};T.slice(0,cut).forEach(function(t){(t.people||[]).forEach(function(x){var w=NK(x.n).split(' ');if(w[0])L[w[0]+' '+w[w.length-1]]=1})});S.orgLd=L;var C={};T.forEach(function(t){(t.people||[]).forEach(function(x){if(!/cater/i.test(x.r||''))return;var w=NK(x.n).split(' ');if(w[0])C[w[0]+' '+w[w.length-1]]=1})});S.orgCat=C},function(){S.orgBusy=false})}catch(e){S.orgBusy=false}}
+/* hours someone cannot be placed (S.db.unav from the backend), inside this setup. [[a,b,why]] in minutes */
+function unavR(su,n){var U=(S.db&&S.db.unav)||{};if(!n)return[];var L=U[NK(n)];if(!L){var p=person(n);if(p)L=U[NK(p.name)]}if(!L||!L.length)return[];var a=t2m(su.from),b=t2m(su.to);if(a==null||b==null)return[];if(b<=a)b+=1440;
+  var o=[];L.forEach(function(w){var x=t2m(w[0]),y=t2m(w[1]);if(x==null||y==null)return;if(y<=x)y+=1440;if(y>a&&x<b)o.push([Math.max(a,x),Math.min(b,y),w[2]||''])});return o}
+function unavTxt(su,n){return unavR(su,n).map(function(w){return hm(w[0])+'–'+hm(w[1])}).join(', ')}
+function unavWhy(su,n){var r=unavR(su,n);return r.length&&r[0][2]?r[0][2]:''}
 function orgCater(n){if(!S.orgCat)return false;var w=NK(n).split(' ');if(w[0]&&S.orgCat[w[0]+' '+w[w.length-1]])return true;var p=person(n);if(p){var v=NK(p.name).split(' ');if(S.orgCat[v[0]+' '+v[v.length-1]])return true;if(p.nick&&S.orgCat[NK(p.nick)+' '+v[v.length-1]])return true}return false}
 /* people whose org chart role says Catering go on a Catering spot, not the floor (Levi, Dec 30 2026). Copy them to a position by hand if needed. */
 function catPlace(su){if(!S.orgCat)return 0;var a=t2m(su.from),b=t2m(su.to);if(a==null||b==null)return 0;if(b<=a)b+=1440;var n=0,ci=-1;
@@ -679,7 +684,7 @@ function switchBar(su){var list=((S.db&&S.db.setups)||[]).filter(function(x){ret
 function wireSwitch(box){box.querySelectorAll('[data-swto]').forEach(function(b){b.onclick=function(){var id=b.dataset.swto,su=S.cur;if(id===(su.id||su._dk||'cur'))return;saveDraft();S.sheet=null;S.sel=null;
   var dr=draftFor(id);if(dr)return resumeDraft(dr);S.dirty=false;openSu(id)}})}
 /* carry over: people from the setup right before this one stay on the same position if they still work now */
-function prevSetup(su){var a=t2m(su.from);if(a==null)return null;var best=null;((S.db&&S.db.setups)||[]).forEach(function(x){if(x.date!==su.date||x.side!==su.side||x.id===su.id)return;var e=t2m(x.to),s=t2m(x.from);if(e==null||s==null||s>=a)return;if(!best||t2m(best.to)<e)best=x});return best}
+function prevSetup(su){var a=t2m(su.from);if(a==null)return null;var best=null;/* saved setups, and also your own drafts on this device (Levi, Dec 30 2026) */var L=((S.db&&S.db.setups)||[]).slice();try{myDrafts(su.date).forEach(function(d){if(d.su&&d.su.pos&&!(su._dk&&d.su._dk===su._dk)&&d.su.pos.some(function(p){return p.people&&p.people.length}))L.push(d.su)})}catch(e){}L.forEach(function(x){if(x.date!==su.date||x.side!==su.side||(su.id&&x.id===su.id)||x===su)return;var e=t2m(x.to),s=t2m(x.from);if(e==null||s==null||s>=a)return;if(!best||t2m(best.to)<e)best=x});return best}
 /* FOH carry over uses the same hour-by-hour rules as Auto-fill (Expo 4 h, IPOS limits, leaders, Front Counter order, Catering...) (Levi, Dec 30 2026).
    Mix-up: a big minus for a position they had before, a plus for the other side (Outside <-> Front Counter). */
 function carryFOH(su,pv,ppl,M,AN){var only={};ppl.forEach(function(m){only[m.k]=1});
@@ -747,11 +752,11 @@ function pickSheet(su,P){var i=S.sheet.i,p=su.pos[i];if(!p)return'';
   var row=function(x){var on=[];su.pos.forEach(function(q){q.people.forEach(function(y){if(y.k===x.k)on.push(q.name)})});
     return'<button class="suvp surowp" data-pickp="'+H(x.k)+'">'+av(x.n)+'<span class="suvn"><b>'+H(x.n)+' '+bPill(su,x.k)+tnPill(x)+'</b><small>'+H(x.sh.length?shTxt(x.sh):'added')+(on.length?' · on '+H(on.join(', ')):'')+'</small></span>'+rPill(x.k,p.name)+'</button>'};
   var by=function(a,b){return rScore(b.k,p.name)-rScore(a.k,p.name)||a.n.localeCompare(b.n)};
-  var free=P.filter(function(x){return total(su,x.k)-placed(su,x.k)>0}).sort(by),part=P.filter(function(x){return total(su,x.k)-placed(su,x.k)<=0&&!p.people.some(function(y){return y.k===x.k})&&freeR(su,x.k).length}).sort(by),busy=P.filter(function(x){return total(su,x.k)-placed(su,x.k)<=0&&part.indexOf(x)<0}).sort(by);
+  var unv=P.filter(function(x){return total(su,x.k)-placed(su,x.k)>0&&unavR(su,x.n).length}).sort(by),free=P.filter(function(x){return total(su,x.k)-placed(su,x.k)>0&&unv.indexOf(x)<0}).sort(by),part=P.filter(function(x){return total(su,x.k)-placed(su,x.k)<=0&&!p.people.some(function(y){return y.k===x.k})&&freeR(su,x.k).length}).sort(by),busy=P.filter(function(x){return total(su,x.k)-placed(su,x.k)<=0&&part.indexOf(x)<0}).sort(by);
   var ph=S.sheet&&S.sheet.h!=null?ipRanges(su,p)[S.sheet.h]:null;return'<div class="sushh"><h3>Place on '+H(p.name)+(ph?' · '+H(hm(ph[0])+'–'+hm(ph[1])):'')+'</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
     '<label class="small suall surow2"><input type="checkbox" id="pk_all"'+(S.showAll?' checked':'')+'> Show everyone '+(su.side==='foh'?'FOH':'BOH')+' today</label>'+
     (free.length?'<h4 class="sush4">Not placed yet</h4><div class="sulist">'+free.map(row).join('')+'</div>':'<p class="small">Everyone on the schedule is placed.</p>')+
-    (part.length?'<h4 class="sush4">Free part of the time</h4><div class="sulist">'+part.map(function(x){return row(x).replace('<small>','<small><b class="sufreet">Free '+H(freeTxt(su,x.k))+'</b> · ')}).join('')+'</div>':'')+(busy.length?'<h4 class="sush4">Already placed</h4><div class="sulist">'+busy.map(row).join('')+'</div>':'')}
+    (part.length?'<h4 class="sush4">Free part of the time</h4><div class="sulist">'+part.map(function(x){return row(x).replace('<small>','<small><b class="sufreet">Free '+H(freeTxt(su,x.k))+'</b> · ')}).join('')+'</div>':'')+(busy.length?'<h4 class="sush4">Already placed</h4><div class="sulist">'+busy.map(row).join('')+'</div>':'')+(unv.length?'<h4 class="sush4 suunh">Unavailable</h4><div class="sulist">'+unv.map(function(x){return row(x).replace('<small>','<small><b class="suunt">Unavailable '+H(unavTxt(su,x.n))+'</b> · ')}).join('')+'</div>':'')}
 function wirePickSheet(box,su){var i=S.sheet.i,p=su.pos[i];if(!p)return;
   var a=box.querySelector('.sush #pk_all');if(a)a.onchange=function(){S.showAll=this.checked;render()};
   box.querySelectorAll('.sush [data-pickp]').forEach(function(b){b.onclick=function(){var k=b.dataset.pickp,x=pool(su).filter(function(y){return y.k===k})[0];
@@ -1259,7 +1264,8 @@ function hourFill(su,aces,opt){opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(
   var norm=function(a,b){if(a==null)a=s0;if(b==null)b=s1;if(a<s0-360)a+=1440;if(b<=a)b+=1440;return[a,b]};
   var P=pool(su),byK={};P.forEach(function(pe){if(opt.only&&!opt.only[pe.k])return;byK[pe.k]=pe});
   var shOf=function(pe){return pe&&pe.sh&&pe.sh.length?pe.sh.map(function(x){var a=x.s,b=x.e;if(a<s0-360)a+=1440,b+=1440;return[a,b]}):[[s0,s1]]};
-  var onAt=function(k,a,b){var o=0;shOf(byK[k]).forEach(function(x){o+=Math.max(0,Math.min(b,x[1])-Math.max(a,x[0]))});return o>=(b-a)*0.75};
+  var UN={};Object.keys(byK).forEach(function(k){UN[k]=unavR(su,byK[k].n)});
+  var onAt=function(k,a,b){if((UN[k]||[]).some(function(w){return w[0]<b&&w[1]>a}))return false;var o=0;shOf(byK[k]).forEach(function(x){o+=Math.max(0,Math.min(b,x[1])-Math.max(a,x[0]))});return o>=(b-a)*0.75};
   var spotWin=function(p){if(isRot(p))return null;return norm(t2m(p.from||su.from),t2m(p.to||su.to))};
   var hrs=[];for(var m=s0;m<s1;m+=60)hrs.push([m,Math.min(m+60,s1)]);
   /* busy[k][hourIndex] and cover[spot][hourIndex] from what is already placed */
@@ -1294,10 +1300,10 @@ function hourFill(su,aces,opt){opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(
   var fcExtra=function(p,i,h){return i in fcIdx&&fcIdx[i]>=2&&!(h?reqAtH(p,h):isReq(p))};
   var fcPeak=function(h){var m=h[0]%1440;return(m>=660&&m<780)||(m>=1020&&m<1140)};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
-  var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(opt.bonus)sc+=opt.bonus(k,i);if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
+  var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(opt.bonus)sc+=opt.bonus(k,i);if(isRot(p)&&plan[i]&&Object.keys(plan[i]).some(function(j){return plan[i][j]===k}))sc+=60;if(isRot(p)&&Object.keys(plan).some(function(x){return +x!==+i&&isRot(su.pos[x])&&Object.keys(plan[x]).some(function(j){return plan[x][j]===k})}))sc-=60;/* rotation IPOS (e.g. IPOS 10 & 12): same person for both hours */if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
   hrs.forEach(function(h,hi){
-    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(pmFOH&&isMobileDr(p.name))return;/* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
+    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(isRot(p)){if(!ipRanges(su,p).some(function(r){return ov(r,h)}))return}else{var w=spotWin(p);if(!w||!ov(w,h))return}if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(pmFOH&&isMobileDr(p.name))return;/* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
     var tier=function(i){var p=su.pos[i];if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;if(/^\s*(dt\s*)?matcher\s*$/i.test(p.name)||/^\s*drinks?\s*support\s*$/i.test(p.name))return 2.7;/* Matcher and Drinks Support after FC Stuffer, FC runner and the 2nd register (Levi, Dec 30 2026) */if(/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h))return fcPeak(h)?2:4;/* 2nd runner only matters when 3+ registers are open: 11a-1p, 5p-7p (Levi, Dec 30 2026) */return reqAtH(p,h)?1:2};
@@ -1305,6 +1311,8 @@ function hourFill(su,aces,opt){opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
     Object.keys(home).forEach(function(k){var i=home[k];if(hi>0&&catOf(su.pos[i])==='expo'&&!(plan[i]&&plan[i][hi-1]===k&&okRun(k,i,hi))){if(prevH[k]==null)delete home[k];else home[k]=prevH[k];delete prevH[k]}});
+    /* rotation IPOS (IPOS 10 & 12): the person who had the spot's first hour comes back for its second hour */
+    spots.slice().forEach(function(i){if(!isRot(su.pos[i])||!plan[i])return;var ks=Object.keys(plan[i]).filter(function(j){return +j<hi}).map(function(j){return plan[i][j]}),k=ks[ks.length-1];if(!k||free.indexOf(k)<0)return;if(!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
     spots.slice().forEach(function(i){if(tier(i)>=3)return;var last=hi>0&&plan[i]&&plan[i][hi-1],k=last&&free.indexOf(last)>=0&&home[last]===i?last:free.filter(function(k){return home[k]===i&&!(catOf(su.pos[i])==='expo'&&plan[i]&&plan[i][hi-1]&&plan[i][hi-1]!==k)})[0];if(!k||!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
     function take(i,k){(plan[i]=plan[i]||{})[hi]=k;free.splice(free.indexOf(k),1);spots.splice(spots.indexOf(i),1);if(!isIpos(su.pos[i].name)){if(catOf(su.pos[i])==='expo'){if(home[k]!==i){prevH[k]=home[k];home[k]=i}}else if(home[k]==null)home[k]=i}}
     spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)});
@@ -1316,6 +1324,7 @@ function hourFill(su,aces,opt){opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(
     spots.forEach(function(i){if(T[i]<2||minR(su.pos[i],h)){nOpen++;openH[su.pos[i].name]=1}})});
   /* write: one nameplate per run of hours */
   Object.keys(plan).forEach(function(i){var p=su.pos[i],sw=spotWin(p),run=null,out=[];
+    if(isRot(p)){var act=hrs.map(function(h,hi){return ipRanges(su,p).some(function(r){return ov(r,h)})?hi:-1}).filter(function(x){return x>=0}),k0=plan[i][act[0]];if(k0&&act.every(function(hi){return plan[i][hi]===k0})){p.people.push({k:k0,n:byK[k0].n,from:'',to:''});return}}
     hrs.forEach(function(h,hi){var k=plan[i][hi];if(run&&run.k===k&&run.b===h[0]){run.b=h[1];return}if(run)out.push(run);run=k?{k:k,a:h[0],b:h[1]}:null});if(run)out.push(run);
     out.forEach(function(r){var whole=sw&&r.a<=sw[0]&&r.b>=sw[1];p.people.push({k:r.k,n:byK[r.k].n,from:whole?'':m2t(r.a),to:whole?'':m2t(r.b)})})});
   return{nK:nK,nR:nR,open:nOpen,openNames:Object.keys(openH),noR:Object.keys(noR)}}
@@ -1325,7 +1334,7 @@ function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s
 function autoFill(su,aces){catPlace(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+' Check it, then Save.');return}}
-  var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
+  var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0&&!unavR(su,p.n).length){left[p.k]=l;byK[p.k]=p}});
   var open=[];su.pos.forEach(function(p,i){if(!p.people.length&&!isOpt(p))open.push(i)});
   var prx=function(){applyIpos(su);return''};
   if(!open.length){var m1=prx();chg();render();toast((nD?nD+' placed in Dining room. ':'')+'Every required and normal position has someone.'+m1+' Use Clear to start over.');return}
@@ -1368,10 +1377,11 @@ function sheetHtml(su,P){var sh=S.sheet,h='<div class="sush"><div class="sushbg"
       return'<button class="suvp surowp" data-per="'+H(p.k)+'">'+av(p.n)+'<span class="suvn"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small>'+H(p.sh.length?shTxt(p.sh):'added')+' · '+(ps.length?H(ps.join(', ')):'<span style="color:#d0021b">not placed</span>')+'</small></span></button>'}).join(''):'<p class="small">No one on the schedule for this time.</p>')+'</div>'}
   else if(sh.t==='ppl'){h+='<div class="sushh"><h3>Available people</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>'+
     '<label class="small suall surow2"><input type="checkbox" id="se_all"'+(S.showAll?' checked':'')+'> Show everyone '+(su.side==='foh'?'FOH':'BOH')+' today</label><p class="small" style="margin:4px 0 8px">Tap a name, then <b>Place here</b> on a position. ⧉ = place twice. ⓘ = breaks and details.</p><div class="sulist">';
-    var any=false;P.forEach(function(p){var left=total(su,p.k)-placed(su,p.k);if(left<=0)return;any=true;
+    var any=false,UNP=P.filter(function(p){return unavR(su,p.n).length&&total(su,p.k)-placed(su,p.k)>0});P.forEach(function(p){var left=total(su,p.k)-placed(su,p.k);if(left<=0||UNP.indexOf(p)>=0)return;any=true;
       h+='<div class="surowp"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+(left>1?' ×'+left:'')+' '+bPill(su,p.k)+'</b><small>'+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button>'+(S.sel&&S.sel.cp&&S.sel.k===p.k?'<button class="sumini supaste" data-pcopy="'+H(p.k)+'" title="Cancel paste" aria-label="Cancel paste of '+H(p.n)+'">Paste</button>':'<button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button>')+''+((su.extra||[]).some(function(x){return x.k===p.k})?'<button class="sumini" data-puncopy="'+H(p.k)+'" title="Remove a copy" aria-label="Remove a copy">−</button>':'')+'</div>'});
     var partP=P.filter(function(p){return total(su,p.k)-placed(su,p.k)<=0&&freeR(su,p.k).length});
     if(partP.length){h+='</div><h4 class="sush4">Free part of the time</h4><div class="sulist">'+partP.map(function(p){return'<div class="surowp"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small><b class="sufreet">Free '+H(freeTxt(su,p.k))+'</b></small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button></div>'}).join('');any=true}
+    if(UNP.length){h+='</div><h4 class="sush4 suunh">Unavailable</h4><p class="small" style="margin:-4px 0 6px">Needed for other duties at these times. You can still place them.</p><div class="sulist">'+UNP.map(function(p){var w=unavWhy(su,p.n);return'<div class="surowp suunav"><button class="suname" data-pk="'+H(p.k)+'"><b>'+H(p.n)+' '+bPill(su,p.k)+'</b><small><b class="suunt">Unavailable '+H(unavTxt(su,p.n))+'</b>'+(w?' · '+H(w):'')+' · '+(p.sh.length?H(shTxt(p.sh)):'added')+'</small></button><button class="sumini" data-per="'+H(p.k)+'" aria-label="Details for '+H(p.n)+'">ⓘ</button><button class="sumini" data-pcopy="'+H(p.k)+'" title="Copy" aria-label="Copy '+H(p.n)+'">⧉</button></div>'}).join('');any=true}
     if(!any)h+='<p class="small" style="margin:0">'+(shifts(su.date).length?'Everyone is placed.':'No schedule for this day. Sync from HotSchedules, or add people below.')+'</p>';
     h+='</div><div class="row" style="margin-top:12px"><label class="wide">Add someone not on the schedule<input id="se_addn" list="se_ppl_dl" placeholder="Name"></label><button id="se_add">Add</button></div><datalist id="se_ppl_dl">'+(S.db?S.db.people.filter(function(p){return p.status!=='inactive'}).map(function(p){return'<option value="'+H(p.name)+'">'}).join(''):'')+'</datalist>'}
   else if(sh.t==='pos'){var pi=-1;su.pos.forEach(function(p,i){if(p.id===sh.id)pi=i});var P0=su.pos[pi];if(!P0){S.sheet=null;return''}
