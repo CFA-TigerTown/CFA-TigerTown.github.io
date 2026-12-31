@@ -536,11 +536,16 @@ function ipHourSpots(su){if(!su||su.side!=='foh')return[];var o=[];su.pos.forEac
 function ipAllOn(){try{return localStorage.getItem('tt_su_ipall')==='1'}catch(e){return false}}
 function ipAllBar(su,on){var IH=ipHourSpots(su);if(!IH.length)return'';var f=t2m(su.pos[IH[0]].from),t=null;IH.forEach(function(i){var b=t2m(su.pos[i].to);if(b!=null&&(t==null||b>t))t=b});
   return'<div class="suipall"><span class="small"><b>IPOS</b></span><span class="sugv" role="group" aria-label="IPOS view"><button type="button" class="'+(on?'':'on')+'" aria-pressed="'+!on+'" data-ipall="0">Each hour</button><button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-ipall="1">'+H(hShort(f)+'–'+hShort(t))+' grid</button></span></div>'}
-function ipAllHours(su){var IH=ipHourSpots(su),M={},o=[];IH.forEach(function(i){var p=su.pos[i],a=t2m(p.from),b=t2m(p.to);if(b<=a)b+=1440;var k=a+'-'+b;if(!M[k]){M[k]={a:a,b:b,ix:[],name:p.name};o.push(M[k])}M[k].ix.push(i)});return o.sort(function(x,y){return x.a-y.a})}
+function ipAllHours(su){var IH=ipHourSpots(su),M={},o=[];IH.forEach(function(i){var p=su.pos[i],a=t2m(p.from),b=t2m(p.to);if(b<=a)b+=1440;var k=a+'-'+b;if(!M[k]){M[k]={a:a,b:b,ix:[],name:p.name};o.push(M[k])}M[k].ix.push(i)});
+  /* one column per hour, also when an IPOS spot is 2 hours long, e.g. IPOS 6-8 (Levi, Dec 30 2026) */
+  var out=[];o.sort(function(x,y){return x.a-y.a}).forEach(function(g){for(var m=g.a;m<g.b;m+=60)out.push({a:m,b:Math.min(m+60,g.b),ix:g.ix,name:g.name,ga:g.a,gb:g.b})});return out}
+/* is k on spot i during hour x? */
+function ipOnAt(su,i,k,x){var p=su.pos[i];return p.people.some(function(e){if(e.k!==k||e.bz)return false;var w=spanOf(su,p,e);return w&&w[0]<x.b&&w[1]>x.a})}
+function ipCntAt(su,i,x){var p=su.pos[i];return p.people.filter(function(e){if(e.bz)return false;var w=spanOf(su,p,e);return w&&w[0]<x.b&&w[1]>x.a}).length}
 function ipAllGrid(su){var HS=ipAllHours(su);if(!HS.length)return'';var P={},order=[];
   HS.forEach(function(hh){hh.ix.forEach(function(i){su.pos[i].people.forEach(function(e){if(e.bz)return;if(!P[e.k]){P[e.k]={k:e.k,n:e.n};order.push(e.k)}})})});
   (S.ipAdd||[]).forEach(function(k){if(!P[k]){var x=pool(su).filter(function(y){return y.k===k})[0];if(x){P[k]={k:k,n:x.n};order.push(k)}}});
-  var at=function(k,hh){for(var j=0;j<hh.ix.length;j++){if(su.pos[hh.ix[j]].people.some(function(e){return e.k===k&&!e.bz}))return hh.ix[j]}return-1};
+  var at=function(k,hh){for(var j=0;j<hh.ix.length;j++){if(ipOnAt(su,hh.ix[j],k,hh))return hh.ix[j]}return-1};
   var first=function(k){for(var j=0;j<HS.length;j++)if(at(k,HS[j])>=0)return j;return 99};
   order.sort(function(a,b){return first(a)-first(b)});
   var h='<div class="card sucard suipallc"><div class="suhead"><b>IPOS by the hour</b></div><p class="small" style="margin:-2px 0 8px">Tap a box to put someone on IPOS that hour, or tap a blue box to take them off. The hour spots change too.</p>'+
@@ -548,18 +553,23 @@ function ipAllGrid(su){var HS=ipAllHours(su);if(!HS.length)return'';var P={},ord
   order.forEach(function(k){var pe=P[k],nm=pe.n.split(/\s+/),sh=nm[0]+(nm[1]?' '+nm[1][0]+'.':'');
     h+='<div class="suipr" role="row"><div class="suipnw" role="rowheader"><button class="suipn" data-per="'+H(k)+'" title="'+H(pe.n)+'"><b>'+H(sh)+'</b>'+bPill(su,k)+'</button></div>'+HS.map(function(x,j){var i=at(k,x);
       return'<button type="button" role="cell" class="suipq'+(i>=0?' on':'')+'" data-ipa="'+H(k+'|'+j)+'" aria-label="'+H(pe.n+' '+hShort(x.a)+(i>=0?' on IPOS, tap to take off':' off IPOS, tap to put on'))+'"></button>'}).join('')+'</div>'});
-  h+='<div class="suipr suipft" role="row"><span role="rowheader">On IPOS</span>'+HS.map(function(x){var n=0;x.ix.forEach(function(i){n+=su.pos[i].people.filter(function(e){return!e.bz}).length});var need=0;x.ix.forEach(function(i){if(isReq(su.pos[i]))need++});
+  h+='<div class="suipr suipft" role="row"><span role="rowheader">On IPOS</span>'+HS.map(function(x){var n=0;x.ix.forEach(function(i){n+=ipCntAt(su,i,x)});var need=0;x.ix.forEach(function(i){if(isReq(su.pos[i]))need++});
     return'<span role="cell" class="suipt'+(n>=need?' ok':' lo')+'" title="'+n+' of '+need+' needed">'+n+'</span>'}).join('')+'</div></div>'+
     '<button type="button" class="suaddp" data-ipaadd>+ Add someone</button></div>';
   return h}
 /* put k on IPOS for hour j (first open spot), or take them off */
-function ipAllTap(su,k,j){var HS=ipAllHours(su),x=HS[j];if(!x)return;var nm=nameOf(su,k);
-  for(var a=0;a<x.ix.length;a++){var p=su.pos[x.ix[a]];if(p.people.some(function(e){return e.k===k&&!e.bz})){p.people=p.people.filter(function(e){return e.k!==k||e.bz});chg();render();toast(nm.split(' ')[0]+' is off '+x.name+'.');return}}
-  var open=x.ix.filter(function(i){return!su.pos[i].people.some(function(e){return!e.bz})})[0];if(open==null){toast(x.name+' is full. Add a spot with + on '+x.name+' first.');return}
+function ipAllTap(su,k,j){var HS=ipAllHours(su),x=HS[j];if(!x)return;var nm=nameOf(su,k),hl=hShort(x.a);
+  var on=x.ix.filter(function(i){return ipOnAt(su,i,k,x)});
+  if(on.length){gridCut(su,k,x.a,x.b,on);chg();render();toast(nm.split(' ')[0]+' is off '+x.name+' at '+hl+'.');return}
+  var open=x.ix.filter(function(i){return ipCntAt(su,i,x)===0})[0];if(open==null){toast(x.name+' is full at '+hl+'. Add a spot with + on '+x.name+' first.');return}
   /* if they are on another position that hour, take them off it for this hour */
   var moved=[];su.pos.forEach(function(p,i){if(x.ix.indexOf(i)>=0)return;if(!p.people.some(function(e){var w=e.k===k&&!e.bz?spanOf(su,p,e):null;return w&&w[0]<x.b&&w[1]>x.a}))return;if(gridCut(su,k,x.a,x.b,[i]))moved.push(p.name)});
-  su.pos[open].people.push({k:k,n:nm,from:'',to:''});chg();render();toast(nm.split(' ')[0]+' is on '+x.name+(moved.length?' (off '+moved.join(', ')+' for that hour)':'')+'.')}
-
+  var P=su.pos[open],whole=x.a<=x.ga&&x.b>=x.gb;
+  /* join with the same person's next or last hour on this spot */
+  var adj=P.people.filter(function(e){if(e.k!==k||e.bz)return false;var w=spanOf(su,P,e);return w&&(w[1]===x.a||w[0]===x.b)})[0];
+  if(adj){var w=spanOf(su,P,adj),na=Math.min(w[0],x.a),nb=Math.max(w[1],x.b);if(na<=x.ga&&nb>=x.gb){adj.from='';adj.to=''}else{adj.from=m2t(na);adj.to=m2t(nb)}}
+  else P.people.push({k:k,n:nm,from:whole?'':m2t(x.a),to:whole?'':m2t(x.b)});
+  chg();render();toast(nm.split(' ')[0]+' is on '+x.name+' at '+hl+(moved.length?' (off '+moved.join(', ')+' for that hour)':'')+'.')}
 /* tap a blue hour in a position's grid: take the person off that hour only (Levi, Dec 30 2026). Their free time shows under People and + on a position. */
 function gridCut(su,k,h0,h1,idxs){var n=0,nm='';idxs.forEach(function(i){var p=su.pos[i];if(!p)return;var out=[];p.people.forEach(function(e){if(e.k!==k||e.bz){out.push(e);return}var w=spanOf(su,p,e);
     if(!w||w[1]<=h0||w[0]>=h1){out.push(e);return}nm=e.n;n++;[[w[0],Math.min(w[1],h0)],[Math.max(w[0],h1),w[1]]].forEach(function(r){if(r[1]-r[0]<15)return;var c=JSON.parse(JSON.stringify(e));c.from=m2t(r[0]);c.to=m2t(r[1]);delete c.only;out.push(c)})});p.people=out});
