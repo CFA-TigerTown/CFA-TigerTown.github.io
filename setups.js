@@ -1272,7 +1272,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(pmFOH&&isMobileDr(p.name))return;/* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
-    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;return reqAtH(p,h)?1:2};
+    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;if(/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h))return fcPeak(h)?2:4;/* 2nd runner only matters when 3+ registers are open: 11a-1p, 5p-7p (Levi, Dec 30 2026) */return reqAtH(p,h)?1:2};
     spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
