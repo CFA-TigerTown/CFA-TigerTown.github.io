@@ -209,7 +209,9 @@ function expoClose(su){if(!su||su.side!=='foh')return su;var a=t2m(su.from),b=t2
     p.people.forEach(function(e){var et=t2m(e.to);if(e.to&&et!=null&&(et>CLOSE_M||et<a))e.to=m2t(CLOSE_M)});p.people=p.people.filter(function(e){var ef=t2m(e.from);return!(e.from&&ef!=null&&ef>=CLOSE_M)})});return su}
 function fcReq(su){if(!su||su.side!=='foh')return su;var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return su;if(s1<=s0)s1+=1440;var n=0;
   su.pos.forEach(function(p){if(p.name!==FC||p.opt)return;n++;delete p.reqAt;if(n===1){p.req=true;return}
-    if(n===2){var a=Math.max(s0,480),b=Math.min(s1,1200);if(b>a&&(a>s0||b<s1)){p.req=true;p.reqAt=m2t(a)+'-'+m2t(b)}else p.req=b>a;return}p.req=false});return su}
+    if(n===2){var a=Math.max(s0,480),b=Math.min(s1,1200);if(b>a&&(a>s0||b<s1)){p.req=true;p.reqAt=m2t(a)+'-'+m2t(b)}else p.req=b>a;return}
+    /* spot 3 required 12p-1p and 5p-7p (Levi, Dec 30 2026) */
+    if(n===3){var w=[[720,780],[1020,1140]].map(function(x){return[Math.max(s0,x[0]),Math.min(s1,x[1])]}).filter(function(x){return x[1]>x[0]});if(w.length){p.req=true;p.reqAt=w.map(function(x){return m2t(x[0])+'-'+m2t(x[1])}).join(',')}else p.req=false;return}p.req=false});return su}
 
 function fromTpl(tp,date,from,to){return expoClose(fcReq({id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.filter(function(x){var a=t2m(x.from);return!(tp.side==='foh'&&isIpos(x.name)&&a!=null&&a>=CLOSE_M&&a<CLOSE_M+120)}).map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:tp.side==='foh'&&/^expo$/i.test(x.name)&&!x.opt?true:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}))}
 /* ---- areas: positions grouped into swipe columns (Outside, Drive Thru, Front Counter...). Columns are editable and saved for the store. ---- */
@@ -1260,7 +1262,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   var prevH={};
   /* Front counter spots 3 and 4: only 11a-1p and 5p-7p, and after FC runners and FC Stuffer (Levi, Dec 30 2026) */
   var fcIdx={};su.pos.forEach(function(p,i){if(/^\s*front\s*counter\s*$/i.test(p.name)){var n=Object.keys(fcIdx).length;fcIdx[i]=n}});
-  var fcExtra=function(p,i){return i in fcIdx&&fcIdx[i]>=2&&!isReq(p)};
+  var fcExtra=function(p,i,h){return i in fcIdx&&fcIdx[i]>=2&&!(h?reqAtH(p,h):isReq(p))};
   var fcPeak=function(h){var m=h[0]%1440;return(m>=660&&m<780)||(m>=1020&&m<1140)};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
@@ -1269,7 +1271,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;/* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
-    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i))return fcPeak(h)?3:4;return reqAtH(p,h)?1:2};
+    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;return reqAtH(p,h)?1:2};
     spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
