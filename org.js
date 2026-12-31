@@ -25,7 +25,7 @@ var CSS='#v_org .ogbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;j
  '#v_org .ogwho{display:block;font-size:11.5px;color:#7a5a00;margin-top:2px}'+
  '#v_org .oggone{opacity:.5}#v_org .oggone b{text-decoration:line-through}'+
  '#v_org .ogrem{background:#fdecee;border:1.5px dashed #c62828}#v_org .ogrem .ogtag{background:#f8c7cc;color:#7f1019}'+
- '#v_org .ogacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#v_org .ogacts button{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:13px;font-weight:800;cursor:pointer}#v_org .ogacts .ogok{background:#1a7f3c;border-color:#1a7f3c;color:#fff}'+
+ '#v_org .ogacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#v_org .ogacts button{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:13px;font-weight:800;cursor:pointer}#v_org .ogacts .ogok{background:#1a7f3c;border-color:#1a7f3c;color:#fff}#v_org .ogvote button[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--card)}'+
  '#v_org .oglegend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}#v_org .oglegend span{display:inline-flex;align-items:center;gap:6px}#v_org .oglegend i{display:inline-block;width:18px;height:14px;border-radius:5px}'+
  '#v_org .ogadd{width:100%;min-height:40px;border:1.5px dashed var(--line);border-radius:12px;background:none;font:inherit;font-weight:800;color:var(--muted);cursor:pointer;margin-top:4px}'+
  '#v_org .ogerr{color:var(--bad);font-weight:700}#v_org .ogempty{font-size:13px;color:var(--muted);margin:2px 0 6px}'+
@@ -45,6 +45,12 @@ function findP(T,id){var r=null;T.forEach(function(t){t.people.forEach(function(
 function call(op,extra){var b={op:op};Object.keys(extra||{}).forEach(function(k){b[k]=extra[k]});return api('POST',{tp:b}).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'Something went wrong.');return r})}
 function load(){O.busy=true;O.err='';render();return call('orgget').then(function(r){O.tiers=r.tiers||[];O.at=r.at||0;O.by=r.by||'';O.props=r.props||[];O.staff=r.staff||[];O.busy=false;render()},function(e){O.busy=false;O.err=e.message;render()})}
 
+/* agree / disagree. Everyone who can see the prospective chart votes, except on their own suggestion. */
+function votes(q){var v=q.votes||{},me=L.me&&L.me.name,yes=[],no=[];Object.keys(v).forEach(function(n){(v[n]==='yes'?yes:no).push(n)});
+  var b=function(k,label,list){return q.by===me?'<span class="ogtag">'+label+' '+list.length+'</span>':'<button data-vote="'+H(q.id)+'" data-val="'+k+'" aria-pressed="'+(v[me]===k)+'">'+label+' '+list.length+'</button>'};
+  return'<span class="ogacts ogvote">'+b('yes','👍 Agree',yes)+b('no','👎 Disagree',no)+'</span>'+
+    (yes.length?'<span class="ogwho">Agree: '+H(yes.join(', '))+'</span>':'')+(no.length?'<span class="ogwho">Disagree: '+H(no.join(', '))+'</span>':'')}
+
 /* one person card. mode: 'cur' | 'prop' | 'gone' | 'rem' | 'edit' */
 function card(p,mode,x){x=x||{};var cls='ogp'+(mode==='prop'?' ogprop':mode==='gone'?' oggone':mode==='rem'?' ogrem':'');
   var sub=H(p.r||'')+(p.r?' · ':'')+sideTxt(p.s);
@@ -52,7 +58,7 @@ function card(p,mode,x){x=x||{};var cls='ogp'+(mode==='prop'?' ogprop':mode==='g
   if(mode==='prop'||mode==='rem'){var q=x.q;extra='<span class="ogtag">'+(q.k==='add'?'Proposed new':q.k==='remove'?'Proposed removal':q.k==='edit'?'Proposed change':'Proposed move')+'</span>'+
     (q.k==='move'&&x.fromName?'<span class="ogtag">from '+H(x.fromName)+'</span>':'')+
     '<span class="ogwho">Suggested by '+H(q.by)+' · '+H(when(q.at))+'</span>'+(q.note?'<span class="ogwho">“'+H(q.note)+'”</span>':'')+
-    '<span class="ogacts">'+(canEdit()?'<button class="ogok" data-apply="'+H(q.id)+'">Apply to chart</button>':'')+((canPro()&&(canEdit()||q.by===(L.me&&L.me.name)))?'<button data-qe="'+H(q.id)+'">Edit</button>':'')+((canEdit()||q.by===(L.me&&L.me.name))?'<button data-drop="'+H(q.id)+'">'+(q.by===(L.me&&L.me.name)?'Take back':'Dismiss')+'</button>':'')+'</span>'}
+    votes(q)+'<span class="ogacts">'+(canEdit()?'<button class="ogok" data-apply="'+H(q.id)+'">Apply to chart</button>':'')+((canPro()&&(canEdit()||q.by===(L.me&&L.me.name)))?'<button data-qe="'+H(q.id)+'">Edit</button>':'')+((canEdit()||q.by===(L.me&&L.me.name))?'<button data-drop="'+H(q.id)+'">'+(q.by===(L.me&&L.me.name)?'Take back':'Dismiss')+'</button>':'')+'</span>'}
   if(mode==='gone')extra='<span class="ogtag">moving to '+H(x.toName)+'</span>';
   var btn=mode==='edit'?'<button class="ogbt" data-pe="'+H(p.id)+'" aria-label="Edit '+H(p.n)+'">✎</button>':'';
   return'<div class="'+cls+'">'+av(p.n)+'<span class="ogtx"><b>'+H(p.n)+'</b><small>'+sub+'</small>'+extra+'</span>'+btn+'</div>'}
@@ -119,7 +125,7 @@ function peopleDl(){var seen={},o=[];(O.tiers||[]).forEach(function(t){t.people.
 /* directors and up: suggest a change */
 function suggestSheet(old){old=old&&old.id?old:null;var T=O.tiers,all=[],onc={};T.forEach(function(t){t.people.forEach(function(p){all.push({p:p,t:t});onc[String(p.n).toLowerCase()]=1})});
   var offc=(O.staff||[]).filter(function(n){return!onc[String(n).toLowerCase()]}).sort();
-  sheet('<div class="sushh"><h3>'+(old?'Edit suggestion':'Suggest a change')+'</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div><p class="small">Directors and up see '+(old?'the edited':'your')+' suggestion with your name and the time. The Admin or Operator can apply it.</p>'+
+  sheet('<div class="sushh"><h3>'+(old?'Edit suggestion':'Suggest a change')+'</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div><p class="small">Directors and up see '+(old?'the edited':'your')+' suggestion with your name and the time. The Admin or Operator can apply it.'+(old&&Object.keys(old.votes||{}).length?' Saving starts the agree and disagree votes over.':'')+'</p>'+
     '<label>What kind<select id="og_k"><option value="move">Promote or move someone</option><option value="edit">Change someone’s role or shift</option><option value="add">Add someone new to the chart</option><option value="remove">Take someone off the chart</option></select></label>'+
     '<label id="og_pl">Person<select id="og_p"><option value="">Pick a person</option>'+'<optgroup label="On the chart">'+all.map(function(x){return'<option value="'+H(x.p.id)+'">'+H(x.p.n)+' · '+H(x.t.name)+'</option>'}).join('')+'</optgroup>'+(offc.length?'<optgroup label="Not on the chart yet">'+offc.map(function(n){return'<option value="new:'+H(n)+'">'+H(n)+'</option>'}).join('')+'</optgroup>':'')+'</select></label>'+
     '<label id="og_nl" hidden>Or type a name not on the list<input id="og_nn" list="og_dl2" autocomplete="off"></label><datalist id="og_dl2">'+peopleDl()+'</datalist>'+
@@ -150,6 +156,7 @@ function wire(box){var q=function(s){return box.querySelectorAll(s)},on=function
   on('og_re',function(){load()});
   on('og_edit',function(){O.edit=JSON.parse(JSON.stringify(O.tiers));render()});
   on('og_sug',function(){suggestSheet()});
+  q('[data-vote]').forEach(function(b){b.onclick=function(){var v=b.getAttribute('aria-pressed')==='true'?'':b.dataset.val;b.disabled=true;call('orgvote',{id:b.dataset.vote,v:v}).then(function(r){O.props=r.props||[];render()},function(e){b.disabled=false;toast(e.message)})}});
   q('[data-qe]').forEach(function(b){b.onclick=function(){var o=O.props.filter(function(p){return p.id===b.dataset.qe})[0];if(o)suggestSheet(o)}});
   on('og_cancel',function(){if(!confirm('Leave without saving your changes?'))return;O.edit=null;render()});
   on('og_save',function(){var b=this;b.disabled=true;b.textContent='Saving…';call('orgsave',{tiers:O.edit,base:O.at}).then(function(r){O.tiers=r.tiers;O.at=r.at;O.by=r.by;O.props=r.props||O.props;O.edit=null;render();toast('Chart saved. Everyone sees it now.')},function(e){b.disabled=false;b.textContent='Save chart';O.err=e.message;render()})});
