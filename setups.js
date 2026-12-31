@@ -900,10 +900,10 @@ window.suShow=function(){var box=$('v_su');if(window.LV&&LV()===1&&!KSD())return
   if(!S.date)S.date=today();
   if(S.pend){if(window.LV&&LV()<3){S.pend=null;S.err='Only the admin and directors can sync the schedule.';}else return doSync()}
   render();if(!S.db||Date.now()-S.at>30000)load(!!S.db)};
-window.suBack=function(){if(S.sheet){S.sheet=null;S.arm='';render();return true}if(S.view==='list')return false;
+window.suBack=function(){if(S.view==='auto'&&S.am&&S.am.busy){toast('Still making setups. One moment.');return true}if(S.sheet){S.sheet=null;S.arm='';render();return true}if(S.view==='list')return false;
   if(S.view==='edit'&&S.mode==='edit'&&S.cur&&S.cur.id){if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to drop your changes.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}S.arm='';dropDraft(S.cur);S.dirty=false;S.sel=null;openSu(S.cur.id);return true}if(S.dirty&&S.arm!=='leave'){S.arm='leave';toast('Not saved. Tap again to leave without saving.');setTimeout(function(){if(S.arm==='leave')S.arm=''},4000);return true}if(S.dirty)dropDraft(S.cur);S.view='list';S.cur=null;S.sel=null;S.dirty=false;S.arm='';render();return true};
 
-function render(){var box=$('v_su');if(!box||box.hidden||!L.mpw)return;if(S.view==='new')return renderNew(box);if(S.view==='rules')return renderRules(box);if(S.view==='sheet'&&S.cur)return renderSheet(box);if(S.view==='edit'&&S.cur)return renderEdit(box);renderList(box)}
+function render(){var box=$('v_su');if(!box||box.hidden||!L.mpw)return;if(S.view==='new')return renderNew(box);if(S.view==='auto')return renderAuto(box);if(S.view==='rules')return renderRules(box);if(S.view==='sheet'&&S.cur)return renderSheet(box);if(S.view==='edit'&&S.cur)return renderEdit(box);renderList(box)}
 
 /* ---- list ---- */
 function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0">Setups</h2></div>';
@@ -913,7 +913,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   if(!db)h+='<p class="small">'+(S.busy?'Loading…':'')+'</p>';
   else{var sh=shifts(S.date),f=sh.filter(function(x){return x.sd==='foh'}).length,b=sh.length-f;
     
-    h+='<div class="actions" style="margin-top:10px"><button class="primary" id="su_new">+ New setup</button>'+(LV2()?'<button id="su_needs">'+IC('grad')+' Training needs</button>':'')+'<button id="su_guide">'+IC('book')+' Guide</button></div>';}
+    h+='<div class="actions" style="margin-top:10px"><button class="primary" id="su_new">+ New setup</button>'+(KSD()?'':'<button id="su_auto">'+IC('shuffle')+' Auto-make setups</button>')+(LV2()?'<button id="su_needs">'+IC('grad')+' Training needs</button>':'')+'<button id="su_guide">'+IC('book')+' Guide</button></div>';}
   h+='</div>';
   var DR=myDrafts();if(DR.length)h+='<div class="card sudrafts"><h3>'+IC('alert')+' Not saved yet</h3><p class="small" style="margin:0 0 8px">Your work is kept on this device. Continue where you left off.</p><div class="trlist">'+DR.map(function(x){var su=x.su;return'<div class="surow"><button class="trrow" data-dres="'+H(su._dk||su.id)+'"><span class="trav">'+(su.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(su.from,su.to)||'New setup')+(su.part?' · '+H(su.part):'')+'</b><span>'+H(dlabel(su.date))+' · edited '+agoTxt(x.at)+'</span></span><span class="lnst">Continue ›</span></button><div class="suacts"><button data-ddel="'+H(su._dk||su.id)+'" class="'+(S.arm==='dd'+(su._dk||su.id)?'danger':'')+'">'+(S.arm==='dd'+(su._dk||su.id)?'Tap to discard':'Discard')+'</button></div></div>'}).join('')+'</div></div>';
   if(db){var list=(db.setups||[]).filter(function(x){return x.date===S.date&&(!KSD()||x.side===KSD())}).sort(function(a,b){return (a.side+a.from).localeCompare(b.side+b.from)});
@@ -936,6 +936,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   on('su_prev',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);S.date=ymd(d);S.msg='';render()});
   on('su_next',function(){var a=S.date.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]+1);S.date=ymd(d);S.msg='';render()});
   on('su_new',function(){S.view='new';S.msg='';render()});
+  on('su_auto',function(){S.am={a:S.date,b:S.date,side:'foh',frames:[{f:'05:00',t:'10:00',tp:''},{f:'10:00',t:'14:00',tp:''}],res:null};S.view='auto';S.msg='';render();window.scrollTo(0,0)});
   on('su_needs',function(){if(window.trOpen)trOpen('needs')});on('su_guide',openGuide);
   box.querySelectorAll('[data-dres]').forEach(function(b){b.onclick=function(){var x=drafts()[b.dataset.dres];if(x)resumeDraft(x)}});
   box.querySelectorAll('[data-ddel]').forEach(function(b){b.onclick=function(){var k=b.dataset.ddel;if(S.arm!=='dd'+k){S.arm='dd'+k;render();setTimeout(function(){if(S.arm==='dd'+k){S.arm='';render()}},4000);return}S.arm='';var d=drafts();delete d[k];try{localStorage.setItem(DK,JSON.stringify(d))}catch(e){}toast('Discarded.');render()}});
@@ -965,6 +966,63 @@ function pickDate(d){var t=today();return d.days&&d.days[t]!==undefined?t:d.week
 function doSync(){var d=S.pend,box=$('v_su');if(!d)return render();box.innerHTML='<div class="card"><h3>Syncing schedule…</h3><p class="small">'+d.n+' shifts from HotSchedules, week of '+H(dlabel(d.week))+'.</p></div>';
   var days={};Object.keys(d.days||{}).forEach(function(k){if(/^\d{4}-\d\d-\d\d$/.test(k)&&Array.isArray(d.days[k]))days[k]=d.days[k]});
   S.pend=null;call({op:'sched',days:days}).then(function(r){S.msg='Synced '+r.shifts+' shifts on '+r.days+' days, starting '+dlabel(d.week)+'.';S.view='list';render()},function(e){S.err='Sync failed: '+e.message;S.view='list';render()})}
+
+/* ---- Auto-make setups (Dec 31 2026): pick the days and time frames; each one is built, auto-filled from the schedule and saved as a draft.
+   A setup that already exists for that day, side and time is left alone. ---- */
+var AM_DAYS=14,AM_FRAMES=6;
+function amDays(a,b){var o=[];if(!/^\d{4}-\d\d-\d\d$/.test(a)||!/^\d{4}-\d\d-\d\d$/.test(b))return o;var p=a.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);while(ymd(d)<=b&&o.length<=AM_DAYS){o.push(ymd(d));d.setDate(d.getDate()+1)}return o}
+function amBuild(date,side,fr){var part=side==='boh'?(t2m(fr.f)<630?'Breakfast':'After 10:30'):'';
+  var tp=fr.tp?tpls(side).filter(function(t){return t.id===fr.tp})[0]:null;if(!tp&&side==='boh')part=part||'Breakfast';
+  var su=tp?fromTpl(tp,date,fr.f,fr.t):blank(date,side,part,fr.f,fr.t);if(side==='boh'&&!su.part)su.part=part;
+  diningSlot(su);
+  /* Auto-fill talks to the screen as it goes; keep it quiet while making many */
+  var say=window.toast,dirty=S.dirty;window.toast=function(){};try{autoFill(su)}finally{window.toast=say;S.dirty=dirty}
+  return su}
+function amRun(){var am=S.am,days=amDays(am.a,am.b),side=am.side,jobs=[],res={made:[],had:[],nosched:[],failed:''};
+  var frames=am.frames.slice().sort(function(x,y){return t2m(x.f)-t2m(y.f)});
+  days.forEach(function(d){if(!shifts(d).some(function(x){return x.sd===side})){res.nosched.push(d);return}
+    frames.forEach(function(fr){jobs.push({d:d,fr:fr})})});
+  am.busy=true;am.res=null;am.total=jobs.length;am.done=0;render();
+  var finish=function(){am.busy=false;am.res=res;render();window.scrollTo(0,0)};
+  var next=function(i){if(i>=jobs.length)return finish();var j=jobs[i],label=dlabel(j.d)+' · '+rng(j.fr.f,j.fr.t);am.done=i;render();
+    if((S.db.setups||[]).some(function(x){return x.date===j.d&&x.side===side&&x.from===j.fr.f&&x.to===j.fr.t})){res.had.push(label);return next(i+1)}
+    var q;try{var su=amBuild(j.d,side,j.fr);q=JSON.parse(JSON.stringify(su));q.gv=1;delete q.pub}catch(e){res.failed=label+': '+e.message;return finish()}
+    call({op:'setup',setup:q}).then(function(r){var n=0,open=0;q.pos.forEach(function(p){n+=p.people.length;if(!p.people.length&&!isOpt(p))open++});res.made.push({id:r.id,label:label,n:n,open:open,pub:!!r.pub});next(i+1)},function(e){res.failed=label+': '+e.message;finish()})};
+  next(0)}
+function renderAuto(box){var am=S.am;if(!am){S.view='list';return renderList(box)}
+  var h='<div class="trsecthead"><h2 style="margin:4px">Auto-make setups</h2>'+(am.busy?'':'<button class="back" id="am_cancel">'+(am.res?'Done':'Cancel')+'</button>')+'</div>';
+  if(am.busy){box.innerHTML=h+'<div class="card"><p role="status">Making setup '+Math.min(am.done+1,am.total)+' of '+am.total+'… Keep this screen open.</p></div>';return}
+  if(am.res){var R=am.res;h+='<div class="card"><h3>'+R.made.length+' setup'+(R.made.length===1?'':'s')+' made</h3>'+
+      (R.made.length?'<p class="small">Saved as drafts, so the team can’t see them yet. Open each one, check it, add the goals and breaks, then publish.</p><div class="trlist">'+R.made.map(function(m){return'<div class="surow"><button class="trrow" data-amopen="'+H(m.id)+'"><span class="trmain"><b>'+H(m.label)+'</b><span>'+m.n+' placed · '+m.open+' open'+(m.pub?' · published':'')+'</span></span></button></div>'}).join('')+'</div>':'')+
+      (R.had.length?'<p class="small"><b>Already there, left alone:</b> '+R.had.map(H).join('; ')+'</p>':'')+
+      (R.nosched.length?'<p class="small"><b>No schedule synced, skipped:</b> '+R.nosched.map(function(d){return H(dlabel(d))}).join('; ')+'</p>':'')+
+      (R.failed?'<p class="small" style="color:var(--bad)"><b>Stopped at '+H(R.failed)+'</b></p>':'')+'</div>';
+    box.innerHTML=h;$('am_cancel').onclick=function(){S.date=am.a;S.view='list';S.am=null;render()};
+    box.querySelectorAll('[data-amopen]').forEach(function(b){b.onclick=function(){S.sheet=null;openSu(b.dataset.amopen);window.scrollTo(0,0)}});return}
+  var L2=tpls(am.side);
+  h+='<div class="card"><div class="row"><label>First day<input type="date" id="am_a" value="'+H(am.a)+'"></label><label>Last day<input type="date" id="am_b" value="'+H(am.b)+'"></label></div>'+
+    '<div class="sumode" role="group" aria-label="Side"><button data-amside="foh" class="'+(am.side==='foh'?'on':'')+'">Front of house</button><button data-amside="boh" class="'+(am.side==='boh'?'on':'')+'">Back of house</button></div>'+
+    '<p style="margin:12px 0 4px"><b>Time frames for each day</b></p>'+am.frames.map(function(fr,i){return'<div class="row" style="align-items:flex-end;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)"><label>From'+tsel('data-amf="'+i+'"',fr.f,'Pick')+'</label><label>To'+tsel('data-amt="'+i+'"',fr.t,'Pick')+'</label>'+
+      '<label class="wide">Template<select data-amtp="'+i+'"><option value="">Standard</option>'+L2.map(function(t){return'<option value="'+H(t.id)+'"'+(t.id===fr.tp?' selected':'')+'>'+H(t.name)+'</option>'}).join('')+'</select></label>'+
+      (am.frames.length>1?'<button data-amdel="'+i+'" aria-label="Remove this time frame">✕</button>':'')+'</div>'}).join('')+
+    (am.frames.length<AM_FRAMES?'<button id="am_add">+ Add a time frame</button>':'')+
+    '<p class="small" id="am_err" style="color:var(--bad)"></p><div class="actions"><button class="primary" id="am_go">Make the setups</button></div></div>';
+  box.innerHTML=h;
+  var q=function(s,f){box.querySelectorAll(s).forEach(f)};
+  $('am_cancel').onclick=function(){S.view='list';S.am=null;render()};
+  $('am_a').onchange=function(){am.a=this.value;if(am.b<am.a){am.b=am.a;$('am_b').value=am.b}};$('am_b').onchange=function(){am.b=this.value};
+  q('[data-amside]',function(b){b.onclick=function(){am.side=b.dataset.amside;am.frames.forEach(function(f){f.tp=''});render()}});
+  q('[data-amf]',function(e){e.onchange=function(){am.frames[+e.dataset.amf].f=e.value}});
+  q('[data-amt]',function(e){e.onchange=function(){am.frames[+e.dataset.amt].t=e.value}});
+  q('[data-amtp]',function(e){e.onchange=function(){var fr=am.frames[+e.dataset.amtp];fr.tp=e.value;var t=L2.filter(function(x){return x.id===e.value})[0];if(t&&t.from&&t.to&&!(fr.f&&fr.t)){fr.f=t.from;fr.t=t.to;render()}}});
+  q('[data-amdel]',function(b){b.onclick=function(){am.frames.splice(+b.dataset.amdel,1);render()}});
+  var add=$('am_add');if(add)add.onclick=function(){var last=am.frames[am.frames.length-1];am.frames.push({f:last?last.t:'',t:'',tp:''});render()};
+  $('am_go').onclick=function(){var err=function(t){$('am_err').textContent=t};
+    var n=amDays(am.a,am.b).length;if(!n){err('Pick the first day and the last day.');return}if(n>AM_DAYS){err('Pick '+AM_DAYS+' days or fewer at a time.');return}
+    if(am.frames.some(function(f){return!f.f||!f.t||f.f===f.t})){err('Every time frame needs a From and a To that are different.');return}
+    if(am.frames.some(function(f,i){return am.frames.some(function(g,j){return j<i&&g.f===f.f&&g.t===f.t})})){err('Two time frames are the same.');return}
+    if(!S.db){err('Still loading. Try again in a moment.');return}
+    amRun()}}
 
 /* ---- new setup form ---- */
 function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">New setup</h2><button class="back" id="su_cancel">Cancel</button></div><div class="card">'+
