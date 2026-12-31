@@ -52,7 +52,7 @@ function card(p,mode,x){x=x||{};var cls='ogp'+(mode==='prop'?' ogprop':mode==='g
   if(mode==='prop'||mode==='rem'){var q=x.q;extra='<span class="ogtag">'+(q.k==='add'?'Proposed new':q.k==='remove'?'Proposed removal':q.k==='edit'?'Proposed change':'Proposed move')+'</span>'+
     (q.k==='move'&&x.fromName?'<span class="ogtag">from '+H(x.fromName)+'</span>':'')+
     '<span class="ogwho">Suggested by '+H(q.by)+' · '+H(when(q.at))+'</span>'+(q.note?'<span class="ogwho">“'+H(q.note)+'”</span>':'')+
-    '<span class="ogacts">'+(canEdit()?'<button class="ogok" data-apply="'+H(q.id)+'">Apply to chart</button>':'')+((canEdit()||q.by===(L.me&&L.me.name))?'<button data-drop="'+H(q.id)+'">'+(q.by===(L.me&&L.me.name)?'Take back':'Dismiss')+'</button>':'')+'</span>'}
+    '<span class="ogacts">'+(canEdit()?'<button class="ogok" data-apply="'+H(q.id)+'">Apply to chart</button>':'')+((canPro()&&(canEdit()||q.by===(L.me&&L.me.name)))?'<button data-qe="'+H(q.id)+'">Edit</button>':'')+((canEdit()||q.by===(L.me&&L.me.name))?'<button data-drop="'+H(q.id)+'">'+(q.by===(L.me&&L.me.name)?'Take back':'Dismiss')+'</button>':'')+'</span>'}
   if(mode==='gone')extra='<span class="ogtag">moving to '+H(x.toName)+'</span>';
   var btn=mode==='edit'?'<button class="ogbt" data-pe="'+H(p.id)+'" aria-label="Edit '+H(p.n)+'">✎</button>':'';
   return'<div class="'+cls+'">'+av(p.n)+'<span class="ogtx"><b>'+H(p.n)+'</b><small>'+sub+'</small>'+extra+'</span>'+btn+'</div>'}
@@ -117,27 +117,40 @@ function peopleDl(){var seen={},o=[];(O.tiers||[]).forEach(function(t){t.people.
   try{var P=(window.suDbg&&suDbg().S.db&&suDbg().S.db.people)||[];P.forEach(function(p){if(p.status!=='inactive'&&!seen[p.name]){seen[p.name]=1;o.push(p.name)}})}catch(e){}
   return o.sort().map(function(n){return'<option value="'+H(n)+'">'}).join('')}
 /* directors and up: suggest a change */
-function suggestSheet(){var T=O.tiers,all=[],onc={};T.forEach(function(t){t.people.forEach(function(p){all.push({p:p,t:t});onc[String(p.n).toLowerCase()]=1})});
+function suggestSheet(old){old=old&&old.id?old:null;var T=O.tiers,all=[],onc={};T.forEach(function(t){t.people.forEach(function(p){all.push({p:p,t:t});onc[String(p.n).toLowerCase()]=1})});
   var offc=(O.staff||[]).filter(function(n){return!onc[String(n).toLowerCase()]}).sort();
-  sheet('<div class="sushh"><h3>Suggest a change</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div><p class="small">Directors and up see your suggestion with your name and the time. The Admin or Operator can apply it.</p>'+
+  sheet('<div class="sushh"><h3>'+(old?'Edit suggestion':'Suggest a change')+'</h3><button class="sumini shx" data-x aria-label="Close">✕</button></div><p class="small">Directors and up see '+(old?'the edited':'your')+' suggestion with your name and the time. The Admin or Operator can apply it.</p>'+
     '<label>What kind<select id="og_k"><option value="move">Promote or move someone</option><option value="edit">Change someone’s role or shift</option><option value="add">Add someone new to the chart</option><option value="remove">Take someone off the chart</option></select></label>'+
     '<label id="og_pl">Person<select id="og_p"><option value="">Pick a person</option>'+'<optgroup label="On the chart">'+all.map(function(x){return'<option value="'+H(x.p.id)+'">'+H(x.p.n)+' · '+H(x.t.name)+'</option>'}).join('')+'</optgroup>'+(offc.length?'<optgroup label="Not on the chart yet">'+offc.map(function(n){return'<option value="new:'+H(n)+'">'+H(n)+'</option>'}).join('')+'</optgroup>':'')+'</select></label>'+
     '<label id="og_nl" hidden>Or type a name not on the list<input id="og_nn" list="og_dl2" autocomplete="off"></label><datalist id="og_dl2">'+peopleDl()+'</datalist>'+
     '<label id="og_tl">Move to<select id="og_t">'+tierOpts(T,'',true)+'</select></label><label id="og_rl">Role<input id="og_r" placeholder="For example PM · FOH"></label><label id="og_sl">Shift<select id="og_s">'+sideOpts('day')+'</select></label>'+
-    '<label>Why (optional)<textarea id="og_note" rows="2" maxlength="300"></textarea></label><p class="ogerr" id="og_er"></p><div class="actions" style="margin-top:12px"><button class="primary" id="og_ok">Suggest</button></div>',function(d,close){
+    '<label>Why (optional)<textarea id="og_note" rows="2" maxlength="300"></textarea></label><p class="ogerr" id="og_er"></p><div class="actions" style="margin-top:12px"><button class="primary" id="og_ok">'+(old?'Save changes':'Suggest')+'</button></div>',function(d,close){
     var g=function(id){return d.querySelector('#'+id)};
     var sync=function(){var k=g('og_k').value;g('og_pl').hidden=false;g('og_nl').hidden=k!=='add';g('og_tl').hidden=k==='remove'||k==='edit';g('og_rl').hidden=k==='remove';g('og_sl').hidden=k==='remove';
       var x=all.filter(function(y){return y.p.id===g('og_p').value})[0];if(x){if(!g('og_r').value)g('og_r').value=x.p.r||'';g('og_s').value=x.p.s||'day';if(k==='edit')g('og_t').value=x.t.id}};
-    g('og_k').onchange=sync;g('og_p').onchange=function(){g('og_r').value='';sync()};sync();
+    g('og_k').onchange=sync;g('og_p').onchange=function(){g('og_r').value='';sync()};
+    if(old){g('og_k').value=old.k;var has=function(v){return[].some.call(g('og_p').options,function(o){return o.value===v})};
+      g('og_p').value=old.pid&&has(old.pid)?old.pid:(old.k==='add'&&has('new:'+old.n)?'new:'+old.n:'')}
+    sync();
+    if(old){if(old.to&&tierById(T,old.to))g('og_t').value=old.to;g('og_r').value=old.r||'';if(old.s)g('og_s').value=old.s;g('og_note').value=old.note||'';if(old.k==='add'&&!g('og_p').value)g('og_nn').value=old.n}
     g('og_ok').onclick=function(){var k=g('og_k').value,pv=g('og_p').value,x=all.filter(function(y){return y.p.id===pv})[0];if(k==='add'&&!/^new:/.test(pv)&&x&&!g('og_nn').value.trim()){g('og_er').textContent=x.p.n+' is already on the chart. Pick “Promote or move”.';return}if(/^new:/.test(pv)){if(k!=='move'&&k!=='add'){g('og_er').textContent='That person is not on the chart yet. Pick “Promote or move” to add them.';return}k='add';g('og_nn').value=pv.slice(4)}
       if(k!=='add'&&!x){g('og_er').textContent='Pick a person.';return}var n=k==='add'?g('og_nn').value.trim():x.p.n;if(!n){g('og_er').textContent='Type a name.';return}
       var to=k==='edit'?x.t.id:g('og_t').value;if(k==='move'&&x&&to===x.t.id&&g('og_r').value.trim()===(x.p.r||'')&&g('og_s').value===x.p.s){g('og_er').textContent='Pick a different tier, role or shift.';return}
-      var b=this;b.disabled=true;call('orgprop',{prop:{k:k,pid:x?x.p.id:'',n:n,to:to,r:g('og_r').value.trim(),s:g('og_s').value,note:g('og_note').value.trim()}}).then(function(r){O.props=r.props||[];close();render();toast('Suggestion added.')},function(e){b.disabled=false;g('og_er').textContent=e.message})}})}
+      var note=g('og_note').value.trim();
+      /* someone else's suggestion: keep their name on it, since the server stamps whoever saves */
+      if(old&&old.by!==(L.me&&L.me.name)&&note.indexOf('First suggested by')<0){var tag='(First suggested by '+old.by+')';note=(note.slice(0,299-tag.length)+' '+tag).trim()}
+      var b=this;b.disabled=true;call('orgprop',{prop:{k:k,pid:x?x.p.id:'',n:n,to:to,r:g('og_r').value.trim(),s:g('og_s').value,note:note}}).then(function(r){var list=r.props||[];
+        var done=function(props){O.props=props;close();render();toast(old?'Suggestion updated.':'Suggestion added.')};
+        /* there is no edit on the server: the new one is saved first, then the old one is removed, so nothing is lost if this stops halfway */
+        var had={};O.props.forEach(function(q){had[q.id]=1});
+        if(!old||!list.some(function(q){return!had[q.id]})||!list.some(function(q){return q.id===old.id}))return done(list);
+        call('orgdrop',{id:old.id}).then(function(d2){done(d2.props||[])},function(){done(list);toast('Saved, but the old suggestion is still there. Take it back by hand.')})},function(e){b.disabled=false;g('og_er').textContent=e.message})}})}
 function wire(box){var q=function(s){return box.querySelectorAll(s)},on=function(id,f){var e=box.querySelector('#'+id);if(e)e.onclick=f};
   q('[data-v]').forEach(function(b){b.onclick=function(){O.view=b.dataset.v;render()}});
   on('og_re',function(){load()});
   on('og_edit',function(){O.edit=JSON.parse(JSON.stringify(O.tiers));render()});
-  on('og_sug',suggestSheet);
+  on('og_sug',function(){suggestSheet()});
+  q('[data-qe]').forEach(function(b){b.onclick=function(){var o=O.props.filter(function(p){return p.id===b.dataset.qe})[0];if(o)suggestSheet(o)}});
   on('og_cancel',function(){if(!confirm('Leave without saving your changes?'))return;O.edit=null;render()});
   on('og_save',function(){var b=this;b.disabled=true;b.textContent='Saving…';call('orgsave',{tiers:O.edit,base:O.at}).then(function(r){O.tiers=r.tiers;O.at=r.at;O.by=r.by;O.props=r.props||O.props;O.edit=null;render();toast('Chart saved. Everyone sees it now.')},function(e){b.disabled=false;b.textContent='Save chart';O.err=e.message;render()})});
   on('og_tadd',function(){var n=prompt('Name of the new tier');if(!n)return;O.edit.push({id:'t'+Date.now().toString(36),name:n.trim().slice(0,40),people:[]});render()});
