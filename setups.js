@@ -205,7 +205,7 @@ function saved(side){return((S.db&&S.db.sutpl)||[]).filter(function(t){return(!s
 /* Front counter (Levi, Dec 30 2026): 1 to 4 people. Required: 1 at all times, 2 from 8a to 8p. Spots 3 and 4 are extra. */
 /* Expo runs until close (10p): no one is planned, required or placed on Expo after that (Levi, Dec 30 2026) */
 function expoClose(su){if(!su||su.side!=='foh')return su;var a=t2m(su.from),b=t2m(su.to);if(a==null||b==null)return su;if(b<=a)b+=1440;if(!(a<CLOSE_M&&b>CLOSE_M))return su;
-  su.pos.forEach(function(p){if(!/^expo$/i.test(p.name)||p.opt)return;var t=t2m(p.to);if(p.to&&t!=null&&t<=CLOSE_M&&t>a)return;p.to=m2t(CLOSE_M);if(!p.from)p.from=su.from;
+  su.pos.forEach(function(p){if(!/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)||p.opt)return;var t=t2m(p.to);if(p.to&&t!=null&&t<=CLOSE_M&&t>a)return;p.to=m2t(CLOSE_M);if(!p.from)p.from=su.from;
     p.people.forEach(function(e){var et=t2m(e.to);if(e.to&&et!=null&&(et>CLOSE_M||et<a))e.to=m2t(CLOSE_M)});p.people=p.people.filter(function(e){var ef=t2m(e.from);return!(e.from&&ef!=null&&ef>=CLOSE_M)})});return su}
 function fcReq(su){if(!su||su.side!=='foh')return su;var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return su;if(s1<=s0)s1+=1440;var n=0;
   su.pos.forEach(function(p){if(p.name!==FC||p.opt)return;n++;delete p.reqAt;if(n===1){p.req=true;return}
@@ -213,7 +213,7 @@ function fcReq(su){if(!su||su.side!=='foh')return su;var s0=t2m(su.from),s1=t2m(
     /* spot 3 required 12p-1p and 5p-7p (Levi, Dec 30 2026) */
     if(n===3){var w=[[720,780],[1020,1140]].map(function(x){return[Math.max(s0,x[0]),Math.min(s1,x[1])]}).filter(function(x){return x[1]>x[0]});if(w.length){p.req=true;p.reqAt=w.map(function(x){return m2t(x[0])+'-'+m2t(x[1])}).join(',')}else p.req=false;return}p.req=false});return su}
 
-function fromTpl(tp,date,from,to){return expoClose(fcReq({id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.filter(function(x){var a=t2m(x.from);return!(tp.side==='foh'&&isIpos(x.name)&&a!=null&&a>=CLOSE_M&&a<CLOSE_M+120)}).map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:tp.side==='foh'&&/^expo$/i.test(x.name)&&!x.opt?true:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}))}
+function fromTpl(tp,date,from,to){return expoClose(fcReq({id:'',date:date,side:tp.side,part:tp.side==='boh'?(tp.part||''):'',from:from||tp.from,to:to||tp.to,pos:tp.pos.filter(function(x){var a=t2m(x.from);return!(tp.side==='foh'&&isIpos(x.name)&&a!=null&&a>=CLOSE_M&&a<CLOSE_M+120)}).map(function(x){return{id:uid(),name:x.name,from:x.from||'',to:x.to||'',req:tp.side==='foh'&&/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(x.name)&&!x.opt?true:x.req,opt:!!x.opt,people:[]}}),extra:[],add:[],notes:tp.notes||''}))}
 /* ---- areas: positions grouped into swipe columns (Outside, Drive Thru, Front Counter...). Columns are editable and saved for the store. ---- */
 var AREA_DEF={foh:['Outside','Drive Thru','Front Counter','Other'],boh:['Primary','Secondary','Breading','Prep/Utility','Other']};
 function areaCols(side){var a=S.db&&S.db.suareas&&S.db.suareas[side];return (a&&a.length)?a:AREA_DEF[side==='boh'?'boh':'foh'].map(function(n){return{n:n,p:[]}})}
@@ -1263,11 +1263,11 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
   /* after close (Levi, Dec 30 2026): positions that are not required need no one after 10p; the Front Counter section needs no one after 9p Mon–Thu and 10p Fri–Sat */
   var dow=new Date(su.date+'T12:00:00').getDay(),fcEnd=(dow===5||dow===6)?CLOSE_M:21*60,AC=areaCols(su.side);
   var isFCsec=function(p){if(/dining/i.test(p.name))return true;try{var a=areaOf(su.side,p.name,AC,su.part);return!!(AC[a]&&/front\s*counter/i.test(AC[a].n))}catch(e){return false}};
-  var lateOff=function(p,h){var m=h[0]%1440;if(m<300)m+=1440;if(isFCsec(p)&&m>=fcEnd)return true;if(m>=CLOSE_M&&!/^expo$/i.test(p.name)&&!reqAtH(p,h))return true;return false};
+  var lateOff=function(p,h){var m=h[0]%1440;if(m<300)m+=1440;if(isFCsec(p)&&m>=fcEnd)return true;if(m>=CLOSE_M&&!/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!reqAtH(p,h))return true;return false};
   /* longest time in a row (Levi, Dec 30 2026): Expo 4 hours; IPOS 2 hours; May–September from 11a to 7p, IPOS 1 hour */
   var mon=+String(su.date).slice(5,7),summer=mon>=5&&mon<=9,ipMax=2;
   var hot=function(j){if(!summer||!hrs[j])return false;var m=hrs[j][0]%1440;return m>=660&&m<1140};
-  var catOf=function(p){return/^expo$/i.test(p.name)?'expo':isIpos(p.name)?'ipos':''};
+  var catOf=function(p){return/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)?'expo':isIpos(p.name)?'ipos':''};
   /* no two leaders on Expo in the same hour (Levi, Dec 30 2026) */
   var LD={},isLd=function(k){if(!(k in LD))LD[k]=!!isLeader(su,k);return LD[k]};
   var ldClash=function(k,i,hi){if(!isLd(k))return false;return Object.keys(plan).some(function(sx){return +sx!==+i&&catOf(su.pos[sx])==='expo'&&plan[sx][hi]&&plan[sx][hi]!==k&&isLd(plan[sx][hi])})};
@@ -1289,7 +1289,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(pmFOH&&isMobileDr(p.name))return;/* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
-    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;if(/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h))return fcPeak(h)?2:4;/* 2nd runner only matters when 3+ registers are open: 11a-1p, 5p-7p (Levi, Dec 30 2026) */return reqAtH(p,h)?1:2};
+    var tier=function(i){var p=su.pos[i];if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;if(fcExtra(p,i,h))return fcPeak(h)?3:4;if(/^\s*(dt\s*)?matcher\s*$/i.test(p.name)||/^\s*drinks?\s*support\s*$/i.test(p.name))return 2.7;/* Matcher and Drinks Support after FC Stuffer, FC runner and the 2nd register (Levi, Dec 30 2026) */if(/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h))return fcPeak(h)?2:4;/* 2nd runner only matters when 3+ registers are open: 11a-1p, 5p-7p (Levi, Dec 30 2026) */return reqAtH(p,h)?1:2};
     spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
@@ -1311,7 +1311,7 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
 
 /* 2 FC runners: add a second runner spot when the setup has only one (Levi, Dec 30 2026) */
 function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s*$/i.test(p.name)&&!p.opt)ix.push(i)});if(ix.length!==1)return;var p0=su.pos[ix[0]],c=JSON.parse(JSON.stringify(p0));c.people=[];delete c.id;su.pos.splice(ix[0]+1,0,c)}
-function autoFill(su,aces){catPlace(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
+function autoFill(su,aces){catPlace(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
