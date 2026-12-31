@@ -343,7 +343,7 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);var B0=ip
   var lbl=rng(f,t);
   if(!open.length){toast('Every position has someone from '+lbl+'.');render();return}
   if(!Object.keys(left).length){toast('No one is free from '+lbl+'. Everyone working then is already placed.');render();return}
-  var nA=0,nK=0,nR=0,put=function(i,k){su.pos[i].people.push({k:k,n:byK[k].n,from:f,to:t});delete left[k];open.splice(open.indexOf(i),1)};
+  var nA=0,nK=0,nR=0,put=function(i,k){var q=su.pos[i],ne={k:k,n:byK[k].n,from:f,to:t};if(isRot(q)){var lh=ipRanges(su,q),inw=lh.filter(function(z){return[0,1440].some(function(dd){return Math.min(z[1],b+dd)>Math.max(z[0],a+dd)})});ne.from='';ne.to='';if(inw.length&&inw.length<lh.length)ne.only=inw.map(function(z){return z[0]%1440}).join(',')}q.people.push(ne);delete left[k];open.splice(open.indexOf(i),1)};
   var knowers=function(i){if(aces&&isMobileDr(su.pos[i].name))return[];return Object.keys(left).filter(function(k){return knows(su,k,su.pos[i].name)>0&&allowed(su,i,k,aces)})};
   var phase=function(idx){var mine=function(){return idx.filter(function(i){return open.indexOf(i)>=0})};
     if(aces){var pairs=[];mine().forEach(function(i){if(isMobileDr(su.pos[i].name))return;Object.keys(left).forEach(function(k){var r=knows(su,k,su.pos[i].name);if(r>0&&allowed(su,i,k,aces))pairs.push({i:i,k:k,s:r+(aceNine(su,i)?5:0)+covW(byK[k])*0.5+Math.random()*0.01})})});
@@ -415,7 +415,9 @@ function isRot(p){return/\d{1,2}\s*&\s*\d{1,2}/.test(String(p.name||''))&&isIpos
 function isTimed(p,e){return!!(e.from||e.to||p.from||p.to||isRot(p))}
 /* a person on a take-turns IPOS spot (10 & 12) can work both hours or only some: e.only = start minutes, e.g. "720" = 12p-1p only */
 function onlyOf(e){return String(e&&e.only||'').split(',').filter(Boolean).map(Number)}
-function rotBlocks(su,p,e){var r=ipRanges(su,p),o=onlyOf(e);if(!o.length)return r;var f=r.filter(function(z){return o.indexOf(z[0]%1440)>=0});return f.length?f:r}
+function rotBlocks(su,p,e){var r=ipRanges(su,p),o=onlyOf(e),f=r;if(o.length){f=r.filter(function(z){return o.indexOf(z[0]%1440)>=0});if(!f.length)f=r}
+  /* a nameplate with its own time (e.g. 11-12) only covers the lane hours inside that time; before, it showed and counted every lane hour (Levi saw 5 on IPOS, Dec 31 2026) */
+  if(e&&e.from&&e.to){var a=t2m(e.from),b=t2m(e.to);if(a!=null&&b!=null){if(b<=a)b+=1440;f=f.filter(function(z){return[0,1440,-1440].some(function(d){return Math.min(z[1],b+d)>Math.max(z[0],a+d)})})}}return f}
 function reqStarts(su,p){return'';if(!p.reqAt||!isRot(p))return'';var on=p.reqAt.split(',').map(function(x){var a=x.split('-');return[t2m(a[0]),t2m(a[1])]});
   var all=ipRanges(su,p),r=all.filter(function(z){return on.some(function(o){return z[0]%1440>=o[0]&&z[1]%1440<=(o[1]||1440)})});return r.length&&r.length<all.length?r.map(function(z){return z[0]%1440}).join(','):''}
 function newEnt(su,p,k,n){var e={k:k,n:n,from:'',to:''},o=reqStarts(su,p);if(o)e.only=o;return e}
