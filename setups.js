@@ -1258,6 +1258,10 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     var nh=0,hb=true;for(var j=hi-1;j>=0;j--){var on=Object.keys(plan).some(function(sx){return plan[sx][j]===k&&catOf(su.pos[sx])===c});if(!on)break;n++;if(hb&&hot(j))nh++;else hb=false}
     if(c==='ipos'&&hot(hi)&&nh>=1)return false;return n<mx};
   var prevH={};
+  /* Front counter spots 3 and 4: only 11a-1p and 5p-7p, and after FC runners and FC Stuffer (Levi, Dec 30 2026) */
+  var fcIdx={};su.pos.forEach(function(p,i){if(/^\s*front\s*counter\s*$/i.test(p.name)){var n=Object.keys(fcIdx).length;fcIdx[i]=n}});
+  var fcExtra=function(p,i){return i in fcIdx&&fcIdx[i]>=2&&!isReq(p)};
+  var fcPeak=function(h){var m=h[0]%1440;return(m>=660&&m<780)||(m>=1020&&m<1140)};
   var home={},plan={},nK=0,nR=0,nOpen=0,openH={};
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
@@ -1265,12 +1269,12 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     var spots=[];su.pos.forEach(function(p,i){if(isOpt(p)||isRot(p))return;var w=spotWin(p);if(!w||!ov(w,h))return;if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;/* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
-    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;return reqAtH(p,h)?1:2};
+    var tier=function(i){var p=su.pos[i];if(/^expo$/i.test(p.name))return 0;if(fcExtra(p,i))return fcPeak(h)?3:4;return reqAtH(p,h)?1:2};
     spots.sort(function(a,b){return tier(a)-tier(b)||rnd[a]-rnd[b]||a-b});
     var free=Object.keys(byK).filter(function(k){return!(busy[k]&&busy[k][hi])&&onAt(k,h[0],h[1])});
     /* people go back to their own spot first */
     Object.keys(home).forEach(function(k){var i=home[k];if(hi>0&&catOf(su.pos[i])==='expo'&&!(plan[i]&&plan[i][hi-1]===k&&okRun(k,i,hi))){if(prevH[k]==null)delete home[k];else home[k]=prevH[k];delete prevH[k]}});
-    spots.slice().forEach(function(i){var last=hi>0&&plan[i]&&plan[i][hi-1],k=last&&free.indexOf(last)>=0&&home[last]===i?last:free.filter(function(k){return home[k]===i&&!(catOf(su.pos[i])==='expo'&&plan[i]&&plan[i][hi-1]&&plan[i][hi-1]!==k)})[0];if(!k||!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
+    spots.slice().forEach(function(i){if(tier(i)>=3)return;var last=hi>0&&plan[i]&&plan[i][hi-1],k=last&&free.indexOf(last)>=0&&home[last]===i?last:free.filter(function(k){return home[k]===i&&!(catOf(su.pos[i])==='expo'&&plan[i]&&plan[i][hi-1]&&plan[i][hi-1]!==k)})[0];if(!k||!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
     function take(i,k){(plan[i]=plan[i]||{})[hi]=k;free.splice(free.indexOf(k),1);spots.splice(spots.indexOf(i),1);if(!isIpos(su.pos[i].name)){if(catOf(su.pos[i])==='expo'){if(home[k]!==i){prevH[k]=home[k];home[k]=i}}else if(home[k]==null)home[k]=i}}
     spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)});
       if(!c.length)return;c.sort(function(a,b){return score(b,i,hi)-score(a,i,hi)});var k=c[0];if(knows(su,k,su.pos[i].name)>0)nK++;else nR++;take(i,k)});
@@ -1285,7 +1289,9 @@ function hourFill(su,aces){var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==nu
     out.forEach(function(r){var whole=sw&&r.a<=sw[0]&&r.b>=sw[1];p.people.push({k:r.k,n:byK[r.k].n,from:whole?'':m2t(r.a),to:whole?'':m2t(r.b)})})});
   return{nK:nK,nR:nR,open:nOpen,openNames:Object.keys(openH),noR:Object.keys(noR)}}
 
-function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
+/* 2 FC runners: add a second runner spot when the setup has only one (Levi, Dec 30 2026) */
+function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s*$/i.test(p.name)&&!p.opt)ix.push(i)});if(ix.length!==1)return;var p0=su.pos[ix[0]],c=JSON.parse(JSON.stringify(p0));c.people=[];delete c.id;su.pos.splice(ix[0]+1,0,c)}
+function autoFill(su,aces){if(su.side==='foh'){su.pos.forEach(function(p){if(/^expo$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var R=hourFill(su,aces);if(R){applyIpos(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0){left[p.k]=l;byK[p.k]=p}});
