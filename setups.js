@@ -913,7 +913,7 @@ function renderList(box){var db=S.db,h='<div class="trhead"><h2 style="margin:0"
   if(!db)h+='<p class="small">'+(S.busy?'Loading…':'')+'</p>';
   else{var sh=shifts(S.date),f=sh.filter(function(x){return x.sd==='foh'}).length,b=sh.length-f;
     
-    h+='<div class="actions" style="margin-top:10px"><button class="primary" id="su_new">+ New setup</button>'+(KSD()?'':'<button id="su_auto">'+IC('shuffle')+' Auto-make setups</button>')+(LV2()?'<button id="su_needs">'+IC('grad')+' Training needs</button>':'')+'<button id="su_guide">'+IC('book')+' Guide</button></div>';}
+    h+='<div class="actions" style="margin-top:10px"><button class="primary" id="su_new">+ New setup</button>'+(KSD()?'':'<button id="su_auto">'+IC('shuffle')+' Auto-make setups for several days</button>')+(LV2()?'<button id="su_needs">'+IC('grad')+' Training needs</button>':'')+'<button id="su_guide">'+IC('book')+' Guide</button></div>';}
   h+='</div>';
   var DR=myDrafts();if(DR.length)h+='<div class="card sudrafts"><h3>'+IC('alert')+' Not saved yet</h3><p class="small" style="margin:0 0 8px">Your work is kept on this device. Continue where you left off.</p><div class="trlist">'+DR.map(function(x){var su=x.su;return'<div class="surow"><button class="trrow" data-dres="'+H(su._dk||su.id)+'"><span class="trav">'+(su.side==='foh'?'FOH':'BOH')+'</span><span class="trmain"><b>'+H(rng(su.from,su.to)||'New setup')+(su.part?' · '+H(su.part):'')+'</b><span>'+H(dlabel(su.date))+' · edited '+agoTxt(x.at)+'</span></span><span class="lnst">Continue ›</span></button><div class="suacts"><button data-ddel="'+H(su._dk||su.id)+'" class="'+(S.arm==='dd'+(su._dk||su.id)?'danger':'')+'">'+(S.arm==='dd'+(su._dk||su.id)?'Tap to discard':'Discard')+'</button></div></div>'}).join('')+'</div></div>';
   if(db){var list=(db.setups||[]).filter(function(x){return x.date===S.date&&(!KSD()||x.side===KSD())}).sort(function(a,b){return (a.side+a.from).localeCompare(b.side+b.from)});
@@ -1029,14 +1029,17 @@ function renderNew(box){var h='<div class="trsecthead"><h2 style="margin:4px">Ne
   '<label>Day<input type="date" id="sn_date" value="'+H(S.date)+'"></label>'+
   '<div class="sumode" role="group" aria-label="Side"><button data-side="foh" class="on">Front of house</button><button data-side="boh">Back of house</button></div>'+
   '<div id="sn_partw" hidden><div class="sumode" role="group" aria-label="Daypart"><button data-part="Breakfast" class="on">Breakfast</button><button data-part="After 10:30">After 10:30</button></div></div>'+
-  '<label>Template<select id="sn_tpl"></select></label>'+
+  '<div class="small" style="margin:10px 0 6px;font-weight:600">Template</div><div id="sn_tpl" class="sutpick" role="radiogroup" aria-label="Template"></div>'+
   '<div class="row"><label>From'+tsel('id="sn_from"','','Pick')+'</label><label>To'+tsel('id="sn_to"','','Pick')+'</label></div>'+
   '<p class="small" id="sn_err" style="color:var(--bad)"></p><div class="actions"><button class="primary" id="sn_go">Create setup</button></div></div>';
-  box.innerHTML=h;var side=KSD()||'foh',part='Breakfast';
-  function fillT(){var L2=tpls(side);$('sn_tpl').innerHTML='<option value="">Standard (all positions)</option>'+L2.map(function(t){return'<option value="'+H(t.id)+'">'+H(t.name)+(t.part?' · '+H(t.part):'')+'</option>'}).join('')}
-  function curT(){var id=$('sn_tpl').value;return id?tpls(side).filter(function(t){return t.id===id})[0]:null}
-  setTimeout(function(){fillT();$('sn_tpl').onchange=function(){var tp=curT();if(!tp)return;if(tp.from)$('sn_from').value=tp.from;if(tp.to)$('sn_to').value=tp.to;
-    if(tp.side==='boh'&&tp.part){part=tp.part;box.querySelectorAll('[data-part]').forEach(function(x){x.classList.toggle('on',x.dataset.part===part)})}}},0);
+  box.innerHTML=h;var side=KSD()||'foh',part='Breakfast',tpId='';
+  /* templates shown as buttons to tap, not a hidden dropdown (Levi, Jan 1 2027) */
+  function fillT(){var L2=tpls(side);if(tpId&&!L2.some(function(t){return t.id===tpId}))tpId='';$('sn_tpl').innerHTML=[{id:'',name:'Standard (all positions)'}].concat(L2).map(function(t){var tm=t.from&&t.to?rng(t.from,t.to):'Pick the time';return'<button type="button" role="radio" aria-checked="'+(t.id===tpId)+'" class="'+(t.id===tpId?'on':'')+'" data-tp="'+H(t.id)+'"><b>'+H(t.name)+'</b><span>'+H(t.part?t.part+' · ':'')+H(tm)+'</span></button>'}).join('');
+    $('sn_tpl').querySelectorAll('[data-tp]').forEach(function(b){b.onclick=function(){tpId=b.dataset.tp;fillT();pickT()}})}
+  function curT(){return tpId?tpls(side).filter(function(t){return t.id===tpId})[0]:null}
+  function pickT(){var tp=curT();if(!tp)return;if(tp.from)$('sn_from').value=tp.from;if(tp.to)$('sn_to').value=tp.to;
+    if(tp.side==='boh'&&tp.part){part=tp.part;box.querySelectorAll('[data-part]').forEach(function(x){x.classList.toggle('on',x.dataset.part===part)})}}
+  setTimeout(fillT,0);
   if(KSD()){var sm=box.querySelector('.sumode');if(sm)sm.hidden=true;$('sn_partw').hidden=side!=='boh'}
   box.querySelectorAll('[data-side]').forEach(function(b){b.onclick=function(){side=b.dataset.side;box.querySelectorAll('[data-side]').forEach(function(x){x.classList.toggle('on',x===b)});$('sn_partw').hidden=side!=='boh';fillT()}});
   box.querySelectorAll('[data-part]').forEach(function(b){b.onclick=function(){part=b.dataset.part;box.querySelectorAll('[data-part]').forEach(function(x){x.classList.toggle('on',x===b)})}});
