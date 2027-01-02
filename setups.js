@@ -136,7 +136,7 @@ function setBuddy(su,k,v){var ent=function(x){return JSON.parse(JSON.stringify((
    ranks 1-4 at that time: Expo (2nd Expo not in 1-Expo hours), baggers, Drinks, registers 1-2 (3rd at 12-1 and 5-7), IPOS 1-2 (3rd-4th when the
    hour needs them), 2nd FC runner 11a-1p and 5-7p, Mobile drinks 10a-2p, Matcher and Drinks Support 10a-12p, 1-2p and 5-7p,
    FC Stuffer, FC runner, DT Stuffer, Desserts, DT Secondary Bagger except 12-1p. */
-function keyFn(su){var E=[];su.pos.forEach(function(p,i){p.people.forEach(function(y,j){if(y.bz||!y.k)return;var ws=isRot(p)&&!y.from&&!y.to?rotBlocks(su,p,y):[spanOf(su,p,y)];E.push({p:p,i:i,j:j,k:y.k,ws:ws.filter(Boolean)})})});
+function keyFn(su){IPD=su&&su.date||IPD;var E=[];su.pos.forEach(function(p,i){p.people.forEach(function(y,j){if(y.bz||!y.k)return;var ws=isRot(p)&&!y.from&&!y.to?rotBlocks(su,p,y):[spanOf(su,p,y)];E.push({p:p,i:i,j:j,k:y.k,ws:ws.filter(Boolean)})})});
   var on=function(r,m){return r.ws.some(function(w){return(m>=w[0]&&m<w[1])||(m+1440>=w[0]&&m+1440<w[1])})};
   var firstExpo=-1;su.pos.forEach(function(q,x){if(firstExpo<0&&isExpoN(q.name)&&!isOpt(q))firstExpo=x});
   var isFC=function(n){return n===FC||/^\s*front\s*counter\s*$/i.test(n)};
@@ -188,7 +188,8 @@ function stdPos(rows){var o=[];rows.forEach(function(r){for(var i=0;i<r[1];i++)o
 var FOH_REST=STD_FOH.filter(function(r){return r[0]!=='IPOS'&&r[0]!=='Expo'});
 /* IPOS: 4 spots in each time block. Required: 4 from 11-1 and 5-7, 3 from 8a to 8p, 2 at other times (Dec 26 2026).
    The rule is kept on every setup: change an IPOS spot's time and its required count follows. */
-function ipHour(h){h=((h%24)+24)%24;return(h===11||h===12||h===17||h===18)?4:(h>=8&&h<20)?3:2}
+var IPD='';/* the date of the setup being worked on (for Saturday rules) */
+function ipHour(h){h=((h%24)+24)%24;if(h===11||h===12||h===17||h===18)return 4;if(h>=9&&h<20)return 3;if(h===8){var d=IPD||(S.cur&&S.cur.date)||'',p=String(d).split('-');if(p.length===3&&new Date(+p[0],+p[1]-1,+p[2]).getDay()===6)return 3}return 2}/* 3rd IPOS: none before 8a; at 8a an extra (low); from 9a (8a on Saturday) it counts (Levi, Jan 1 2027) */
 function ipReq(a,b){var n=0;for(var m=Math.floor(a/60)*60;m<b;m+=60)n=Math.max(n,ipHour(m/60));return n||2}
 function isIpos(name){return/^\s*ipos\b/i.test(String(name||''))||skillFor(name)==='IPOS'}
 /* the hours an IPOS spot covers: its own time, or the hours in a name like "IPOS 10 & 12", or the whole setup */
@@ -201,7 +202,7 @@ function ipNeed(su,p){var n=0;ipRanges(su,p).forEach(function(r){n=Math.max(n,ip
 /* per spot: which hours it is required. Spot #4 of "IPOS 10 & 12" is required 12-1 (4 needed) but not 10-11 (3 needed). */
 function hoursOf(rs){var o=[];rs.forEach(function(r){for(var m=Math.floor(r[0]/60)*60;m<r[1];m+=60)o.push([Math.max(m,r[0]),Math.min(m+60,r[1])])});return o}
 function mergeR(rs){var o=[];rs.forEach(function(r){var l=o[o.length-1];if(l&&l[1]===r[0])l[1]=r[1];else o.push([r[0],r[1]])});return o}
-function applyIpos(su){if(!su||su.side!=='foh')return;var G={};su.pos.forEach(function(p){if(!isIpos(p.name)||p.opt)return;var k=p.name+'|'+(p.from||'')+'|'+(p.to||'');(G[k]=G[k]||[]).push(p)});
+function applyIpos(su){IPD=su&&su.date||IPD;if(!su||su.side!=='foh')return;var G={};su.pos.forEach(function(p){if(!isIpos(p.name)||p.opt)return;var k=p.name+'|'+(p.from||'')+'|'+(p.to||'');(G[k]=G[k]||[]).push(p)});
   Object.keys(G).forEach(function(k){var g=G[k],hs=hoursOf(ipRanges(su,g[0]));var all=ipRanges(su,g[0]).length,rk=function(p){var c={};p.people.forEach(function(e){if(e.bz)return;rotBlocks(su,p,e).forEach(function(z){c[z[0]]=1})});var n=Object.keys(c).length;return!p.people.length?1:n>=all?2:0};
       /* spots filled for every hour first, then empty spots, then spots filled for only one hour (half nameplates) — those take the part-required slot */
       g.sort(function(a,b){return rk(b)-rk(a)||b.people.length-a.people.length});
@@ -1524,7 +1525,7 @@ function diningSlot(su){if(!su||su.side!=='foh')return 0;var n=0,P=pool(su);P.fo
    then normal spots. People stay on their own spot hour to hour; after an IPOS hour they go back to it.
    Spots already filled by hand stay as they are. Times that cover a whole spot are left blank. ---- */
 var CLOSE_M=22*60;
-function hourFill(su,aces,opt){opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;
+function hourFill(su,aces,opt){IPD=su&&su.date||IPD;opt=opt||{};var s0=t2m(su.from),s1=t2m(su.to);if(s0==null||s1==null)return null;if(s1<=s0)s1+=1440;
   var norm=function(a,b){if(a==null)a=s0;if(b==null)b=s1;if(a<s0-360)a+=1440;if(b<=a)b+=1440;return[a,b]};
   var P=pool(su),byK={};P.forEach(function(pe){if(opt.only&&!opt.only[pe.k])return;byK[pe.k]=pe});
   var shOf=function(pe){return pe&&pe.sh&&pe.sh.length?pe.sh.map(function(x){var a=x.s,b=x.e;if(a<s0-360)a+=1440,b+=1440;return[a,b]}):[[s0,s1]]};
@@ -1576,7 +1577,7 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
     var hm0=h[0]%1440,slowPM=(hm0>=840&&hm0<1020)||hm0>=1140||hm0<300;/* priority matrix (Levi, Dec 30 2026): in slow hours (2p-5p, 7p-close) extras are not filled; those people run breaks */
     var dsmFirst=-1;spots.forEach(function(i){if(dsmFirst<0&&(/^\s*(dt\s*)?matcher\s*$/i.test(su.pos[i].name)||/^\s*drinks?\s*support\s*$/i.test(su.pos[i].name)))dsmFirst=i});
-    var tier=function(i){var p=su.pos[i];if(lowBR(su,i,h[0]))return 8.5;if(isIpos(p.name)&&!reqAtH(p,h)&&Math.floor((h[0]%1440)/60)===6)return 9;/* 6a-7a: 2 on IPOS, every day (Levi, Jan 1 2027) */if(lowSpot(su,i,h[0]))return isExpoN(p.name)?3.4:8;/* a 2nd Expo always comes before a 3rd IPOS (Levi, Jan 1 2027) */if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;
+    var tier=function(i){var p=su.pos[i];if(lowBR(su,i,h[0]))return 8.5;if(isIpos(p.name)&&!reqAtH(p,h)&&(h[0]%1440)<480)return 9;/* before 8a: 2 on IPOS, every day (Levi, Jan 1 2027) */if(lowSpot(su,i,h[0]))return isExpoN(p.name)?3.4:8;/* a 2nd Expo always comes before a 3rd IPOS (Levi, Jan 1 2027) */if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;
       var isDSM=/^\s*(dt\s*)?matcher\s*$/i.test(p.name)||/^\s*drinks?\s*support\s*$/i.test(p.name),is2R=/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h);
       if(slowPM&&!reqAtH(p,h)&&(isDSM||is2R||fcExtra(p,i,h)||isIpos(p.name)))return 9;
       if(isDSM&&!reqAtH(p,h)&&!((hm0>=720&&hm0<780)||(hm0>=1020&&hm0<1140))&&dsmFirst>=0&&i!==dsmFirst)return 9;/* outside 12-1 and 5-7 one person covers Matcher and Drinks Support (Levi, Dec 30 2026) */
@@ -1615,7 +1616,7 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
 
 /* 2 FC runners: add a second runner spot when the setup has only one (Levi, Dec 30 2026) */
 function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s*$/i.test(p.name)&&!p.opt)ix.push(i)});if(ix.length!==1)return;var p0=su.pos[ix[0]],c=JSON.parse(JSON.stringify(p0));c.people=[];delete c.id;su.pos.splice(ix[0]+1,0,c)}
-function autoFill(su,aces){if(!S.orgTried&&!(S.orgLd&&S.orgCat)&&!su._orgW){su._orgW=1;toast('Loading the org chart…');orgLoad().then(function(){autoFill(su,aces)});return}delete su._orgW;var B0=ipSnap(su);catPlace(su);ensureBR(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var CI=carryInfo(su),R=hourFill(su,aces,CI?{bonus:CI.bonus}:{});if(R){ipGuard(su,B0);applyIpos(su);var nBk=quietBreaks(su),nSet=brSettle(su);chg();render();
+function autoFill(su,aces){IPD=su&&su.date||IPD;if(!S.orgTried&&!(S.orgLd&&S.orgCat)&&!su._orgW){su._orgW=1;toast('Loading the org chart…');orgLoad().then(function(){autoFill(su,aces)});return}delete su._orgW;var B0=ipSnap(su);catPlace(su);ensureBR(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var CI=carryInfo(su),R=hourFill(su,aces,CI?{bonus:CI.bonus}:{});if(R){ipGuard(su,B0);applyIpos(su);var nBk=quietBreaks(su),nSet=brSettle(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+(nBk?' '+nBk+' break'+(nBk>1?'s':'')+' planned.':'')+(nSet?' '+nSet+' on Break runner while they cover breaks.':'')+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0&&!unavR(su,p.n).length){left[p.k]=l;byK[p.k]=p}});
