@@ -53,6 +53,20 @@ h1{font-size:22px;margin:6px 0 2px}
 #repcard:not([data-k=ss]) #ssdash{display:none}
 #repcard:not([data-k=qiv]) #qivrep{display:none}
 #mgrtabs button{padding:0 6px}
+#repcard:not([data-k=dtb]) #dtbrep{display:none}
+#repcard[data-k=dtb] #opsrep,#repcard[data-k=dtb] #rep_pdfh,#repcard[data-k=dtb] #replist,#repcard[data-k=dtb] #repopen,#repcard[data-k=dtb] #rep_msg,#repcard[data-k=dtb] #rep_intro{display:none}
+.dtwhat{font-size:14px;line-height:1.5;margin:0 0 10px}
+.dtheatw{overflow-x:auto;margin:0 -4px}.dtheat{border-collapse:separate;border-spacing:2px;width:100%;min-width:560px;font-size:11px}
+.dtheat th{font-weight:600;color:var(--muted);padding:2px;text-align:center}.dtheat tbody th{text-align:left;padding-right:6px}
+.dtheat td,.dtkey i{background:color-mix(in srgb,var(--accent) var(--p),var(--card));border:1px solid var(--line);border-radius:5px;height:30px;text-align:center;color:var(--text);font-weight:700}
+.dtheat td[style*="--p:7"],.dtheat td[style*="--p:8"],.dtheat td[style*="--p:9"],.dtheat td[style*="--p:100"]{color:var(--accentfg)}
+.dtheat td.sig,.dtkey i.sig{border:3px solid #2e9d4f}
+.dtkey{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin:6px 0 4px}.dtkey span{display:flex;align-items:center;gap:5px}.dtkey i{display:inline-block;width:18px;height:18px}
+.dtbars{display:grid;gap:2px;align-items:end;height:150px;margin:4px 0 24px}.dtb{position:relative;height:100%;display:flex;align-items:flex-end}
+.dtb i{display:block;width:100%;background:color-mix(in srgb,var(--accent) 45%,var(--card));border-radius:3px 3px 0 0;min-height:1px}.dtb.hi i{background:var(--accent)}
+.dtb span{position:absolute;top:100%;left:0;font-size:10px;color:var(--muted);white-space:nowrap;margin-top:3px}
+.dttop{width:100%;border-collapse:collapse;font-size:14px}.dttop td,.dttop th{padding:6px;border-bottom:1px solid var(--line);text-align:left}.dttop .num{text-align:right}
+.dtnote{margin-top:12px}.dtnote summary{cursor:pointer;font-weight:600}
 #repcard[data-k=qiv] #opsrep,#repcard[data-k=qiv] #rep_pdfh,#repcard[data-k=qiv] #replist,#repcard[data-k=qiv] #repopen,#repcard[data-k=qiv] #rep_msg,#repcard[data-k=qiv] #rep_intro{display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
@@ -1177,7 +1191,7 @@ button.srrow{cursor:pointer}button.srrow:active{background:var(--barbg)}
   <p class="small" id="mp_err" style="color:var(--bad)"></p>
 </div>
 <div id="mgrbody">
-<div class="tabs subtabs" id="mgrtabs"><button id="mt_res" class="on">Results</button><button id="mt_cem" data-rk="cem">CEM</button><button id="mt_safe" data-rk="safe">EcoSure</button><button id="mt_qiv" data-rk="qiv">QIV</button><button id="mt_ss" data-rk="ss">Smart Shop</button></div>
+<div class="tabs subtabs" id="mgrtabs"><button id="mt_res" class="on">Results</button><button id="mt_cem" data-rk="cem">CEM</button><button id="mt_safe" data-rk="safe">EcoSure</button><button id="mt_qiv" data-rk="qiv">QIV</button><button id="mt_ss" data-rk="ss">Smart Shop</button><button id="mt_dtb" data-rk="dtb">DT backups</button></div>
 <div class="card" id="vercard" hidden>
   <h3>Secret shoppers to verify <small style="color:var(--muted);font-weight:500" id="vercount"></small></h3>
   <p class="small" style="margin:0 0 10px">Check the order (transaction #, drive-thru, app scan). The store gets the email only after you tap <b>Verify and send</b>.</p>
@@ -1189,6 +1203,7 @@ button.srrow{cursor:pointer}button.srrow:active{background:var(--barbg)}
   <div id="cemrep"></div>
   <div id="ssdash"></div>
   <div id="qivrep"></div>
+  <div id="dtbrep"></div>
   <div id="opsrep"></div>
   <h4 class="repgrp" id="rep_pdfh" style="margin-top:16px">Saved PDFs</h4>
   <div id="replist"></div>
@@ -1257,6 +1272,7 @@ button.srrow{cursor:pointer}button.srrow:active{background:var(--barbg)}
 <script src="opsrep.js"></script>
 <script src="ssdash.js"></script>
 <script src="qiv.js"></script>
+<script src="dtbk.js"></script>
 <script src="install.js"></script>
 </body>
 </html>
