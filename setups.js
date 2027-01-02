@@ -696,7 +696,10 @@ function covOn(){try{return localStorage.getItem('tt_cov')!=='0'}catch(e){return
 function fcTrainedOk(pn){return/^\s*(front\s*counter|fc\s*(runner|running|stuffer|stuffing))(\s*\d.*)?\s*$/i.test(String(pn||''))}
 /* for break cover only: a spot can be left open for a break when it is not priority 1-4 then, or it is IPOS and at least 2 stay on IPOS.
    Running a break before the setup ends comes before a 3rd IPOS (Levi, Jan 1 2027) */
-function covKey(su,KF,E,k,m,away){if(!KF(k,m))return false;var hit=function(w){return(m>=w[0]&&m<w[1])||(m+1440>=w[0]&&m+1440<w[1])};var r=E.filter(function(x){return x.k===k&&x.ws.some(hit)})[0];if(!r||!isIpos(r.p.name))return true;
+function covKey(su,KF,E,k,m,away){if(!KF(k,m))return false;var hit=function(w){return(m>=w[0]&&m<w[1])||(m+1440>=w[0]&&m+1440<w[1])};var r=E.filter(function(x){return x.k===k&&!isBR(x.p)&&x.ws.some(hit)})[0];if(!r)return true;
+  /* same position, someone else there who is the extra one then (2nd FC runner, 2nd Expo in 1-Expo hours...): this person can go, the other stays (Levi, Jan 1 2027) */
+  if(E.some(function(x){return x.p===r.p&&x.k!==k&&x.ws.some(hit)&&(away||[]).indexOf(x.k)<0&&!KF(x.k,m)}))return false;
+  if(!isIpos(r.p.name))return true;
   var n=E.filter(function(x){return isIpos(x.p.name)&&x.ws.some(hit)&&(away||[]).indexOf(x.k)<0}).map(function(x){return x.k}).filter(function(v,i,a){return a.indexOf(v)===i}).length;return n<=2}
 function covMin(date,m){m=((m%1440)+1440)%1440;var p=String(date||'').split('-'),d=p.length<3?-1:new Date(+p[0],+p[1]-1,+p[2]).getDay();
   if(d>=1&&d<=4&&((m>=360&&m<540)||(m>=840&&m<1020)))return 3;if(d!==5&&m>=1140&&m<1260)return 3;return 5}/* break runner standard: 5 (Levi, Jan 1 2027) */
@@ -738,7 +741,7 @@ function brCover(su){if(!su||su.side!=='foh')return{by:{},runs:{},mv:{}};var key
   ORD.forEach(function(b){curM=b.s;var sp=spotAt(b.k,b.s),out={s:b.s,e:b.e,r:'',pos:sp?sp.p.name:''};(by[b.k]=by[b.k]||[]).push(out);
     if(!sp||isOpt(sp.p)&&!isExpoN(sp.p.name)||/^\s*dining\s*room\s*$/i.test(sp.p.name)){out.skip=1;return}
     var pn=sp.p.name,runners=Object.keys(R).filter(function(r){return r!==b.k&&inR(r,b.s,b.e)&&free(r,b.s,b.e)});
-    if(isIpos(pn)&&!covKey(su,KF,E,b.k,b.s,B.filter(function(o){return o!==b&&o.s<b.e&&o.e>b.s}).map(function(o){return o.k}).concat(Object.keys(busy).filter(function(q){return busy[q].some(function(c){return c.s<b.e&&c.e>b.s})})))){out.low=1;return}/* extra IPOS: 2 or more stay, no cover needed (Levi, Jan 1 2027) */
+    if(!covKey(su,KF,E,b.k,b.s,B.filter(function(o){return o!==b&&o.s<b.e&&o.e>b.s}).map(function(o){return o.k}).concat(Object.keys(busy).filter(function(q){return busy[q].some(function(c){return c.s<b.e&&c.e>b.s})})))){out.low=1;return}/* extra IPOS: 2 or more stay, no cover needed (Levi, Jan 1 2027) */
     /* 1. a Break runner who knows this position */
     var ok=runners.filter(function(r){return comp(r,pn)}),r=pickR(ok,b.pick);
     if(r){out.r=r;if(skillFor(pn)&&!fcTrainedOk(pn)&&(rating(r,pn)||0)<5)out.weak=rating(r,pn)||0;use(r,b.s,b.e);(runs[r]=runs[r]||[]).push({s:b.s,e:b.e,k:b.k,pos:pn});return}
