@@ -694,6 +694,10 @@ function covOn(){try{return localStorage.getItem('tt_cov')!=='0'}catch(e){return
 /* lowest rating a cover may have: 3 in slow hours (6-9a and 2-5p Mon-Thu, 7-9p any day but Friday), else 6 (Levi, Jan 1 2027) */
 /* Front Counter, FC runner, FC stuffer: no rating needed to cover a break, only trained (Levi, Jan 1 2027) */
 function fcTrainedOk(pn){return/^\s*(front\s*counter|fc\s*(runner|running|stuffer|stuffing))(\s*\d.*)?\s*$/i.test(String(pn||''))}
+/* for break cover only: a spot can be left open for a break when it is not priority 1-4 then, or it is IPOS and at least 2 stay on IPOS.
+   Running a break before the setup ends comes before a 3rd IPOS (Levi, Jan 1 2027) */
+function covKey(su,KF,E,k,m,away){if(!KF(k,m))return false;var hit=function(w){return(m>=w[0]&&m<w[1])||(m+1440>=w[0]&&m+1440<w[1])};var r=E.filter(function(x){return x.k===k&&x.ws.some(hit)})[0];if(!r||!isIpos(r.p.name))return true;
+  var n=E.filter(function(x){return isIpos(x.p.name)&&x.ws.some(hit)&&(away||[]).indexOf(x.k)<0}).map(function(x){return x.k}).filter(function(v,i,a){return a.indexOf(v)===i}).length;return n<=2}
 function covMin(date,m){m=((m%1440)+1440)%1440;var p=String(date||'').split('-'),d=p.length<3?-1:new Date(+p[0],+p[1]-1,+p[2]).getDay();
   if(d>=1&&d<=4&&((m>=360&&m<540)||(m>=840&&m<1020)))return 3;if(d!==5&&m>=1140&&m<1260)return 3;return 5}/* break runner standard: 5 (Levi, Jan 1 2027) */
 function covCtx(su){var E=[];su.pos.forEach(function(p,i){p.people.forEach(function(y){if(y.bz||!y.k)return;var ws=isRot(p)&&!y.from&&!y.to?rotBlocks(su,p,y):[spanOf(su,p,y)];E.push({p:p,i:i,k:y.k,ws:ws.filter(Boolean)})})});
@@ -708,7 +712,7 @@ function covFeasible(su,C,k,s,e,busy){C.m=s;var cov=function(w){return(s>=w[0]&&
   var Q=[{need:sp.p.name,used:{},last:null}];Q[0].used[k]=1;var fin=function(st,r){var o=Object.keys(st.used).filter(function(z){return z!==k});if(r)o.push(r);return o};
   for(var d=0;d<4;d++){var NQ=[];for(var qi=0;qi<Q.length;qi++){var st=Q[qi];
       var rr=runners.filter(function(r){return!st.used[r]&&C.comp(r,st.need)});if(rr.length)return fin(st,rr[0]);
-      if(st.last&&!C.KF(st.last,s))return fin(st,'');
+      if(st.last&&!covKey(su,C.KF,C.E,st.last,s,busy.filter(function(b){return b.s<e&&b.e>s}).reduce(function(a,b){return a.concat(b.u||[])},[])))return fin(st,'');
       if(d===3)continue;
       C.E.slice().sort(function(x,y){return uses(y.k)-uses(x.k)}).forEach(function(x){if(isBR(x.p)||st.used[x.k]||onB(x.k)||!x.ws.some(cov)||!C.comp(x.k,st.need))return;if(isOpt(x.p)&&!isExpoN(x.p.name))return;var u={};Object.keys(st.used).forEach(function(z){u[z]=1});u[x.k]=1;NQ.push({need:x.p.name,used:u,last:x.k})})}
     Q=NQ.slice(0,200)}
@@ -741,7 +745,7 @@ function brCover(su){if(!su||su.side!=='foh')return{by:{},runs:{},mv:{}};var key
     var Q=[{need:pn,path:[],used:{}}],found=null;Q[0].used[b.k]=1;
     for(var d=0;d<4&&!found;d++){var NQ=[];Q.forEach(function(st){if(found)return;
         if(st.path.length){var rr=runners.filter(function(r2){return!st.used[r2]&&comp(r2,st.need)});if(rr.length){found={path:st.path,r:pickR(rr,b.pick)};return}
-          var last=st.path[st.path.length-1];if(!KF(last.k,b.s)){found={path:st.path,r:'',open:1};return}}
+          var last=st.path[st.path.length-1];if(!covKey(su,KF,E,last.k,b.s,Object.keys(busy).filter(function(q){return busy[q].some(function(c){return c.s<b.e&&c.e>b.s})}))){found={path:st.path,r:'',open:1};return}}
         if(d===3)return;
         E.slice().sort(function(x,y){return(load[y.k]||0)-(load[x.k]||0)}).forEach(function(x){if(isBR(x.p)||st.used[x.k]||!fullB(x)||!comp(x.k,st.need)||!free(x.k,b.s,b.e))return;if(isOpt(x.p)&&!isExpoN(x.p.name))return;
           var u={};Object.keys(st.used).forEach(function(z){u[z]=1});u[x.k]=1;NQ.push({need:x.p.name,path:st.path.concat([{k:x.k,from:x.p.name,to:st.need}]),used:u})})});
@@ -763,7 +767,7 @@ function covLine(su,k,mini,pn){if(!covOn())return'';var C=brCover(su),c=C.by[k]|
     if(!v.r){h+='<small class="sucov none" title="No one rated high enough on '+H(v.pos)+' is free for this break">'+IC('cup')+' '+(mini?t+' '+(v.low?'open':'no cover'):'Break '+t+': '+(v.low?'spot stays open (low priority now)':(fcTrainedOk(v.pos)?'no one working then is trained on ':'no one working then is rated '+covMin(su.date,v.s)+'+ on ')+H(v.pos)+', even after moving people'))+'</small>';return}
     var nm=H(shortN(nameOf(su,v.r)));
     h+='<small class="sucov" title="'+H(nameOf(su,v.r))+' works '+H(v.pos)+' '+t+' while '+H(nameOf(su,k))+' is on break'+(v.via?'; '+H(nameOf(su,v.via.k))+' (Break runner) takes '+H(v.via.pos):' (Break runner)')+'">'+IC('cup')+' '+(mini?nm+' covers':'<b>'+nm+'</b> covers '+t+(v.via?' <i>moved from '+H(v.via.pos)+'</i>':v.weak!=null&&v.weak!==undefined?' · break runner <i>(rated '+v.weak+', slow hours)</i>':' · break runner'))+'</small>'});
-  m.forEach(function(v){var t=hm(v.s)+'–'+hm(v.e),who=v.r?H(shortN(nameOf(su,v.r))):'';h+='<small class="sucov mv" title="For '+H(nameOf(su,v.k))+'’s break: '+H(nameOf(su,k))+' moves to '+H(v.to)+(v.r?' and '+H(nameOf(su,v.r))+' takes '+H(v.from):'; '+H(v.from)+' stays open (low priority then)')+'">↪ '+(mini?'To '+H(v.to)+' '+t:t+' moves to <b>'+H(v.to)+'</b> · '+(v.r?'<b>'+who+'</b> covers here':'this spot stays open'))+'</small>'});
+  m.forEach(function(v){var t=hm(v.s)+'–'+hm(v.e),who=v.r?H(shortN(nameOf(su,v.r))):'';h+='<small class="sucov mv" title="For '+H(nameOf(su,v.k))+'’s break: '+H(nameOf(su,k))+' moves to '+H(v.to)+(v.r?' and '+H(nameOf(su,v.r))+' takes '+H(v.from):'; '+H(v.from)+' stays open (low priority then)')+'">↪ '+(mini?'To '+H(v.to)+' '+t:t+' moves to <b>'+H(v.to)+'</b> · '+(v.r?'<b>'+who+'</b> covers here':isIpos(v.from)?'IPOS has one less':'this spot stays open'))+'</small>'});
   return h}
 /* the line on a Break runner's row: whose spots they cover */
 function runLine(su,k){var c=brCover(su).runs[k];if(!c||!c.length)return'<small class="subrf">No breaks to cover</small>';return'<small class="sucov run">'+IC('cup')+' Covers '+c.map(function(v){return H(shortN(nameOf(su,v.k)))+' on '+H(v.pos)+' '+hm(v.s)+'–'+hm(v.e)}).join(', ')+'</small>'}
@@ -1759,7 +1763,7 @@ function covPlan(su,k,x){var C=brCover(su),s=x.st==='on'?Math.round((x.t0-new Da
   return{v:v,steps:steps}}
 function planHtml(su,k,x){var P=covPlan(su,k,x);if(!P||P.skip)return'';var v=P.v,t=hm(v.s)+'–'+hm(v.e);
   if(!v.r)return'<div class="bkplan '+(v.low?'low':'none')+'">'+IC('cup')+' <span>'+(v.low?'No cover needed '+t+': <b>'+H(v.pos)+'</b> is low priority then.':'No cover: no one working '+t+' is '+(fcTrainedOk(v.pos)?'trained':'rated '+covMin(su.date,v.s)+'+')+' on <b>'+H(v.pos)+'</b>.')+'</span></div>';
-  return'<div class="bkplan"><div class="bkplt">'+IC('cup')+' Cover plan '+t+'</div><ol>'+P.steps.map(function(st){return st.open?'<li><b>'+H(st.open)+'</b> stays open (low priority then)</li>':'<li><b>'+H(shortN(nameOf(su,st.who)))+'</b>'+(st.br?' (break runner)':'')+' '+H(st.txt)+'</li>'}).join('')+'</ol></div>'}
+  return'<div class="bkplan"><div class="bkplt">'+IC('cup')+' Cover plan '+t+'</div><ol>'+P.steps.map(function(st){return st.open?'<li><b>'+H(st.open)+'</b> '+(isIpos(st.open)?'has one less person (2 or more stay)':'stays open (low priority then)')+'</li>':'<li><b>'+H(shortN(nameOf(su,st.who)))+'</b>'+(st.br?' (break runner)':'')+' '+H(st.txt)+'</li>'}).join('')+'</ol></div>'}
 function brkBoard(su){var R=[];brkList(su).forEach(function(o){o.e.b.forEach(function(x,i){R.push({k:o.p.k,n:o.p.n,sh:o.p.sh,e:o.e,x:x,i:i,st:bState(su,x)})})});
   var G={now:[],next:[],need:[],done:[]};R.forEach(function(r){(r.st==='on'||r.st==='over'?G.now:r.st==='done'?G.done:r.st==='need'?G.need:G.next).push(r)});
   G.next.sort(function(a,b){return t2m(a.x.at)-t2m(b.x.at)||a.n.localeCompare(b.n)});
