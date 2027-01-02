@@ -1812,7 +1812,11 @@ function brSettle(su){if(!su||su.side!=='foh')return 0;var n=0,who={};
   for(var pass=0;pass<3;pass++){var C=brCover(su),KF=keyFn(su),E=[];su.pos.forEach(function(p,i){p.people.forEach(function(y,j){if(y.bz||!y.k)return;var ws=isRot(p)&&!y.from&&!y.to?rotBlocks(su,p,y):[spanOf(su,p,y)];E.push({p:p,i:i,k:y.k,ws:ws.filter(Boolean)})})});
     var hit=null;Object.keys(C.mv).some(function(k){var M=C.mv[k];return su.pos.some(function(p,i){if(isBR(p)||isAbsP(p)||isOpt(p)&&!isExpoN(p.name))return false;return p.people.some(function(y,j){if(y.k!==k||y.bz||y.tn||y.tt||(isRot(p)&&!y.from&&!y.to))return false;var w=spanOf(su,p,y);if(!w)return false;
         for(var h=Math.floor(w[0]/60)*60;h<w[1];h+=60){var a=Math.max(h,w[0]),b=Math.min(h+60,w[1]);if(b-a<30)continue;var used=0;M.forEach(function(v){used+=Math.max(0,Math.min(b,v.e)-Math.max(a,v.s))});
-          if(used>=Math.min(30,b-a)&&!covKey(su,KF,E,k,a,[])){hit={i:i,j:j,a:a,b:b,k:k};return true}}return false})})});
+          if(used>=Math.min(30,b-a)&&!covKey(su,KF,E,k,a,[])){
+            /* from 9a (8a on Saturday) the 3rd IPOS matters: when the breaks only need this person for the first half hour, they go to IPOS at :30 (Levi, Jan 1 2027) */
+            var dd=String(su.date).split('-'),sat=dd.length===3&&new Date(+dd[0],+dd[1]-1,+dd[2]).getDay()===6,ipFrom=sat?480:540;
+            if(isIpos(p.name)&&(a%1440)>=ipFrom&&b-a>=60){var u2=0;M.forEach(function(v){u2+=Math.max(0,Math.min(b,v.e)-Math.max(a+30,v.s))});if(u2===0)b=a+30}
+            hit={i:i,j:j,a:a,b:b,k:k};return true}}return false})})});
     if(!hit)break;var p=su.pos[hit.i],y=p.people[hit.j],w=spanOf(su,p,y),rest=[];if(w[0]<hit.a)rest.push([w[0],hit.a]);if(hit.b<w[1])rest.push([hit.b,w[1]]);
     p.people.splice(hit.j,1);rest.forEach(function(r){var c=JSON.parse(JSON.stringify(y));c.from=m2t(r[0]);c.to=m2t(r[1]);p.people.push(c)});
     var bi=ensureBR(su),B=su.pos[bi],prev=B.people.filter(function(x){return x.k===hit.k&&t2m(x.to)===hit.a})[0];if(prev)prev.to=m2t(hit.b);else B.people.push({k:hit.k,n:y.n,from:m2t(hit.a),to:m2t(hit.b)});
