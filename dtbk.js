@@ -20,7 +20,7 @@ function bars(vals,labs,tip,every,hi){var mx=Math.max.apply(null,vals)||1;
     return'<div class="dtb'+(hi&&hi(i)?' hi':'')+'" title="'+esc(tip(i,v))+'"><i style="height:'+Math.round(v/mx*100)+'%"></i><span>'+(i%every?'':esc(labs[i]))+'</span></div>'}).join('')+'</div>'}
 function render(){var box=$('dtbrep');if(!box)return;var h='';
   h+='<p class="dtwhat">A <b>drive-off alert</b> is a text from the camera system. It comes when the line of cars reaches out to TigerTown Parkway and our entrance has not been clear for more than a minute. '+
-     'This matters. A long line that blocks the entrance is the number one thing that makes guests go somewhere else, because it blocks <b>every</b> way to buy from us. It also tells us if we handle our volume well.</p>';
+     'This matters. A long line that blocks the entrance is the number one thing that makes guests go somewhere else, because it blocks <b>every</b> way to buy from us. It also helps show how well we handle our volume.</p><p class="dtwhat"><b>An alert does not always mean we did something wrong.</b> We can do everything right and still get an alert, because some times we are simply very, very busy. Look for patterns over many days, not one alert.</p>';
   h+='<p class="dtwhat"><b>What to look for:</b> dark boxes and tall bars are the times the line backs up most. Green outline = it happens on almost every one of those days, more than chance (statistically significant).</p>';
   var lunch=0;D.hh.forEach(function(v,i){if(i>=10&&i<16)lunch+=v});
   h+='<div class="cemgrid">'+
