@@ -711,11 +711,21 @@ function brCover(su){if(!su||su.side!=='foh')return{by:{},runs:{},mv:{}};var key
     /* 1. a Break runner who knows this position */
     var ok=runners.filter(function(r){return comp(r,pn)}),r=pickR(ok,b.pick);
     if(r){out.r=r;use(r,b.s,b.e);(runs[r]=runs[r]||[]).push({s:b.s,e:b.e,k:b.k,pos:pn});return}
-    /* 2. move someone who knows this position here for the break, and a Break runner takes their spot */
-    var best=null;E.forEach(function(x){if(best||isBR(x.p)||x.k===b.k||!x.ws.some(function(w){return cov(w,b.s,b.e)}))return;if(!comp(x.k,pn)||!free(x.k,b.s,b.e))return;
-      var ok2=runners.filter(function(r2){return r2!==x.k&&comp(r2,x.p.name)});if(!ok2.length)return;best={x:x,r:pickR(ok2,b.pick)}});
-    if(best){var x=best.x;out.r=x.k;out.via={k:best.r,pos:x.p.name};use(x.k,b.s,b.e);use(best.r,b.s,b.e);
-      (mv[x.k]=mv[x.k]||[]).push({s:b.s,e:b.e,to:pn,k:b.k,r:best.r,from:x.p.name});(runs[best.r]=runs[best.r]||[]).push({s:b.s,e:b.e,k:x.k,pos:x.p.name,swap:1});return}
+    /* 2. chain moves (up to 3 people): someone rated on this spot moves here, someone rated on their spot moves there, ...
+       ending with a Break runner rated on the last spot, or a spot that is not priority 1-4 at that time left open (Levi, Jan 1 2027) */
+    var fullB=function(x){return x.ws.some(function(w){return cov(w,b.s,b.e)})};
+    var Q=[{need:pn,path:[],used:{}}],found=null;Q[0].used[b.k]=1;
+    for(var d=0;d<4&&!found;d++){var NQ=[];Q.forEach(function(st){if(found)return;
+        if(st.path.length){var rr=runners.filter(function(r2){return!st.used[r2]&&comp(r2,st.need)});if(rr.length){found={path:st.path,r:pickR(rr,b.pick)};return}
+          var last=st.path[st.path.length-1];if(!KF(last.k,b.s)){found={path:st.path,r:'',open:1};return}}
+        if(d===3)return;
+        E.forEach(function(x){if(isBR(x.p)||st.used[x.k]||!fullB(x)||!comp(x.k,st.need)||!free(x.k,b.s,b.e))return;if(isOpt(x.p)&&!isExpoN(x.p.name))return;
+          var u={};Object.keys(st.used).forEach(function(z){u[z]=1});u[x.k]=1;NQ.push({need:x.p.name,path:st.path.concat([{k:x.k,from:x.p.name,to:st.need}]),used:u})})});
+      Q=NQ}
+    if(found){var P=found.path;out.r=P[0].k;out.via={k:P.length>1?P[1].k:(found.r||''),pos:P[0].from,open:P.length===1&&found.open};
+      P.forEach(function(m,ix){use(m.k,b.s,b.e);var nxt=ix+1<P.length?P[ix+1].k:found.r;(mv[m.k]=mv[m.k]||[]).push({s:b.s,e:b.e,to:m.to,k:b.k,r:nxt||'',from:m.from,open:!nxt})});
+      if(found.r){use(found.r,b.s,b.e);var L=P[P.length-1];(runs[found.r]=runs[found.r]||[]).push({s:b.s,e:b.e,k:L.k,pos:L.from,swap:1})}
+      out.chain=P.length;return}
     /* 3. nobody: say so; a spot that is not priority 1-4 then can stay open */
     out.low=!KF(b.k,b.s);out.anyR=runners.length});
   var v={by:by,runs:runs,mv:mv};COVC.set(su,{k:key,v:v});return v}
@@ -723,10 +733,10 @@ function shortN(n){var w=String(n||'').split(/\s+/);return w.length>1?w[0]+' '+w
 /* yellow line on a person's row: who covers their spot during their break */
 function covLine(su,k,mini){if(!covOn())return'';var C=brCover(su),c=C.by[k]||[],m=C.mv[k]||[],h='';
   c.forEach(function(v){if(v.skip)return;var t=hm(v.s)+'–'+hm(v.e);
-    if(!v.r){h+='<small class="sucov none" title="No one rated 6+ on '+H(v.pos)+' is free for this break">'+IC('cup')+' '+(mini?t+' '+(v.low?'open':'no cover'):'Break '+t+': '+(v.low?'spot stays open (low priority now)':'no one rated 6+ on '+H(v.pos)+' is free'))+'</small>';return}
+    if(!v.r){h+='<small class="sucov none" title="No one rated 6+ on '+H(v.pos)+' is free for this break">'+IC('cup')+' '+(mini?t+' '+(v.low?'open':'no cover'):'Break '+t+': '+(v.low?'spot stays open (low priority now)':'no one working then is rated 6+ on '+H(v.pos)+', even after moving people'))+'</small>';return}
     var nm=H(shortN(nameOf(su,v.r)));
     h+='<small class="sucov" title="'+H(nameOf(su,v.r))+' works '+H(v.pos)+' '+t+' while '+H(nameOf(su,k))+' is on break'+(v.via?'; '+H(nameOf(su,v.via.k))+' (Break runner) takes '+H(v.via.pos):' (Break runner)')+'">'+IC('cup')+' '+(mini?nm+' covers':'<b>'+nm+'</b> covers '+t+(v.via?' <i>moved from '+H(v.via.pos)+'</i>':' · break runner'))+'</small>'});
-  m.forEach(function(v){var t=hm(v.s)+'–'+hm(v.e);h+='<small class="sucov mv" title="For '+H(nameOf(su,v.k))+'’s break: '+H(nameOf(su,k))+' moves to '+H(v.to)+' and '+H(nameOf(su,v.r))+' (Break runner) takes '+H(v.from)+'">↪ '+(mini?'To '+H(v.to)+' '+t:t+' moves to <b>'+H(v.to)+'</b> · <b>'+H(shortN(nameOf(su,v.r)))+'</b> covers here')+'</small>'});
+  m.forEach(function(v){var t=hm(v.s)+'–'+hm(v.e),who=v.r?H(shortN(nameOf(su,v.r))):'';h+='<small class="sucov mv" title="For '+H(nameOf(su,v.k))+'’s break: '+H(nameOf(su,k))+' moves to '+H(v.to)+(v.r?' and '+H(nameOf(su,v.r))+' takes '+H(v.from):'; '+H(v.from)+' stays open (low priority then)')+'">↪ '+(mini?'To '+H(v.to)+' '+t:t+' moves to <b>'+H(v.to)+'</b> · '+(v.r?'<b>'+who+'</b> covers here':'this spot stays open'))+'</small>'});
   return h}
 /* the line on a Break runner's row: whose spots they cover */
 function runLine(su,k){var c=brCover(su).runs[k];if(!c||!c.length)return'<small class="subrf">No breaks to cover</small>';return'<small class="sucov run">'+IC('cup')+' Covers '+c.map(function(v){return H(shortN(nameOf(su,v.k)))+' on '+H(v.pos)+' '+hm(v.s)+'–'+hm(v.e)}).join(', ')+'</small>'}
