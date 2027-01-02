@@ -698,7 +698,7 @@ function fcTrainedOk(pn){return/^\s*(front\s*counter|fc\s*(runner|running|stuffe
    Running a break before the setup ends comes before a 3rd IPOS (Levi, Jan 1 2027) */
 function covKey(su,KF,E,k,m,away){if(!KF(k,m))return false;var hit=function(w){return(m>=w[0]&&m<w[1])||(m+1440>=w[0]&&m+1440<w[1])};var r=E.filter(function(x){return x.k===k&&!isBR(x.p)&&x.ws.some(hit)})[0];if(!r)return true;
   /* same position, someone else there who is the extra one then (2nd FC runner, 2nd Expo in 1-Expo hours...): this person can go, the other stays (Levi, Jan 1 2027) */
-  if(E.some(function(x){return x.p===r.p&&x.k!==k&&x.ws.some(hit)&&(away||[]).indexOf(x.k)<0&&!KF(x.k,m)}))return false;
+  var nmP=function(q){return String(q.name||'').trim().toLowerCase()};if(E.some(function(x){return(x.p===r.p||nmP(x.p)===nmP(r.p))&&x.k!==k&&x.ws.some(hit)&&(away||[]).indexOf(x.k)<0&&!KF(x.k,m)}))return false;
   if(!isIpos(r.p.name))return true;
   var n=E.filter(function(x){return isIpos(x.p.name)&&x.ws.some(hit)&&(away||[]).indexOf(x.k)<0}).map(function(x){return x.k}).filter(function(v,i,a){return a.indexOf(v)===i}).length;return n<=2}
 function covMin(date,m){m=((m%1440)+1440)%1440;var p=String(date||'').split('-'),d=p.length<3?-1:new Date(+p[0],+p[1]-1,+p[2]).getDay();
