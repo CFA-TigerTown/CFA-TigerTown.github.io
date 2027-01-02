@@ -549,6 +549,8 @@ function freeR(su,k){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)return[
     if(isTimed(p,x))blocksOf(su,p,x).forEach(function(w){bl.push(w)});else full=true})});
   if(!any||full)return[];var sh=dayShifts(su,k),win=sh.length?sh.map(function(x){return[Math.max(a,x.s),Math.min(z,x.e)]}).filter(function(w){return w[1]>w[0]}):[[a,z]];
   var out=[];win.forEach(function(w){var cur=[[w[0],w[1]]];bl.forEach(function(b){var nx=[];cur.forEach(function(c){if(b[1]<=c[0]||b[0]>=c[1]){nx.push(c);return}if(b[0]>c[0])nx.push([c[0],b[0]]);if(b[1]<c[1])nx.push([b[1],c[1]])});cur=nx});out=out.concat(cur)});
+  /* 5:30-6a does not count as free time (Levi, Jan 1 2027) */
+  out=out.map(function(r){var x=r[0],y=r[1];[330,1770].forEach(function(b){if(x>=b&&x<b+30)x=Math.min(y,b+30);if(y>b&&y<=b+30&&x<b)y=b});return[x,y]});
   return out.filter(function(r){return r[1]-r[0]>=15}).sort(function(x,y){return x[0]-y[0]})}
 function freeTxt(su,k){return freeR(su,k).map(function(r){return hm(r[0])+'–'+hm(r[1])}).join(', ')}
 /* IPOS people who share an IPOS hour with k cannot be k's buddy (they are busy at the same time) */
