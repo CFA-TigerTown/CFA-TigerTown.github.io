@@ -413,7 +413,7 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);var B0=ip
   if(reqOpen)msg+=' '+reqOpen+' required still open (not enough people).';else if(open.length)msg+=' '+open.length+' still open.';
   if(pr.pulled.length)msg+=' For the extra IPOS: '+pr.pulled.join('; ')+'.';
   if(nG)msg+=' IPOS kept to 4 an hour and 2 hours in a row: '+nG+' hour'+(nG>1?'s':'')+' moved to Break runner.';
-  var nBk=quietBreaks(su),nSet=brSettle(su);if(nBk)msg+=' '+nBk+' break'+(nBk>1?'s':'')+' planned.';if(nSet)msg+=' '+nSet+' on Break runner while they cover breaks.';
+  var nBk=quietBreaks(su),nSet=brSettle(su);if(nSet)quietBreaks(su);if(nBk)msg+=' '+nBk+' break'+(nBk>1?'s':'')+' planned.';if(nSet)msg+=' '+nSet+' on Break runner while they cover breaks.';
   toast(msg+' Check it, then Save.')}
 /* ---- Trainees: people with a training plan go on their priority position, paired with a trainer or team leader (Dec 26 2026) ---- */
 function npOf(k){var p=pRec(k);if(!p)return null;if(p.np!==undefined)return p.np;var pl=(p.plans||[]).filter(function(x){return x.status!=='done'&&x.steps.some(function(s){return!s.done&&s.pos})})[0];if(!pl)return null;var st=pl.steps.filter(function(s){return!s.done&&s.pos})[0];return{pos:st.pos,plan:pl.id,step:st.id,title:pl.title}}
@@ -1126,7 +1126,7 @@ function amBuild(date,side,fr){var part=side==='boh'?(t2m(fr.f)<630?'Breakfast':
   var su=tp?fromTpl(tp,date,fr.f,fr.t):blank(date,side,part,fr.f,fr.t);if(side==='boh'&&!su.part)su.part=part;
   diningSlot(su);
   /* Auto-fill talks to the screen as it goes; keep it quiet while making many */
-  var say=window.toast,dirty=S.dirty;window.toast=function(){};try{autoFill(su)}finally{window.toast=say;S.dirty=dirty}quietBreaks(su);brSettle(su);S.dirty=dirty;
+  var say=window.toast,dirty=S.dirty;window.toast=function(){};try{autoFill(su)}finally{window.toast=say;S.dirty=dirty}quietBreaks(su);if(brSettle(su))quietBreaks(su);S.dirty=dirty;
   return su}
 function amRun(){var am=S.am,days=amDays(am.a,am.b),side=am.side,jobs=[],res={made:[],had:[],nosched:[],failed:''};
   var frames=am.frames.slice().sort(function(x,y){return t2m(x.f)-t2m(y.f)});
@@ -1606,7 +1606,7 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
 
 /* 2 FC runners: add a second runner spot when the setup has only one (Levi, Dec 30 2026) */
 function fcRun2(su){var ix=[];su.pos.forEach(function(p,i){if(/^\s*fc\s*runner\s*$/i.test(p.name)&&!p.opt)ix.push(i)});if(ix.length!==1)return;var p0=su.pos[ix[0]],c=JSON.parse(JSON.stringify(p0));c.people=[];delete c.id;su.pos.splice(ix[0]+1,0,c)}
-function autoFill(su,aces){if(!S.orgTried&&!(S.orgLd&&S.orgCat)&&!su._orgW){su._orgW=1;toast('Loading the org chart…');orgLoad().then(function(){autoFill(su,aces)});return}delete su._orgW;var B0=ipSnap(su);catPlace(su);ensureBR(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var CI=carryInfo(su),R=hourFill(su,aces,CI?{bonus:CI.bonus}:{});if(R){ipGuard(su,B0);applyIpos(su);var nBk=quietBreaks(su),nSet=brSettle(su);chg();render();
+function autoFill(su,aces){if(!S.orgTried&&!(S.orgLd&&S.orgCat)&&!su._orgW){su._orgW=1;toast('Loading the org chart…');orgLoad().then(function(){autoFill(su,aces)});return}delete su._orgW;var B0=ipSnap(su);catPlace(su);ensureBR(su);if(su.side==='foh'){su.pos.forEach(function(p){if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name)&&!p.opt)p.req=true});fcReq(su);fcRun2(su);expoClose(su);var nD0=diningSlot(su);applyIpos(su);var CI=carryInfo(su),R=hourFill(su,aces,CI?{bonus:CI.bonus}:{});if(R){ipGuard(su,B0);applyIpos(su);var nBk=quietBreaks(su),nSet=brSettle(su);if(nSet)quietBreaks(su);chg();render();
     var m0=(nD0?nD0+' in Dining room. ':'')+(R.nK+R.nR?'Placed by the hour: '+R.nK+' on positions they know'+(R.nR?', '+R.nR+' not rated there':'')+'. ':'Nothing new to place. ')+(R.open?'Not enough people for: '+R.openNames.join(', ')+' in some hours.':'Every required spot is filled every hour.')+(R.noR&&R.noR.length?' No one rated 6+ was free for '+R.noR.join(', ')+' in some hours, so it is left open.':'');
     toast(m0+(nBk?' '+nBk+' break'+(nBk>1?'s':'')+' planned.':'')+(nSet?' '+nSet+' on Break runner while they cover breaks.':'')+' Check it, then Save.');return}}
   var nD=diningSlot(su),P=pool(su),left={},byK={};P.forEach(function(p){var l=total(su,p.k)-placed(su,p.k);if(l>0&&!unavR(su,p.n).length){left[p.k]=l;byK[p.k]=p}});
@@ -1827,15 +1827,15 @@ function autoBreaks(su,btn){var a=t2m(su.from),z=t2m(su.to);if(a==null||z==null)
   var done={};L2.forEach(function(o){o.e.b.forEach(function(x){var m=x.st?Math.round((x.t0-new Date(x.t0).setHours(0,0,0,0))/60000):t2m(x.at);if(m!=null){var s=st0(o);done[s]=Math.max(done[s]||0,m)}})});
   var floorFor=function(s){var f=0;Object.keys(done).forEach(function(k){if(+k<s)f=Math.max(f,done[k])});return f};
   L2.sort(function(p,q){return st0(p)-st0(q)||p.p.n.localeCompare(q.p.n)}).forEach(function(o){var k=o.p.k,e=JSON.parse(JSON.stringify(o.e)),sh=dayShifts(su,k),ch=false;if(!sh.length)return;
-    var s0=sh[0].s,s1=sh[sh.length-1].e,mine=posOf(su,k),fr=freeR(su,k);
+    var s0=sh[0].s,s1=sh[sh.length-1].e,mine=posOf(su,k),fr=freeR(su,k),SEAM=[];su.pos.forEach(function(p){if(isBR(p))return;p.people.forEach(function(y){if(y.k!==k||y.bz)return;(isRot(p)&&!y.from&&!y.to?rotBlocks(su,p,y):[spanOf(su,p,y)]).forEach(function(w){if(w&&w[1]<z)SEAM.push(w[1])})})});/* when a position ends (for example IPOS 6-8 at 8), the break goes right then (Levi, Jan 1 2027) */
     e.b.forEach(function(x){if(x.st||x.at)return;var best=null,bs=1e9,fl=S.brkPlus?0:floorFor(s0);/* Fit more also lets a later arrival go before an earlier one */
       [[120,60],[60,30],[30,0]].some(function(g){var lo=Math.max(a0,s0+g[0],fl,now>=0?Math.ceil(now/5)*5:0),hi=s1-g[1]-x.min;if(!inO(z))hi=Math.min(hi,z-x.min);
         for(var t=Math.ceil(Math.max(lo,FIRST)/5)*5;t<=hi;t+=5){if(t<LUNCH[1]&&t+x.min>LUNCH[0])continue;if(t<z&&t+x.min>z)continue;if(t>=z){var XL=inO(t);if(!XL)continue;var xe=t2m(XL.to);if(xe<=t2m(XL.from))xe+=1440;if(t+x.min>xe)continue}
           /* staggered: never two starts at the same time; never more than CAP out at once (whole side) */
-          var tt=t,same=LIM.foh&&busy.filter(function(b){return b.s===tt}).length>=1+(S.brkPlus||0);if(same)continue;var mx=0;for(var u=t;u<t+x.min;u+=5){var c=0;busy.forEach(function(b){if(u>=b.s&&u<b.e)c++});if(c>mx)mx=c}if(mx>=CAP)continue;
+          var tt=t,seam=SEAM.indexOf(t)>=0,same=!seam&&LIM.foh&&busy.filter(function(b){return b.s===tt}).length>=1+(S.brkPlus||0);if(same)continue;var mx=0;for(var u=t;u<t+x.min;u+=5){var c=0;busy.forEach(function(b){if(u>=b.s&&u<b.e)c++});if(c>mx)mx=c}if(mx>=CAP)continue;
           /* 3 or more out at once: starts spread out, never at the same minute (Levi: the 10-minute gap was only an example), and only while every key spot is covered by a Break runner (Levi, Jan 1 2027) */
           if(LIM.foh&&mx>=2){var tm=t%1440,te=tm+x.min;if((tm<780&&te>660)||(tm<1140&&te>1020))continue;/* 11a-1p and 5p-7p: at most 2 out at once (Levi, Jan 1 2027) */if(busy.some(function(b){return Math.abs(b.s-tt)<5}))continue;var kOK=true;for(var u2=t;u2<t+x.min;u2+=5){var kc=KF(k,u2)?1:0,rn=0;busy.forEach(function(b){if(u2>=b.s&&u2<b.e&&KF(b.k,u2))kc++});Object.keys(BRW).forEach(function(r){if(r===k)return;if(!BRW[r].some(function(w){return u2>=w[0]&&u2<w[1]}))return;if(busy.some(function(b){return b.k===r&&u2>=b.s&&u2<b.e}))return;rn++});if(kc>rn){kOK=false;break}}if(!kOK)continue}
-          var sc=t-lo+mx*20;if(fr.some(function(r){return tt>=r[0]&&tt+x.min<=r[1]}))sc-=400;
+          var sc=t-lo+mx*20;if(fr.some(function(r){return tt>=r[0]&&tt+x.min<=r[1]}))sc-=400;if(seam)sc-=600;
           busy.forEach(function(b){if(t<b.e&&t+x.min>b.s){if(b.p.some(function(q){return mine.indexOf(q)>=0}))sc+=120;if(b.k===e.bud||(su.brk&&su.brk[b.k]&&su.brk[b.k].bud===k))sc+=200}});
           if(t>=z)sc+=250;/* the later setup can run it, but this setup comes first (Levi, Jan 1 2027) */if(LIM.foh){var fz=feasAt(k,t,t+x.min,busy);if(!fz)sc+=100000;else{var nu=fz.filter(function(r){return!busy.some(function(b){return(b.u||[]).indexOf(r)>=0})}).length;sc+=15*Math.max(0,fz.length-1)+10*nu}}/* fewest moving parts: fewer people moved, and people already covering are reused (Levi, Jan 1 2027) *//* 6a-10a and every setup: running a break comes before a priority 5+ spot (Levi, Jan 1 2027) *//* times where the break can be covered come first */
           if(sc<bs){bs=sc;best=t}}
