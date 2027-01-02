@@ -1576,7 +1576,7 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
     var hm0=h[0]%1440,slowPM=(hm0>=840&&hm0<1020)||hm0>=1140||hm0<300;/* priority matrix (Levi, Dec 30 2026): in slow hours (2p-5p, 7p-close) extras are not filled; those people run breaks */
     var dsmFirst=-1;spots.forEach(function(i){if(dsmFirst<0&&(/^\s*(dt\s*)?matcher\s*$/i.test(su.pos[i].name)||/^\s*drinks?\s*support\s*$/i.test(su.pos[i].name)))dsmFirst=i});
-    var tier=function(i){var p=su.pos[i];if(lowBR(su,i,h[0]))return 8.5;if(lowSpot(su,i,h[0]))return 8;if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;
+    var tier=function(i){var p=su.pos[i];if(lowBR(su,i,h[0]))return 8.5;if(isIpos(p.name)&&!reqAtH(p,h)&&Math.floor((h[0]%1440)/60)===6)return 9;/* 6a-7a: 2 on IPOS, every day (Levi, Jan 1 2027) */if(lowSpot(su,i,h[0]))return isExpoN(p.name)?3.4:8;/* a 2nd Expo always comes before a 3rd IPOS (Levi, Jan 1 2027) */if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;
       var isDSM=/^\s*(dt\s*)?matcher\s*$/i.test(p.name)||/^\s*drinks?\s*support\s*$/i.test(p.name),is2R=/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h);
       if(slowPM&&!reqAtH(p,h)&&(isDSM||is2R||fcExtra(p,i,h)||isIpos(p.name)))return 9;
       if(isDSM&&!reqAtH(p,h)&&!((hm0>=720&&hm0<780)||(hm0>=1020&&hm0<1140))&&dsmFirst>=0&&i!==dsmFirst)return 9;/* outside 12-1 and 5-7 one person covers Matcher and Drinks Support (Levi, Dec 30 2026) */
