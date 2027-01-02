@@ -129,6 +129,19 @@ function setBuddy(su,k,v){var ent=function(x){return JSON.parse(JSON.stringify((
   var a=ent(k);a.bud=v;a.bn=v?nameOf(su,v):'';touch(k,a);if(v){var b=ent(v);b.bud=k;b.bn=nameOf(su,k);touch(v,b)}
   su.brk=su.brk||{};Object.keys(out).forEach(function(x){su.brk[x]=out[x]});render();
   if(!su.id){chg();return}var keep=S.dirty;call({op:'subrkall',id:su.id,brk:out}).then(function(){S.dirty=S.dirty||keep;render()},function(er){toast(er.message)})}
+/* Dynamic breaks (Levi, Jan 1 2027): when a break starts late, the next breaks set within 30 minutes of it move back by the same
+   minutes, one after another. A break stays at its time if going then still leaves every key (required) spot covered by a Break runner
+   and keeps to the "most on break at once" limit. */
+function brkShift(su,k,x){if(su.date!==today())return 0;var at=t2m(x.at),st=nowMin();if(at==null||st-at<1)return 0;var d=st-at,L=autoLim(su);
+  var KEY={},BRW={};su.pos.forEach(function(p){p.people.forEach(function(y){if(y.bz||!y.k)return;if(isBR(p)){var w=spanOf(su,p,y);if(w)(BRW[y.k]=BRW[y.k]||[]).push(w)}else if(isReq(p)&&!isOpt(p))KEY[y.k]=1})});
+  var busy=[{k:k,s:st,e:st+(x.min||30)}];brkList(su).forEach(function(o){o.e.b.forEach(function(y){if(o.p.k===k&&y===x)return;if(y.st==='on'){var s0=Math.round((y.t0-new Date(y.t0).setHours(0,0,0,0))/60000);busy.push({k:o.p.k,s:s0,e:s0+y.min})}})});
+  var Q=[];brkList(su).forEach(function(o){if(o.p.k===k)return;o.e.b.forEach(function(y,i){if(!y.st&&y.at&&t2m(y.at)>at)Q.push({k:o.p.k,e:o.e,i:i,t:t2m(y.at),min:y.min||30})})});Q.sort(function(a,b){return a.t-b.t});
+  var prevO=at,prevN=st,moved=0,ch={};
+  Q.forEach(function(q){if(q.t-prevO>30)return;var ok=true;for(var u=q.t;u<q.t+q.min;u+=5){var out=1,kc=KEY[q.k]?1:0,rn=0;busy.forEach(function(b){if(u>=b.s&&u<b.e){out++;if(KEY[b.k])kc++}});Object.keys(BRW).forEach(function(r){if(r===q.k||!BRW[r].some(function(w){return u>=w[0]&&u<w[1]}))return;if(busy.some(function(b){return b.k===r&&u>=b.s&&u<b.e}))return;rn++});if(out>L.cap||(KEY[q.k]&&kc>rn)||(L.lunch&&u%1440>=720&&u%1440<780)){ok=false;break}}
+    var nt=q.t;if(!ok){nt=q.t+Math.max(0,prevN-prevO);if(nt===q.t)nt=q.t+d}
+    if(nt!==q.t){var e=ch[q.k]||JSON.parse(JSON.stringify(q.e));e.b[q.i].at=m2t(nt);ch[q.k]=e;moved++}
+    busy.push({k:q.k,s:nt,e:nt+q.min});prevO=q.t;prevN=nt});
+  Object.keys(ch).forEach(function(k2){setBrk(su,k2,ch[k2])});return moved}
 function setBrk(su,k,e){e=JSON.parse(JSON.stringify(e));delete e.auto;e.upd=Date.now();su.brk=su.brk||{};su.brk[k]=e;render();
   if(!su.id){chg();toast('Save the setup to keep breaks.');return}
   var keep=S.dirty;call({op:'subrk',id:su.id,k:k,n:nameOf(su,k),brk:e}).then(function(){S.dirty=keep;render()},function(er){toast(er.message)})}
@@ -845,7 +858,7 @@ window.suRulesCard=function(el){if(!el)return;
     if(!S.busy){S.busy=true;call({op:'get'}).then(function(){S.busy=false;suRulesCard(document.getElementById('ad_brk'))},function(e){S.busy=false;el.innerHTML='<div class="card trerr">'+H(e.message)+'</div>'})}return}
   el.innerHTML='<div class="card"><div class="trsecthead"><h3 style="margin:0">'+IC('cup')+' Break rules</h3><button id="ad_rules">Edit</button></div>'+(rules().length?rules().map(function(r,i){return'<p class="small brule"><b>Rule '+(i+1)+'.</b> '+rtxt(r)+'</p>'}).join(''):'<p class="small">No rules. No breaks are planned.</p>')+'<p class="small brule">Auto-schedule: first in goes first. <b>FOH</b> breaks from <b>'+H(tl(bFirst2()))+'</b> when more than <b>'+bBig()+'</b> on the setup, otherwise <b>'+H(tl(bFirst()))+'</b>; at most <b>'+bCap()+'</b> out at once; none from 12 to 1. <b>BOH</b>: no limits.</p></div>';
   var b=document.getElementById('ad_rules');if(b)b.onclick=function(){S.rl=JSON.parse(JSON.stringify(rules()));S.view='rules';S.rlFrom='admin';location.hash='setups';window.scrollTo(0,0)}};
-window.suDbg=function(){return{S:S,brkList:brkList,lateIn:lateIn,tpls:tpls,asText:asText,freeR:freeR,dayShifts:dayShifts,isLeader:isLeader,rating:rating,leadBag:leadBag,aceNine:aceNine,areaOf:function(su,n){var c=areaCols(su.side),a=areaOf(su.side,n,c,su.part);return c[a]?c[a].n:"?"}}};window.suDbg2=function(n){return skillFor(n)};
+window.suDbg=function(){return{S:S,brkShift:brkShift,brkList:brkList,lateIn:lateIn,tpls:tpls,asText:asText,freeR:freeR,dayShifts:dayShifts,isLeader:isLeader,rating:rating,leadBag:leadBag,aceNine:aceNine,areaOf:function(su,n){var c=areaCols(su.side),a=areaOf(su.side,n,c,su.part);return c[a]?c[a].n:"?"}}};window.suDbg2=function(n){return skillFor(n)};
 function tmpl(su){return su.side==='foh'?T.foh:(su.part==='Breakfast'?T.bohB:T.bohL)}
 function fcCount(su){return su.pos.filter(function(p){return p.name===FC}).length}
 
@@ -1580,7 +1593,7 @@ function wireSheet(box,su){var q=function(s){return box.querySelectorAll('.sush 
   if(sh.t==='brks'){wireBrkBoard(box,su);q('[data-bopen]').forEach(function(b){b.onclick=function(){S.sheet={t:'per',k:b.dataset.bopen,back:'brks'};render()}});return}
   if(sh.t!=='per')return;var k=sh.k,cur=function(){return JSON.parse(JSON.stringify(plan(su,k)||{b:[],bud:'',bn:'',note:''}))};
   q('[data-btap]').forEach(function(b){b.onclick=function(){var i=+b.dataset.btap,e=cur(),x=e.b[i];
-    if(!x.st){x.st='on';x.t0=Date.now();S.arm='';setBrk(su,k,e);toast('Break started for '+nameOf(su,k)+'.')}
+    if(!x.st){var mv=brkShift(su,k,x);x.st='on';x.t0=Date.now();S.arm='';setBrk(su,k,e);toast('Break started for '+nameOf(su,k)+'.'+(mv?' '+mv+' next break'+(mv>1?'s':'')+' moved back.':''))}
     else if(x.st==='on'){S.arm=S.arm==='bk'+k+'.'+i?'':'bk'+k+'.'+i;render()}}});
   q('[data-bdone]').forEach(function(b){b.onclick=function(){var e=cur(),x=e.b[+b.dataset.bdone];x.st='done';x.t1=Date.now();S.arm='';setBrk(su,k,e)}});
   q('[data-bcan]').forEach(function(b){b.onclick=function(){var e=cur(),x=e.b[+b.dataset.bcan];x.st='';x.t0=0;S.arm='';setBrk(su,k,e)}});
@@ -1623,7 +1636,7 @@ function brkBoard(su){var R=[];brkList(su).forEach(function(o){o.e.b.forEach(fun
   return h}
 function wireBrkBoard(box,su){var q=function(s){return box.querySelectorAll('.sush '+s)};var bp=box.querySelector('.sush #bk_plus');if(bp)bp.onclick=function(){S.brkPlus=(S.brkPlus||0)+1;autoBreaks(su,bp)};
   var get=function(v){var a=v.split('|'),k=a[0],e=JSON.parse(JSON.stringify(plan(su,k)||{b:[],bud:'',bn:'',note:''}));return{k:k,i:+a[1],e:e}};
-  q('[data-bkgo]').forEach(function(b){b.onclick=function(){var o=get(b.dataset.bkgo),x=o.e.b[o.i];if(!x)return;x.st='on';x.t0=Date.now();S.brkSet=0;S.brkMiss=null;setBrk(su,o.k,o.e);toast(nameOf(su,o.k).split(' ')[0]+' is on break.')}});
+  q('[data-bkgo]').forEach(function(b){b.onclick=function(){var o=get(b.dataset.bkgo),x=o.e.b[o.i];if(!x)return;var mv=brkShift(su,o.k,x);x.st='on';x.t0=Date.now();S.brkSet=0;S.brkMiss=null;setBrk(su,o.k,o.e);toast(nameOf(su,o.k).split(' ')[0]+' is on break.'+(mv?' '+mv+' next break'+(mv>1?'s':'')+' moved back.':''))}});
   q('[data-bkdone]').forEach(function(b){b.onclick=function(){var o=get(b.dataset.bkdone),x=o.e.b[o.i];if(!x)return;x.st='done';x.t1=Date.now();setBrk(su,o.k,o.e)}});
   q('[data-bkcan]').forEach(function(b){b.onclick=function(){var o=get(b.dataset.bkcan),x=o.e.b[o.i];if(!x)return;x.st='';x.t0=0;setBrk(su,o.k,o.e)}});
   q('[data-bkat]').forEach(function(b){b.onchange=function(){var o=get(b.dataset.bkat);if(!o.e.b[o.i])return;o.e.b[o.i].at=b.value;setBrk(su,o.k,o.e)}});
