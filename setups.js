@@ -335,13 +335,24 @@ function ipGuard(su,before){if(!su||su.side!=='foh')return 0;var s0=t2m(su.from)
 /* Drinks Support: not filled before 10a Mon-Thu, 9a Fri, 8a Sat (Levi, Jan 1 2027) */
 function dsFrom(date){var p=String(date||'').split('-');if(p.length<3)return 600;var d=new Date(+p[0],+p[1]-1,+p[2]).getDay();return d===5?540:d===6?480:600}
 function isDSup(n){return/^\s*drinks?\s*support\s*$/i.test(String(n||''))}
+/* hours where 1 on Expo is enough: 6-7a every day; 8-9p Mon-Thu; 9-10p Fri-Sat (Levi, Jan 1 2027) */
+function oneExpo(date,m){m=((m%1440)+1440)%1440;if(m>=360&&m<420)return true;var p=String(date||'').split('-');if(p.length<3)return false;var d=new Date(+p[0],+p[1]-1,+p[2]).getDay();if(d>=1&&d<=4)return m>=1200&&m<1260;if(d===5||d===6)return m>=1260&&m<1320;return false}
+/* Lower priority, not off (Levi, Jan 1 2027): these spots are filled only after every other spot, with people left over, before Break runner.
+   Mobile drinks and Desserts before 10a; Drinks Support before 10a Mon-Thu, 9a Fri, 8a Sat;
+   the 2nd Expo 6-7a every day, 8-9p Mon-Thu, 9-10p Fri-Sat. */
+function isExpoN(n){return/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(String(n||''))}
+function lowSpot(su,i,m){var p=su.pos[i],n=p.name;m=((m%1440)+1440)%1440;
+  if(isMobileDr(n)&&m<600)return true;if(/^\s*desserts?\s*$/i.test(n)&&m<600)return true;if(isDSup(n)&&m<dsFrom(su.date))return true;
+
+  if(isExpoN(n)&&oneExpo(su.date,m)){var first=-1;su.pos.forEach(function(q,k){if(first<0&&isExpoN(q.name)&&!isOpt(q))first=k});return i!==first}
+  return false}
 function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);var B0=ipSnap(su);if(b<=a)b+=1440;if(s0!=null&&a<s0&&a+1440<=t2m(su.to)+1440){}
   var len=b-a,ovl=function(x,y){if(x==null||y==null)return len;if(y<=x)y+=1440;return Math.max(0,Math.min(b,y)-Math.max(a,x))};
   var span=function(e,p){return[t2m(e.from||p.from||su.from),t2m(e.to||p.to||su.to)]};
   var busy=function(k){return su.pos.some(function(p){return p.people.some(function(e){if(e.k!==k)return false;var w=span(e,p);return ovl(w[0],w[1])>0})})};
   var covW=function(pe){if(!pe.sh.length)return 1;var o=0;pe.sh.forEach(function(x){o+=Math.max(0,Math.min(b,x.e)-Math.max(a,x.s))});return Math.min(1,o/len)};
   var byK={},left={};pool(su).forEach(function(pe){if(unavR(su,pe.n).some(function(w){return w[0]<b&&w[1]>a}))return;if(!busy(pe.k)&&covW(pe)>=0.5){byK[pe.k]=pe;left[pe.k]=1}});
-  var open=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(ovl(t2m(p.from||su.from),t2m(p.to||su.to))<=0)return;if(/secondary\s*bag/i.test(p.name)&&!(ovl(660,840)>0||ovl(1020,1140)>0))return;if(isMobileDr(p.name)&&ovl(600,1440)<=0)return;if(isDSup(p.name)&&a%1440<dsFrom(su.date))return;if(/^\s*dining\s*room\s*$/i.test(p.name))return;
+  var open=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(ovl(t2m(p.from||su.from),t2m(p.to||su.to))<=0)return;if(/secondary\s*bag/i.test(p.name)&&!(ovl(660,840)>0||ovl(1020,1140)>0))return;if(/^\s*dining\s*room\s*$/i.test(p.name))return;
     if(p.people.some(function(e){var w=span(e,p);return ovl(w[0],w[1])>0}))return;open.push(i)});
   var lbl=rng(f,t);
   if(!open.length){toast('Every position has someone from '+lbl+'.');render();return}
@@ -354,7 +365,7 @@ function windowFill(su,aces,f,t){var a=t2m(f),b=t2m(t),s0=t2m(su.from);var B0=ip
     for(var g=0;g<200;g++){var best=null,bc=1e9;mine().forEach(function(i){var c=knowers(i).length;if(c&&c<bc){bc=c;best=i}});if(best==null)break;
       var cands=knowers(best),score=function(k){return open.filter(function(j){return knows(su,k,su.pos[j].name)>0}).length+Math.random()*0.9};cands.sort(function(x,y){return score(x)-score(y)});put(best,cands[0]);nK++}
     mine().sort(function(){return Math.random()-0.5}).forEach(function(i){var ks=Object.keys(left).filter(function(k){return allowed(su,i,k,aces)});if(!ks.length)return;var good=ks.filter(function(k){return knows(su,k,su.pos[i].name)!==0});var pick=good.length?good:ks;put(i,pick[Math.floor(Math.random()*pick.length)]);nR++})};
-  phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}));phase(open.slice());
+  var lowW=function(i){return lowSpot(su,i,a)};phase(open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt&&!lowW(i)}));phase(open.filter(function(i){return!lowW(i)}));phase(open.slice());/* low spots last (Levi, Jan 1 2027) */
   var nG=ipGuard(su,B0);applyIpos(su);var pr={n:0,pulled:[]};
   chg();render();var reqOpen=open.filter(function(i){return isReq(su.pos[i])&&!su.pos[i].reqAt}).length;
   var msg=lbl+': '+(aces?nA+' aces on their best positions, ':'')+nK+' on positions they know'+(nR?', '+nR+' at random':'')+'.';
@@ -1417,12 +1428,12 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
   var score=function(k,i,hi){var p=su.pos[i],r=knows(su,k,p.name),sc=r>0?10+r:r==null?5:0;if(home[k]===i)sc+=30;if(opt.bonus)sc+=opt.bonus(k,i);if(isBagPrim(su,i)){if(isLd(k))sc+=15;var nx=hrs[hi+1];if(nx&&!(busy[k]&&busy[k][hi+1])&&onAt(k,nx[0],nx[1]))sc+=10;}/* baggers: leaders first, and someone who can stay at least 2 hours */if(isRot(p)&&plan[i]&&Object.keys(plan[i]).some(function(j){return plan[i][j]===k}))sc+=60;if(isRot(p)&&Object.keys(plan).some(function(x){return +x!==+i&&isRot(su.pos[x])&&Object.keys(plan[x]).some(function(j){return plan[x][j]===k})}))sc-=60;/* rotation IPOS (e.g. IPOS 10 & 12): same person for both hours */if(catOf(p)==='expo'){for(var q=hi+1;q<hi+4&&q<hrs.length;q++){if(busy[k]&&busy[k][q]||!onAt(k,hrs[q][0],hrs[q][1]))break;sc+=4}sc-=3*expoTot(k,hi)}
     if(aces&&r>0)sc+=r*2;if(home[k]!=null&&home[k]!==i&&!isIpos(p.name))sc-=8;return sc+Math.random()*0.5};
   hrs.forEach(function(h,hi){
-    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(isRot(p)){if(!ipRanges(su,p).some(function(r){return ov(r,h)}))return}else{var w=spotWin(p);if(!w||!ov(w,h))return}if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;if(/^\s*desserts?\s*$/i.test(p.name)&&h[0]%1440<600)return;/* no Desserts before 10a (Levi, Dec 30 2026) */if(pmFOH&&isMobileDr(p.name))return;if(isDSup(p.name)&&h[0]%1440<dsFrom(su.date))return;if(/^\s*dining\s*room\s*$/i.test(p.name))return;/* Dining room: only the dining room people, placed by diningSlot (Levi, Jan 1 2027) */if(isMobileDr(p.name)&&h[0]%1440<600)return;/* Mobile drinks: no one before 10a (Levi, Jan 1 2027) */if(/^\s*desserts?\s*$/i.test(p.name)&&h[0]%1440<600)return;/* no Desserts person before 10a (Levi, Dec 30 2026) *//* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
+    var spots=[];su.pos.forEach(function(p,i){if(isOpt(p))return;if(isRot(p)){if(!ipRanges(su,p).some(function(r){return ov(r,h)}))return}else{var w=spotWin(p);if(!w||!ov(w,h))return}if(isIpos(p.name)&&h[0]>=CLOSE_M&&h[0]<CLOSE_M+120)return;if(/secondary/i.test(p.name)&&!((h[0]>=660&&h[0]<840)||(h[0]>=1020&&h[0]<1140)))return;if(lateOff(p,h))return;/* no Desserts before 10a (Levi, Dec 30 2026) */if(pmFOH&&isMobileDr(p.name))return;if(/^\s*dining\s*room\s*$/i.test(p.name))return;/* Dining room: only the dining room people (Levi, Jan 1 2027) *//* Mobile drinks: no one before 10a (Levi, Jan 1 2027) *//* no Desserts person before 10a (Levi, Dec 30 2026) *//* Mobile drinks: not filled on the 2p-close FOH setup (Levi, Dec 30 2026) *//* secondary bagger only 11-2 and 5-7 (Levi) */if(cover[i]&&cover[i][hi])return;spots.push(i)});
     /* order: Expo, then required spots one round at a time by position, then normal */
     var grp={},rnd={};spots.forEach(function(i){var nm=su.pos[i].name;rnd[i]=(grp[nm]=(grp[nm]||0)+1)-1});
     var hm0=h[0]%1440,slowPM=(hm0>=840&&hm0<1020)||hm0>=1140||hm0<300;/* priority matrix (Levi, Dec 30 2026): in slow hours (2p-5p, 7p-close) extras are not filled; those people run breaks */
     var dsmFirst=-1;spots.forEach(function(i){if(dsmFirst<0&&(/^\s*(dt\s*)?matcher\s*$/i.test(su.pos[i].name)||/^\s*drinks?\s*support\s*$/i.test(su.pos[i].name)))dsmFirst=i});
-    var tier=function(i){var p=su.pos[i];if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;
+    var tier=function(i){var p=su.pos[i];if(lowSpot(su,i,h[0]))return 8;if(/^\s*expo(\s*\d[\d\s\-–]*)?\s*$/i.test(p.name))return 0;
       var isDSM=/^\s*(dt\s*)?matcher\s*$/i.test(p.name)||/^\s*drinks?\s*support\s*$/i.test(p.name),is2R=/^\s*fc\s*runner\s*$/i.test(p.name)&&rnd[i]>=1&&!reqAtH(p,h);
       if(slowPM&&!reqAtH(p,h)&&(isDSM||is2R||fcExtra(p,i,h)||isIpos(p.name)))return 9;
       if(isDSM&&!reqAtH(p,h)&&!((hm0>=720&&hm0<780)||(hm0>=1020&&hm0<1140))&&dsmFirst>=0&&i!==dsmFirst)return 9;/* outside 12-1 and 5-7 one person covers Matcher and Drinks Support (Levi, Dec 30 2026) */
@@ -1438,7 +1449,7 @@ var expoTot=function(k,hi){var n=0;Object.keys(EX||{}).length;if(EX&&EX[k])Objec
     spots.slice().forEach(function(i){if(!isRot(su.pos[i])||!plan[i]||!reqAtH(su.pos[i],h))return;var ks=Object.keys(plan[i]).filter(function(j){return +j<hi}).map(function(j){return plan[i][j]}),k=ks[ks.length-1];if(!k||free.indexOf(k)<0)return;if(!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
     spots.slice().forEach(function(i){if(tier(i)>=3)return;var last=hi>0&&plan[i]&&plan[i][hi-1],k=last&&free.indexOf(last)>=0&&home[last]===i?last:free.filter(function(k){return home[k]===i&&!(catOf(su.pos[i])==='expo'&&plan[i]&&plan[i][hi-1]&&plan[i][hi-1]!==k)})[0];if(!k||!(allowed(su,i,k,aces)&&okRun(k,i,hi))||!okR(k,i,h))return;take(i,k)});
     function take(i,k){(plan[i]=plan[i]||{})[hi]=k;free.splice(free.indexOf(k),1);spots.splice(spots.indexOf(i),1);if(!isIpos(su.pos[i].name)){if(catOf(su.pos[i])==='expo'){if(home[k]!==i){prevH[k]=home[k];home[k]=i}}else if(home[k]==null)home[k]=i}}
-    spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)});
+    spots.slice().sort(function(a,b){return(minR(su.pos[b],h)?1:0)-(minR(su.pos[a],h)?1:0)}).forEach(function(i){var c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)&&home[k]==null});if(!c.length&&(tier(i)<2||tier(i)>=8||minR(su.pos[i],h)))c=free.filter(function(k){return allowed(su,i,k,aces)&&okRun(k,i,hi)&&okR(k,i,h)});
       if(!c.length)return;c.sort(function(a,b){return score(b,i,hi)-score(a,i,hi)});var k=c[0];if(knows(su,k,su.pos[i].name)>0)nK++;else nR++;take(i,k)});
     /* still open and required: move someone off a normal (not required) spot for this hour */
     var T={};su.pos.forEach(function(p,i){T[i]=tier(i)});
