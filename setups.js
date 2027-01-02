@@ -1694,6 +1694,16 @@ function brkAutoOpen(su){var need=0;brkList(su).forEach(function(o){o.e.b.forEac
 function canEdit(su){try{return S.mode!=='view'||!su.id||LV()>=2}catch(e){return true}}
 function brkRunners(su,k){var bi=-1;su.pos.forEach(function(p,ix){if(isBR(p))bi=ix});return bi<0?[]:su.pos[bi].people.map(function(x){return x.k}).filter(function(v,ix,a){return v!==k&&a.indexOf(v)===ix})}
 function brkWhere(su,k){var o=[];su.pos.forEach(function(p){if(isBR(p))return;p.people.forEach(function(x){if(x.k===k&&!x.bz&&o.indexOf(p.name)<0)o.push(p.name)})});return o}
+/* the break plan for one break, step by step, for the Breaks board (shown even when Break cover is hidden on the positions) */
+function covPlan(su,k,x){var C=brCover(su),s=x.st==='on'?Math.round((x.t0-new Date(x.t0).setHours(0,0,0,0))/60000):t2m(x.at);if(s==null)return null;var a0=t2m(su.from);if(a0!=null&&s<a0-120)s+=1440;
+  var v=(C.by[k]||[]).filter(function(y){return y.s===s})[0];if(!v)return null;if(v.skip)return{skip:1};var steps=[];
+  if(v.r&&!v.via){steps.push({who:v.r,txt:'covers '+v.pos,br:1})}
+  else if(v.r){var cur=v.r,guard=0;while(cur&&guard++<5){var m=(C.mv[cur]||[]).filter(function(y){return y.s===s&&y.k===k})[0];if(!m)break;steps.push({who:cur,txt:'moves '+m.from+' → '+m.to});
+      if(!m.r){steps.push({open:m.from});break}var nx=(C.mv[m.r]||[]).filter(function(y){return y.s===s&&y.k===k})[0];if(!nx){steps.push({who:m.r,txt:'covers '+m.from,br:1});break}cur=m.r}}
+  return{v:v,steps:steps}}
+function planHtml(su,k,x){var P=covPlan(su,k,x);if(!P||P.skip)return'';var v=P.v,t=hm(v.s)+'–'+hm(v.e);
+  if(!v.r)return'<div class="bkplan none">'+IC('cup')+' <span>'+(v.low?'<b>'+H(v.pos)+'</b> stays open '+t+' (low priority then).':'No cover: no one working '+t+' is rated 6+ on <b>'+H(v.pos)+'</b>.')+'</span></div>';
+  return'<div class="bkplan"><div class="bkplt">'+IC('cup')+' Cover plan '+t+'</div><ol>'+P.steps.map(function(st){return st.open?'<li><b>'+H(st.open)+'</b> stays open (low priority then)</li>':'<li><b>'+H(shortN(nameOf(su,st.who)))+'</b>'+(st.br?' (break runner)':'')+' '+H(st.txt)+'</li>'}).join('')+'</ol></div>'}
 function brkBoard(su){var R=[];brkList(su).forEach(function(o){o.e.b.forEach(function(x,i){R.push({k:o.p.k,n:o.p.n,sh:o.p.sh,e:o.e,x:x,i:i,st:bState(su,x)})})});
   var G={now:[],next:[],need:[],done:[]};R.forEach(function(r){(r.st==='on'||r.st==='over'?G.now:r.st==='done'?G.done:r.st==='need'?G.need:G.next).push(r)});
   G.next.sort(function(a,b){return t2m(a.x.at)-t2m(b.x.at)||a.n.localeCompare(b.n)});
@@ -1701,8 +1711,8 @@ function brkBoard(su){var R=[];brkList(su).forEach(function(o){o.e.b.forEach(fun
     if(st==='on'||st==='over'){t='<span class="bkt'+(st==='over'?' over':'')+'" data-cd="'+x.t0+'.'+x.min+'">'+cdTxt(x)+'</span>';act='<button class="bkbig done" data-bkdone="'+H(k)+'|'+i+'">Done</button><button class="bklink" data-bkcan="'+H(k)+'|'+i+'">Undo</button>'}
     else if(st==='done'){t='<span class="bkt ok">✓</span>';act='<span class="bkdone">Back at '+H(hm(Math.round((x.t1-new Date(x.t1).setHours(0,0,0,0))/60000)))+'</span>'}
     else{t=tsel('class="bkts" data-bkat="'+H(k)+'|'+i+'" aria-label="Break time for '+H(r.n)+'"',x.at,'Set time',15).replace('<select class="sutsel"','<select class="sutsel bksel'+(st==='late'?' late':st==='need'?' need':'')+'"');act='<button class="bkbig go" data-bkgo="'+H(k)+'|'+i+'">Start</button>'}
-    return'<div class="bkrow '+st+'"><div class="bkl">'+t+'</div><div class="bkm"><button class="bkn" data-bopen="'+H(k)+'"><b>'+H(r.n)+'</b> '+(r.e.b.length>1?'<small>(break '+(i+1)+')</small>':'')+'</button><small>'+H((where.length?where.join(', '):'not placed')+' · '+x.min+' min'+(st==='late'?' · late':''))+'</small>'+
-      (su.side==='foh'&&st!=='done'?'<label class="bkrun">'+IC('handup')+'<select data-bkr="'+H(k)+'" aria-label="Break runner for '+H(r.n)+'"><option value="">'+(RN.length?'Pick a break runner':'No break runner')+'</option>'+RN.map(function(v){return'<option value="'+H(v)+'"'+(v===run?' selected':'')+'>'+H(nameOf(su,v))+'</option>'}).join('')+'</select></label>':'')+'</div><div class="bka">'+act+'</div></div>'};
+    return'<div class="bkrow '+st+'"><div class="bkl">'+t+'</div><div class="bkm"><button class="bkn" data-bopen="'+H(k)+'"><b>'+H(r.n)+'</b> '+(r.e.b.length>1?'<small>(break '+(i+1)+')</small>':'')+'</button><small>'+H((where.length?where.join(', '):'not placed')+' · '+x.min+' min'+(st==='late'?' · late':''))+'</small>'+(su.side==='foh'&&st!=='done'?planHtml(su,k,x):'')+
+      (su.side==='foh'&&st!=='done'?'<label class="bkrun">'+IC('handup')+'<select data-bkr="'+H(k)+'" aria-label="Break runner for '+H(r.n)+'"><option value="">'+(RN.length?'Auto (cover plan)':'No break runner')+'</option>'+RN.map(function(v){return'<option value="'+H(v)+'"'+(v===run?' selected':'')+'>'+H(nameOf(su,v))+'</option>'}).join('')+'</select></label>':'')+'</div><div class="bka">'+act+'</div></div>'};
   var sec=function(t,L,cls){return L.length?'<h4 class="bkh '+cls+'">'+t+' <span>'+L.length+'</span></h4>'+L.map(row).join(''):''};
   var h='<div class="sushh"><h3>Breaks</h3><button class="sumini shx" data-shx aria-label="Close">✕</button></div>';
   h+='<div class="bksum"><span class="'+(G.now.length?'on':'')+'"><b>'+G.now.length+'</b> on break</span><span><b>'+G.next.length+'</b> coming up</span><span class="'+(G.need.length?'need':'')+'"><b>'+G.need.length+'</b> no time</span><span><b>'+G.done.length+'</b> done</span></div>';
